@@ -31,6 +31,7 @@ public struct LocationSample: Sendable, Equatable {
     public let coordinate: GeoCoordinate
     public let timestamp: Date
     public let horizontalAccuracy: Double?
+    public let altitudeMeters: Double?
     public let speedMetersPerSecond: Double
     public let headingDegrees: Double
     public let isSimulated: Bool
@@ -40,6 +41,7 @@ public struct LocationSample: Sendable, Equatable {
         coordinate: GeoCoordinate,
         timestamp: Date = Date(),
         horizontalAccuracy: Double? = nil,
+        altitudeMeters: Double? = nil,
         speedMetersPerSecond: Double = 0,
         headingDegrees: Double = 0,
         isSimulated: Bool,
@@ -48,6 +50,7 @@ public struct LocationSample: Sendable, Equatable {
         self.coordinate = coordinate
         self.timestamp = timestamp
         self.horizontalAccuracy = horizontalAccuracy
+        self.altitudeMeters = altitudeMeters
         self.speedMetersPerSecond = max(0, speedMetersPerSecond)
         self.headingDegrees = headingDegrees
         self.isSimulated = isSimulated
@@ -73,6 +76,7 @@ public final class LocationTrackingService: NSObject, ObservableObject {
 
     @Published public private(set) var headingDegrees: Double = 0
     @Published public private(set) var speedMetersPerSecond: Double = 0
+    @Published public private(set) var currentAltitudeMeters: Double = 0
     @Published public private(set) var sessionDistanceMeters: Double = 0
     @Published public private(set) var elapsedActiveSeconds: TimeInterval = 0
 
@@ -128,6 +132,7 @@ public final class LocationTrackingService: NSObject, ObservableObject {
 
     public let virtualPlayer: VirtualPlayerEngine
     public var fogEngine: FogOfWarEngine?
+    public var geofenceManager: HeritageGeofenceManager?
 
     /// Maximum horizontal accuracy (in meters) accepted from hardware GPS.
     public var maxAcceptedGPSAccuracyMeters: Double = 50.0
@@ -145,11 +150,13 @@ public final class LocationTrackingService: NSObject, ObservableObject {
     public init(
         initialMode: TrackingMode = .virtual,
         virtualPlayer: VirtualPlayerEngine = VirtualPlayerEngine(),
-        fogEngine: FogOfWarEngine? = nil
+        fogEngine: FogOfWarEngine? = nil,
+        geofenceManager: HeritageGeofenceManager? = nil
     ) {
         self.trackingMode = initialMode
         self.virtualPlayer = virtualPlayer
         self.fogEngine = fogEngine
+        self.geofenceManager = geofenceManager
         self.locationManager = CLLocationManager()
         self.authorizationStatus = locationManager.authorizationStatus
 
@@ -167,6 +174,7 @@ public final class LocationTrackingService: NSObject, ObservableObject {
         if initialMode == .virtual {
             self.currentCoordinate = initialSnapshot.currentCoordinate
             self.headingDegrees = initialSnapshot.headingDegrees
+            self.currentAltitudeMeters = initialSnapshot.currentAltitudeMeters
         }
     }
 
@@ -522,12 +530,17 @@ public final class LocationTrackingService: NSObject, ObservableObject {
         elapsedActiveSeconds += deltaTime
         syncVirtualSnapshot()
 
+        let snapSpeed = virtualSnapshot.currentSpeedMetersPerSecond > 0
+            ? virtualSnapshot.currentSpeedMetersPerSecond
+            : virtualSnapshot.effectiveMetersPerSecond
+
         let isSegmentStart = pendingTrackBreak
         let sample = LocationSample(
             coordinate: newCoord,
             timestamp: timestamp,
             horizontalAccuracy: 5.0,
-            speedMetersPerSecond: virtualSnapshot.effectiveMetersPerSecond,
+            altitudeMeters: virtualSnapshot.currentAltitudeMeters,
+            speedMetersPerSecond: snapSpeed,
             headingDegrees: virtualSnapshot.headingDegrees,
             isSimulated: true,
             startsNewSegment: isSegmentStart
@@ -541,11 +554,15 @@ public final class LocationTrackingService: NSObject, ObservableObject {
 
     private func emitCurrentVirtualPosition(isInitialStep: Bool) {
         let snap = virtualPlayer.snapshot
+        let snapSpeed = snap.currentSpeedMetersPerSecond > 0
+            ? snap.currentSpeedMetersPerSecond
+            : snap.effectiveMetersPerSecond
         let sample = LocationSample(
             coordinate: snap.currentCoordinate,
             timestamp: Date(),
             horizontalAccuracy: 5.0,
-            speedMetersPerSecond: isInitialStep ? snap.effectiveMetersPerSecond : 0,
+            altitudeMeters: snap.currentAltitudeMeters,
+            speedMetersPerSecond: isInitialStep ? snapSpeed : 0,
             headingDegrees: snap.headingDegrees,
             isSimulated: true,
             startsNewSegment: pendingTrackBreak
@@ -568,17 +585,36 @@ public final class LocationTrackingService: NSObject, ObservableObject {
         currentCoordinate = sample.coordinate
         headingDegrees = sample.headingDegrees
         speedMetersPerSecond = sample.speedMetersPerSecond
+        if let altitude = sample.altitudeMeters {
+            currentAltitudeMeters = altitude
+        }
         latestSample = sample
 
         if let fogEngine {
             let result = fogEngine.processLocation(
                 sample.coordinate,
                 timestamp: sample.timestamp,
-                accuracy: sample.horizontalAccuracy
+                accuracy: sample.horizontalAccuracy,
+                altitudeMeters: sample.altitudeMeters,
+                speedMetersPerSecond: sample.speedMetersPerSecond
             )
             latestRevealResult = result
             revealPublisher.send(result)
             onRevealResult?(result)
+
+            if let geofenceManager, geofenceManager.isGeofencingEnabled {
+                geofenceManager.refreshIfNeeded(
+                    around: sample.coordinate,
+                    landmarks: fogEngine.landmarks,
+                    unlockedStages: fogEngine.progress.landmarkVisitCounts
+                )
+            }
+        } else if let geofenceManager, geofenceManager.isGeofencingEnabled {
+            geofenceManager.refreshIfNeeded(
+                around: sample.coordinate,
+                landmarks: LandmarkCatalog.all,
+                unlockedStages: [:]
+            )
         }
 
         samplePublisher.send(sample)
@@ -599,6 +635,7 @@ public final class LocationTrackingService: NSObject, ObservableObject {
 
         let rawGeo = location.coordinate.geoCoordinate
         let newGeo = CoordinateConverter.gcj02ToWGS84(rawGeo, mode: datumConversionMode)
+        let validAltitude: Double? = location.verticalAccuracy >= 0 ? location.altitude : nil
         var computedSpeed = location.speed >= 0 ? location.speed : 0
         var computedHeading = location.course >= 0 ? location.course : headingDegrees
 
@@ -634,6 +671,7 @@ public final class LocationTrackingService: NSObject, ObservableObject {
             coordinate: newGeo,
             timestamp: location.timestamp,
             horizontalAccuracy: location.horizontalAccuracy,
+            altitudeMeters: validAltitude,
             speedMetersPerSecond: computedSpeed,
             headingDegrees: computedHeading,
             isSimulated: false,

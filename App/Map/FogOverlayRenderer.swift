@@ -5,9 +5,15 @@ import MistCore
 import UIKit
 
 /// High-performance `MKOverlayRenderer` that draws the historical fog-of-war veil, carves
-/// soft-feathered clearings aligned 1:1 with `MistCore`'s Web Mercator `FogTileKey` grid,
+/// clearings aligned 1:1 with `MistCore`'s Web Mercator `FogTileKey` grid (supporting both
+/// `.stippledDotMatrix` engraved halftone dots and `.softFeathered` radial mist gradients),
 /// and paints theme-aware familiarity warmth over frequently revisited paths (`VisitDepthLevel`).
 public final class FogOverlayRenderer: MKOverlayRenderer {
+
+    private struct StippleSample {
+        let mapPoint: MKMapPoint
+        var normalizedDistance: Double
+    }
 
     private let fogOverlay: FogOverlay
     private let clearGradient: CGGradient?
@@ -119,31 +125,214 @@ public final class FogOverlayRenderer: MKOverlayRenderer {
         context.setFillColor(fogOverlay.fogColor.cgColor)
         context.fill(cgBounds)
 
-        // 2. Query only explored grid cells visible inside `mapRect` (with feather margin).
+        // 2. Query only explored grid cells visible inside `mapRect` (with feather/stipple margin).
         let tileMapWidth = MKMapSize.world.width / Double(1 << fogOverlay.zoomLevel)
-        let featherRadiusMapPoints = tileMapWidth * 1.18
+        let outerHaloMapPoints = tileMapWidth * 1.36
         let expandedMapRect = mapRect.insetBy(
-            dx: -featherRadiusMapPoints,
-            dy: -featherRadiusMapPoints
+            dx: -outerHaloMapPoints,
+            dy: -outerHaloMapPoints
         )
 
         let visibleCells = fogOverlay.visibleExploredCells(in: expandedMapRect, paddingTiles: 2)
         guard !visibleCells.isEmpty else { return }
 
-        // 3. Carve clearings using `.destinationOut` so overlapping feathered halos compose smoothly.
+        // 3. Carve clearings using `.destinationOut`.
         context.setBlendMode(.destinationOut)
 
-        let minMapPointRadius = Double(minimumScreenPointRadius / max(zoomScale, 0.00001))
-        let innerRadiusMapPoints = max(tileMapWidth * 0.68, minMapPointRadius * 0.65)
-        let outerRadiusMapPoints = max(featherRadiusMapPoints, minMapPointRadius)
-
+        let safeZoomScale = max(zoomScale, 0.00001)
         let sampleRect = rect(for: MKMapRect(x: 0, y: 0, width: tileMapWidth, height: tileMapWidth))
         let tileCGWidth = abs(sampleRect.width)
         let cgUnitsPerMapPoint = tileCGWidth / CGFloat(tileMapWidth)
+        let tileScreenWidth = tileCGWidth * safeZoomScale
+
+        let edgeStyle = fogOverlay.edgeStyle
+        let useStippledEdge = (edgeStyle == .stippledDotMatrix) && (tileScreenWidth >= 10.0)
+        var revisitedCenters: [(center: CGPoint, depth: VisitDepthLevel)] = []
+
+        if useStippledEdge {
+            revisitedCenters = drawStippledClearings(
+                visibleCells: visibleCells,
+                cgBounds: cgBounds,
+                tileMapWidth: tileMapWidth,
+                tileScreenWidth: tileScreenWidth,
+                cgUnitsPerMapPoint: cgUnitsPerMapPoint,
+                in: context
+            )
+        } else {
+            revisitedCenters = drawFeatheredClearings(
+                visibleCells: visibleCells,
+                tileMapWidth: tileMapWidth,
+                cgUnitsPerMapPoint: cgUnitsPerMapPoint,
+                safeZoomScale: safeZoomScale,
+                in: context
+            )
+        }
+
+        // 4. Optional Pass: Paint subtle theme-matched familiarity glow over revisited paths.
+        if !revisitedCenters.isEmpty && fogOverlay.showsVisitDepthHeat {
+            let gradients = resolvedHeatGradients()
+            context.setBlendMode(.normal)
+            let heatRadiusCG = tileCGWidth * 0.92
+            for item in revisitedCenters {
+                let gradient: CGGradient?
+                switch item.depth {
+                case .firstVisit:
+                    gradient = nil
+                case .familiar:
+                    gradient = gradients.familiar
+                case .wellTrodden:
+                    gradient = gradients.wellTrodden
+                case .legendaryRegular:
+                    gradient = gradients.legendary
+                }
+                guard let gradient else { continue }
+                context.drawRadialGradient(
+                    gradient,
+                    startCenter: item.center,
+                    startRadius: 0,
+                    endCenter: item.center,
+                    endRadius: heatRadiusCG,
+                    options: []
+                )
+            }
+        }
+    }
+
+    // MARK: - Stippled Dot-Matrix Carving
+
+    private func drawStippledClearings(
+        visibleCells: [ExploredCell],
+        cgBounds: CGRect,
+        tileMapWidth: Double,
+        tileScreenWidth: CGFloat,
+        cgUnitsPerMapPoint: CGFloat,
+        in context: CGContext
+    ) -> [(center: CGPoint, depth: VisitDepthLevel)] {
+        let coreRadiusMapPoints = tileMapWidth * 0.64
+        let innerAnnulusMapPoints = tileMapWidth * 0.56
+        let outerRadiusMapPoints = tileMapWidth * 1.32
+        let annulusSpan = outerRadiusMapPoints - innerAnnulusMapPoints
+        let coreRadiusCG = CGFloat(coreRadiusMapPoints) * cgUnitsPerMapPoint
+
+        // World-aligned integer lattice pitch (doubled at medium zoom to prevent moiré or clutter).
+        let subdivisions = tileScreenWidth >= 20.0 ? 4.0 : 2.0
+        let latticeStep = tileMapWidth / subdivisions
+        let latticeStepCG = CGFloat(latticeStep) * cgUnitsPerMapPoint
+
+        var stippleSamples: [UInt64: StippleSample] = [:]
+        stippleSamples.reserveCapacity(min(visibleCells.count * 12, 8192))
+
+        var revisitedCenters: [(center: CGPoint, depth: VisitDepthLevel)] = []
+        context.setFillColor(UIColor(white: 1.0, alpha: 1.0).cgColor)
+
+        for cell in visibleCells {
+            let centerMP = CoordinateConverter.centerMapPoint(of: cell.key)
+            let centerCG = point(for: centerMP)
+
+            if cell.visitCount >= 2 {
+                revisitedCenters.append((centerCG, cell.depthLevel))
+            }
+
+            // Solid inner clearing so the walked corridor is 100% crisp and clear.
+            let coreRect = CGRect(
+                x: centerCG.x - coreRadiusCG,
+                y: centerCG.y - coreRadiusCG,
+                width: coreRadiusCG * 2.0,
+                height: coreRadiusCG * 2.0
+            )
+            context.fillEllipse(in: coreRect)
+
+            // Populate world-anchored halftone dots in the surrounding mist annulus.
+            let minGX = Int64(floor((centerMP.x - outerRadiusMapPoints) / latticeStep))
+            let maxGX = Int64(floor((centerMP.x + outerRadiusMapPoints) / latticeStep))
+            let minGY = Int64(floor((centerMP.y - outerRadiusMapPoints) / latticeStep))
+            let maxGY = Int64(floor((centerMP.y + outerRadiusMapPoints) / latticeStep))
+
+            for gx in minGX...maxGX {
+                for gy in minGY...maxGY {
+                    let jitter = Self.deterministicJitter(gx: gx, gy: gy)
+                    let dotMPX = (Double(gx) + 0.5 + jitter.dx * 0.26) * latticeStep
+                    let dotMPY = (Double(gy) + 0.5 + jitter.dy * 0.26) * latticeStep
+
+                    let dist = hypot(dotMPX - centerMP.x, dotMPY - centerMP.y)
+                    guard dist > innerAnnulusMapPoints, dist < outerRadiusMapPoints else { continue }
+
+                    let t = (dist - innerAnnulusMapPoints) / annulusSpan
+                    let packed = (UInt64(UInt32(truncatingIfNeeded: gx)) << 32)
+                        | UInt64(UInt32(truncatingIfNeeded: gy))
+
+                    if let existing = stippleSamples[packed] {
+                        if t < existing.normalizedDistance {
+                            stippleSamples[packed] = StippleSample(
+                                mapPoint: existing.mapPoint,
+                                normalizedDistance: t
+                            )
+                        }
+                    } else {
+                        stippleSamples[packed] = StippleSample(
+                            mapPoint: MKMapPoint(x: dotMPX, y: dotMPY),
+                            normalizedDistance: t
+                        )
+                    }
+                }
+            }
+        }
+
+        let maxDotRadiusCG = latticeStepCG * 0.48
+        let drawBounds = cgBounds.insetBy(dx: -maxDotRadiusCG, dy: -maxDotRadiusCG)
+
+        for sample in stippleSamples.values {
+            let dotCG = point(for: sample.mapPoint)
+            guard drawBounds.contains(dotCG) else { continue }
+
+            let t = sample.normalizedDistance
+            let radiusFactor = pow(max(0.0, 1.0 - t), 0.88)
+            let radiusCG = maxDotRadiusCG * CGFloat(radiusFactor)
+            guard radiusCG >= 0.45 else { continue }
+
+            let alpha = CGFloat(max(0.55, 0.96 - t * 0.34))
+            context.setFillColor(UIColor(white: 1.0, alpha: alpha).cgColor)
+            let dotRect = CGRect(
+                x: dotCG.x - radiusCG,
+                y: dotCG.y - radiusCG,
+                width: radiusCG * 2.0,
+                height: radiusCG * 2.0
+            )
+            context.fillEllipse(in: dotRect)
+        }
+
+        return revisitedCenters
+    }
+
+    /// Pure deterministic pseudo-random offset in `[-1, 1]` derived from world integer lattice coordinates.
+    private static func deterministicJitter(gx: Int64, gy: Int64) -> (dx: Double, dy: Double) {
+        var h = UInt64(bitPattern: gx) &* 0x9E3779B97F4A7C15
+        h ^= UInt64(bitPattern: gy) &* 0xBF58476D1CE4E5B9
+        h = (h ^ (h >> 30)) &* 0xBF58476D1CE4E5B9
+        h = (h ^ (h >> 27)) &* 0x94D049BB133111EB
+        h ^= (h >> 31)
+
+        let u1 = Double(h & 0xFFFF) / 65535.0
+        let u2 = Double((h >> 16) & 0xFFFF) / 65535.0
+        return (dx: u1 * 2.0 - 1.0, dy: u2 * 2.0 - 1.0)
+    }
+
+    // MARK: - Soft Feathered Clearing
+
+    private func drawFeatheredClearings(
+        visibleCells: [ExploredCell],
+        tileMapWidth: Double,
+        cgUnitsPerMapPoint: CGFloat,
+        safeZoomScale: CGFloat,
+        in context: CGContext
+    ) -> [(center: CGPoint, depth: VisitDepthLevel)] {
+        let featherRadiusMapPoints = tileMapWidth * 1.18
+        let minMapPointRadius = Double(minimumScreenPointRadius / safeZoomScale)
+        let innerRadiusMapPoints = max(tileMapWidth * 0.68, minMapPointRadius * 0.65)
+        let outerRadiusMapPoints = max(featherRadiusMapPoints, minMapPointRadius)
+
         let innerRadiusCG = CGFloat(innerRadiusMapPoints) * cgUnitsPerMapPoint
         let outerRadiusCG = CGFloat(outerRadiusMapPoints) * cgUnitsPerMapPoint
-
-        let safeZoomScale = max(zoomScale, 0.00001)
         let outerRadiusScreenPoints = outerRadiusCG * safeZoomScale
 
         let useGradient = outerRadiusScreenPoints >= 3.0 && clearGradient != nil
@@ -164,7 +353,7 @@ public final class FogOverlayRenderer: MKOverlayRenderer {
             let centerMapPoint = CoordinateConverter.centerMapPoint(of: cell.key)
             let centerCG = point(for: centerMapPoint)
 
-            if cell.visitCount >= 2 && useGradient && fogOverlay.showsVisitDepthHeat {
+            if cell.visitCount >= 2 && useGradient {
                 revisitedCenters.append((centerCG, cell.depthLevel))
             }
 
@@ -199,34 +388,7 @@ public final class FogOverlayRenderer: MKOverlayRenderer {
             }
         }
 
-        // 4. Optional Pass: Paint subtle theme-matched familiarity glow over revisited paths.
-        if !revisitedCenters.isEmpty {
-            let gradients = resolvedHeatGradients()
-            context.setBlendMode(.normal)
-            let heatRadiusCG = tileCGWidth * 0.92
-            for item in revisitedCenters {
-                let gradient: CGGradient?
-                switch item.depth {
-                case .firstVisit:
-                    gradient = nil
-                case .familiar:
-                    gradient = gradients.familiar
-                case .wellTrodden:
-                    gradient = gradients.wellTrodden
-                case .legendaryRegular:
-                    gradient = gradients.legendary
-                }
-                guard let gradient else { continue }
-                context.drawRadialGradient(
-                    gradient,
-                    startCenter: item.center,
-                    startRadius: 0,
-                    endCenter: item.center,
-                    endRadius: heatRadiusCG,
-                    options: []
-                )
-            }
-        }
+        return revisitedCenters
     }
 
     /// Triggers an incremental redraw only for the `MKMapRect` covering newly cleared or revisited tiles.
@@ -235,7 +397,7 @@ public final class FogOverlayRenderer: MKOverlayRenderer {
         setNeedsDisplay(dirtyRect)
     }
 
-    /// Triggers a full redraw of the fog overlay (e.g., after reset, theme switch, or progress reload).
+    /// Triggers a full redraw of the fog overlay (e.g., after reset, edge style switch, or progress reload).
     public func refreshAll() {
         setNeedsDisplay(MKMapRect.world)
     }

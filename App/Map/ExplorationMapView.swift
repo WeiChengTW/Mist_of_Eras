@@ -69,12 +69,14 @@ public struct MapCameraCommand: Equatable, Identifiable, Sendable {
 }
 
 /// Interactive `MKMapView` wrapper rendering the Web Mercator fog-of-war overlay,
-/// exploration trail, pulsing explorer beacon, and historical landmark medallions.
+/// stippled/feathered fog edges, visit-depth heat, exploration trail, pulsing explorer beacon,
+/// historical landmark medallions, era timeline atmosphere filtering, and GPS drift eraser mode.
 public struct ExplorationMapView: UIViewRepresentable {
 
     public let exploredTiles: Set<FogTileKey>
     public let exploredCells: [FogTileKey: ExploredCell]?
     public let showsVisitDepthHeat: Bool
+    public let fogEdgeStyle: FogEdgeStyle
     public let routePoints: [RoutePoint]
     public let landmarks: [HistoricalLandmark]
     public let unlockedLandmarkIDs: Set<String>
@@ -87,12 +89,17 @@ public struct ExplorationMapView: UIViewRepresentable {
 
     public let mapStyle: MapAppearanceStyle
     public let themePalette: MapThemePalette
+    public let selectedEraFilter: HistoricalEra?
+    public let isEraserMode: Bool
+    public let eraserRadiusMeters: Double
+    public let onEraseCoordinate: ((GeoCoordinate) -> Void)?
     public let onSelectLandmark: (HistoricalLandmark) -> Void
 
     public init(
         exploredTiles: Set<FogTileKey>,
         exploredCells: [FogTileKey: ExploredCell]? = nil,
         showsVisitDepthHeat: Bool = true,
+        fogEdgeStyle: FogEdgeStyle = .stippledDotMatrix,
         routePoints: [RoutePoint],
         landmarks: [HistoricalLandmark],
         unlockedLandmarkIDs: Set<String>,
@@ -107,11 +114,16 @@ public struct ExplorationMapView: UIViewRepresentable {
         visitHeatTintColor: UIColor? = nil,
         accentColor: UIColor? = nil,
         themePalette: MapThemePalette = .archivalDark,
+        selectedEraFilter: HistoricalEra? = nil,
+        isEraserMode: Bool = false,
+        eraserRadiusMeters: Double = 65,
+        onEraseCoordinate: ((GeoCoordinate) -> Void)? = nil,
         onSelectLandmark: @escaping (HistoricalLandmark) -> Void
     ) {
         self.exploredTiles = exploredTiles
         self.exploredCells = exploredCells
         self.showsVisitDepthHeat = showsVisitDepthHeat
+        self.fogEdgeStyle = fogEdgeStyle
         self.routePoints = routePoints
         self.landmarks = landmarks
         self.unlockedLandmarkIDs = unlockedLandmarkIDs
@@ -136,6 +148,10 @@ public struct ExplorationMapView: UIViewRepresentable {
             resolvedPalette.previewRouteColor = accentColor.withAlphaComponent(0.65)
         }
         self.themePalette = resolvedPalette
+        self.selectedEraFilter = selectedEraFilter
+        self.isEraserMode = isEraserMode
+        self.eraserRadiusMeters = max(10, eraserRadiusMeters)
+        self.onEraseCoordinate = onEraseCoordinate
         self.onSelectLandmark = onSelectLandmark
     }
 
@@ -144,6 +160,7 @@ public struct ExplorationMapView: UIViewRepresentable {
         exploredTiles: Set<FogTileKey>,
         exploredCells: [FogTileKey: ExploredCell]? = nil,
         showsVisitDepthHeat: Bool = true,
+        fogEdgeStyle: FogEdgeStyle = .stippledDotMatrix,
         routeCoordinates: [GeoCoordinate],
         landmarks: [HistoricalLandmark],
         unlockedLandmarkIDs: Set<String>,
@@ -158,12 +175,17 @@ public struct ExplorationMapView: UIViewRepresentable {
         visitHeatTintColor: UIColor? = nil,
         accentColor: UIColor? = nil,
         themePalette: MapThemePalette = .archivalDark,
+        selectedEraFilter: HistoricalEra? = nil,
+        isEraserMode: Bool = false,
+        eraserRadiusMeters: Double = 65,
+        onEraseCoordinate: ((GeoCoordinate) -> Void)? = nil,
         onSelectLandmark: @escaping (HistoricalLandmark) -> Void
     ) {
         self.init(
             exploredTiles: exploredTiles,
             exploredCells: exploredCells,
             showsVisitDepthHeat: showsVisitDepthHeat,
+            fogEdgeStyle: fogEdgeStyle,
             routePoints: routeCoordinates.enumerated().map { index, coord in
                 RoutePoint(coordinate: coord, startsNewSegment: index == 0)
             },
@@ -180,6 +202,10 @@ public struct ExplorationMapView: UIViewRepresentable {
             visitHeatTintColor: visitHeatTintColor,
             accentColor: accentColor,
             themePalette: themePalette,
+            selectedEraFilter: selectedEraFilter,
+            isEraserMode: isEraserMode,
+            eraserRadiusMeters: eraserRadiusMeters,
+            onEraseCoordinate: onEraseCoordinate,
             onSelectLandmark: onSelectLandmark
         )
     }
@@ -208,35 +234,46 @@ public struct ExplorationMapView: UIViewRepresentable {
         )
         mapView.setRegion(initialRegion, animated: false)
 
+        let effectiveFogColor = Self.eraFilteredFogColor(
+            base: themePalette.fogColor,
+            era: selectedEraFilter
+        )
+
         let fogOverlay: FogOverlay
         if let exploredCells {
             fogOverlay = FogOverlay(
                 exploredCells: exploredCells,
-                fogColor: themePalette.fogColor,
+                fogColor: effectiveFogColor,
                 visitHeatBaseColor: themePalette.visitHeatBaseColor,
                 visitHeatPeakColor: themePalette.visitHeatPeakColor,
-                showsVisitDepthHeat: showsVisitDepthHeat
+                showsVisitDepthHeat: showsVisitDepthHeat,
+                edgeStyle: fogEdgeStyle
             )
             context.coordinator.lastExploredCells = exploredCells
         } else {
             fogOverlay = FogOverlay(
                 exploredTiles: exploredTiles,
-                fogColor: themePalette.fogColor,
+                fogColor: effectiveFogColor,
                 visitHeatBaseColor: themePalette.visitHeatBaseColor,
                 visitHeatPeakColor: themePalette.visitHeatPeakColor,
-                showsVisitDepthHeat: showsVisitDepthHeat
+                showsVisitDepthHeat: showsVisitDepthHeat,
+                edgeStyle: fogEdgeStyle
             )
             context.coordinator.lastExploredTiles = exploredTiles
         }
         context.coordinator.fogOverlay = fogOverlay
         context.coordinator.lastMapStyle = mapStyle
         context.coordinator.lastThemePalette = themePalette
+        context.coordinator.lastEraFilter = selectedEraFilter
         mapView.addOverlay(fogOverlay, level: .aboveLabels)
+
+        context.coordinator.setupEraserTools(on: mapView, isActive: isEraserMode, radiusMeters: eraserRadiusMeters)
 
         context.coordinator.syncLandmarks(
             landmarks,
             unlockedIDs: unlockedLandmarkIDs,
             palette: themePalette,
+            eraFilter: selectedEraFilter,
             on: mapView
         )
         context.coordinator.syncTrails(
@@ -268,11 +305,29 @@ public struct ExplorationMapView: UIViewRepresentable {
             context.coordinator.applyThemePalette(themePalette, on: mapView)
         }
 
+        let eraChanged = context.coordinator.lastEraFilter != selectedEraFilter
+        if eraChanged {
+            context.coordinator.lastEraFilter = selectedEraFilter
+        }
+
+        context.coordinator.syncEraserMode(
+            isActive: isEraserMode,
+            radiusMeters: eraserRadiusMeters,
+            on: mapView
+        )
+
+        var effectivePalette = themePalette
+        effectivePalette.fogColor = Self.eraFilteredFogColor(
+            base: themePalette.fogColor,
+            era: selectedEraFilter
+        )
+
         context.coordinator.syncFog(
             cells: exploredCells,
             fallbackTiles: exploredTiles,
-            palette: themePalette,
-            showsVisitDepthHeat: showsVisitDepthHeat
+            palette: effectivePalette,
+            showsVisitDepthHeat: showsVisitDepthHeat,
+            edgeStyle: fogEdgeStyle
         )
         context.coordinator.syncTrails(
             routePoints: routePoints,
@@ -283,7 +338,8 @@ public struct ExplorationMapView: UIViewRepresentable {
             landmarks,
             unlockedIDs: unlockedLandmarkIDs,
             palette: themePalette,
-            forceRefresh: paletteChanged,
+            eraFilter: selectedEraFilter,
+            forceRefresh: paletteChanged || eraChanged,
             on: mapView
         )
         context.coordinator.syncPlayerBeacon(
@@ -303,7 +359,7 @@ public struct ExplorationMapView: UIViewRepresentable {
                     commandBinding.wrappedValue = nil
                 }
             }
-        } else if isFollowingUser, let playerCoordinate {
+        } else if isFollowingUser, !isEraserMode, let playerCoordinate {
             context.coordinator.followPlayerIfNeeded(playerCoordinate, on: mapView)
         }
     }
@@ -333,10 +389,27 @@ public struct ExplorationMapView: UIViewRepresentable {
         }
     }
 
+    private static func eraFilteredFogColor(base: UIColor, era: HistoricalEra?) -> UIColor {
+        guard let era, let accent = UIColor(mistHex: era.accentHex) else {
+            return base
+        }
+        var r1: CGFloat = 0, g1: CGFloat = 0, b1: CGFloat = 0, a1: CGFloat = 0
+        var r2: CGFloat = 0, g2: CGFloat = 0, b2: CGFloat = 0, a2: CGFloat = 0
+        base.getRed(&r1, green: &g1, blue: &b1, alpha: &a1)
+        accent.getRed(&r2, green: &g2, blue: &b2, alpha: &a2)
+        let blend: CGFloat = 0.16
+        return UIColor(
+            red: r1 + (r2 - r1) * blend,
+            green: g1 + (g2 - g1) * blend,
+            blue: b1 + (b2 - b1) * blend,
+            alpha: a1
+        )
+    }
+
     // MARK: - Coordinator
 
     @MainActor
-    public final class Coordinator: NSObject, MKMapViewDelegate {
+    public final class Coordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate {
         var parent: ExplorationMapView
 
         var fogOverlay: FogOverlay?
@@ -345,6 +418,7 @@ public struct ExplorationMapView: UIViewRepresentable {
         var lastExploredCells: [FogTileKey: ExploredCell] = [:]
         var lastMapStyle: MapAppearanceStyle?
         var lastThemePalette: MapThemePalette = .archivalDark
+        var lastEraFilter: HistoricalEra?
 
         private var trailSegmentPolylines: [MKPolyline] = []
         private var activeSegmentPoints: [CLLocationCoordinate2D] = []
@@ -365,8 +439,169 @@ public struct ExplorationMapView: UIViewRepresentable {
         var lastHandledCommandID: UUID?
         private var isApplyingProgrammaticCamera = false
 
+        // Eraser interaction state
+        private weak var mapViewRef: MKMapView?
+        private var eraserPanGesture: UIPanGestureRecognizer?
+        private var eraserTapGesture: UITapGestureRecognizer?
+        private var eraserReticleView: EraserBrushReticleView?
+        private var lastEraserModeActive: Bool = false
+        private var lastErasedCoordinate: GeoCoordinate?
+        private var lastEraserTouchPoint: CGPoint?
+
         init(parent: ExplorationMapView) {
             self.parent = parent
+        }
+
+        // MARK: - Eraser Setup & Gestures
+
+        func setupEraserTools(on mapView: MKMapView, isActive: Bool, radiusMeters: Double) {
+            self.mapViewRef = mapView
+
+            let pan = UIPanGestureRecognizer(target: self, action: #selector(handleEraserPan(_:)))
+            pan.minimumNumberOfTouches = 1
+            pan.maximumNumberOfTouches = 1
+            pan.cancelsTouchesInView = true
+            pan.delegate = self
+            pan.isEnabled = isActive
+            mapView.addGestureRecognizer(pan)
+            self.eraserPanGesture = pan
+
+            let tap = UITapGestureRecognizer(target: self, action: #selector(handleEraserTap(_:)))
+            tap.numberOfTapsRequired = 1
+            tap.cancelsTouchesInView = true
+            tap.delegate = self
+            tap.isEnabled = isActive
+            mapView.addGestureRecognizer(tap)
+            self.eraserTapGesture = tap
+
+            let reticle = EraserBrushReticleView(frame: CGRect(x: 0, y: 0, width: 72, height: 72))
+            reticle.isHidden = !isActive
+            reticle.isUserInteractionEnabled = false
+            mapView.addSubview(reticle)
+            self.eraserReticleView = reticle
+
+            syncEraserMode(isActive: isActive, radiusMeters: radiusMeters, on: mapView)
+        }
+
+        func syncEraserMode(isActive: Bool, radiusMeters: Double, on mapView: MKMapView) {
+            eraserPanGesture?.isEnabled = isActive
+            eraserTapGesture?.isEnabled = isActive
+
+            // Require two-finger pan for map scrolling while in 1-finger eraser mode.
+            if lastEraserModeActive != isActive {
+                lastEraserModeActive = isActive
+                lastErasedCoordinate = nil
+                lastEraserTouchPoint = nil
+
+                Self.setMapPanMinimumTouches(isActive ? 2 : 1, on: mapView, excluding: eraserPanGesture)
+            }
+
+            guard let reticle = eraserReticleView else { return }
+            reticle.isHidden = !isActive
+            if isActive {
+                updateReticleGeometry(on: mapView, radiusMeters: radiusMeters, at: lastEraserTouchPoint)
+            }
+        }
+
+        private static func setMapPanMinimumTouches(
+            _ touches: Int,
+            on view: UIView,
+            excluding excluded: UIPanGestureRecognizer?
+        ) {
+            for gesture in view.gestureRecognizers ?? [] {
+                if let pan = gesture as? UIPanGestureRecognizer, pan !== excluded {
+                    pan.minimumNumberOfTouches = touches
+                }
+            }
+            for subview in view.subviews {
+                setMapPanMinimumTouches(touches, on: subview, excluding: excluded)
+            }
+        }
+
+        private func updateReticleGeometry(
+            on mapView: MKMapView,
+            radiusMeters: Double,
+            at touchPoint: CGPoint?
+        ) {
+            guard let reticle = eraserReticleView else { return }
+            let anchorCoord: CLLocationCoordinate2D
+            let centerPoint: CGPoint
+            if let touchPoint {
+                centerPoint = touchPoint
+                anchorCoord = mapView.convert(touchPoint, toCoordinateFrom: mapView)
+            } else {
+                centerPoint = CGPoint(x: mapView.bounds.midX, y: mapView.bounds.midY)
+                anchorCoord = mapView.centerCoordinate
+            }
+
+            let region = MKCoordinateRegion(
+                center: anchorCoord,
+                latitudinalMeters: radiusMeters * 2.0,
+                longitudinalMeters: radiusMeters * 2.0
+            )
+            let projectedRect = mapView.convert(region, toRectTo: mapView)
+            let diameter = max(30.0, min(280.0, max(projectedRect.width, projectedRect.height)))
+            reticle.updateDiameter(diameter, center: centerPoint, isActivelyErasing: touchPoint != nil)
+        }
+
+        @objc private func handleEraserTap(_ recognizer: UITapGestureRecognizer) {
+            guard parent.isEraserMode, let mapView = mapViewRef else { return }
+            let pt = recognizer.location(in: mapView)
+            let geo = mapView.convert(pt, toCoordinateFrom: mapView).geoCoordinate
+            lastEraserTouchPoint = pt
+            updateReticleGeometry(on: mapView, radiusMeters: parent.eraserRadiusMeters, at: pt)
+            parent.onEraseCoordinate?(geo)
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .milliseconds(250))
+                guard let self, let mapView = self.mapViewRef else { return }
+                self.lastEraserTouchPoint = nil
+                self.updateReticleGeometry(
+                    on: mapView,
+                    radiusMeters: self.parent.eraserRadiusMeters,
+                    at: nil
+                )
+            }
+        }
+
+        @objc private func handleEraserPan(_ recognizer: UIPanGestureRecognizer) {
+            guard parent.isEraserMode, let mapView = mapViewRef else { return }
+            let pt = recognizer.location(in: mapView)
+            let geo = mapView.convert(pt, toCoordinateFrom: mapView).geoCoordinate
+
+            switch recognizer.state {
+            case .began:
+                lastEraserTouchPoint = pt
+                lastErasedCoordinate = geo
+                updateReticleGeometry(on: mapView, radiusMeters: parent.eraserRadiusMeters, at: pt)
+                parent.onEraseCoordinate?(geo)
+
+            case .changed:
+                lastEraserTouchPoint = pt
+                updateReticleGeometry(on: mapView, radiusMeters: parent.eraserRadiusMeters, at: pt)
+                let stepThreshold = max(8.0, parent.eraserRadiusMeters * 0.25)
+                if lastErasedCoordinate == nil || lastErasedCoordinate!.distance(to: geo) >= stepThreshold {
+                    lastErasedCoordinate = geo
+                    parent.onEraseCoordinate?(geo)
+                }
+
+            case .ended, .cancelled, .failed:
+                lastEraserTouchPoint = nil
+                lastErasedCoordinate = nil
+                updateReticleGeometry(on: mapView, radiusMeters: parent.eraserRadiusMeters, at: nil)
+
+            default:
+                break
+            }
+        }
+
+        public func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+        ) -> Bool {
+            if gestureRecognizer === eraserPanGesture || gestureRecognizer === eraserTapGesture {
+                return false
+            }
+            return true
         }
 
         // MARK: - Live Theme Palette Updates
@@ -391,7 +626,8 @@ public struct ExplorationMapView: UIViewRepresentable {
             cells: [FogTileKey: ExploredCell]?,
             fallbackTiles: Set<FogTileKey>,
             palette: MapThemePalette,
-            showsVisitDepthHeat: Bool
+            showsVisitDepthHeat: Bool,
+            edgeStyle: FogEdgeStyle
         ) {
             guard let fogOverlay else { return }
 
@@ -412,6 +648,10 @@ public struct ExplorationMapView: UIViewRepresentable {
                 fogOverlay.showsVisitDepthHeat = showsVisitDepthHeat
                 styleChanged = true
             }
+            if fogOverlay.edgeStyle != edgeStyle {
+                fogOverlay.edgeStyle = edgeStyle
+                styleChanged = true
+            }
 
             if let cells {
                 if styleChanged {
@@ -426,30 +666,10 @@ public struct ExplorationMapView: UIViewRepresentable {
                     return
                 }
 
-                if cells.count < lastExploredCells.count || lastExploredCells.keys.contains(where: { cells[$0] == nil }) {
-                    fogOverlay.replaceExploredCells(cells)
-                    lastExploredCells = cells
-                    lastExploredTiles = []
-                    fogRenderer?.refreshAll()
-                    return
-                }
-
-                var dirtyCells: [ExploredCell] = []
-                for (key, cell) in cells {
-                    if let prev = lastExploredCells[key] {
-                        if prev.visitCount != cell.visitCount {
-                            dirtyCells.append(cell)
-                        }
-                    } else {
-                        dirtyCells.append(cell)
-                    }
-                }
+                // Use symmetric-difference refresh so both erasing and undo-restoring repaint immediately.
+                fogOverlay.refreshCells(cells, on: fogRenderer)
                 lastExploredCells = cells
                 lastExploredTiles = []
-                if !dirtyCells.isEmpty {
-                    fogOverlay.upsertExploredCells(dirtyCells)
-                    fogRenderer?.refreshTiles(dirtyCells.map(\.key))
-                }
             } else {
                 if styleChanged {
                     fogOverlay.replaceExploredTiles(fallbackTiles)
@@ -463,20 +683,10 @@ public struct ExplorationMapView: UIViewRepresentable {
                     return
                 }
 
-                if fallbackTiles.count < lastExploredTiles.count || !lastExploredTiles.isSubset(of: fallbackTiles) {
-                    fogOverlay.replaceExploredTiles(fallbackTiles)
-                    lastExploredTiles = fallbackTiles
-                    lastExploredCells = [:]
-                    fogRenderer?.refreshAll()
-                } else {
-                    let newlyCleared = Array(fallbackTiles.subtracting(lastExploredTiles))
-                    lastExploredTiles = fallbackTiles
-                    lastExploredCells = [:]
-                    if !newlyCleared.isEmpty {
-                        fogOverlay.addExploredTiles(newlyCleared)
-                        fogRenderer?.refreshTiles(newlyCleared)
-                    }
-                }
+                let mapped = Dictionary(uniqueKeysWithValues: fallbackTiles.map { ($0, ExploredCell(key: $0)) })
+                fogOverlay.refreshCells(mapped, on: fogRenderer)
+                lastExploredTiles = fallbackTiles
+                lastExploredCells = [:]
             }
         }
 
@@ -578,6 +788,7 @@ public struct ExplorationMapView: UIViewRepresentable {
             _ landmarks: [HistoricalLandmark],
             unlockedIDs: Set<String>,
             palette: MapThemePalette,
+            eraFilter: HistoricalEra?,
             forceRefresh: Bool = false,
             on mapView: MKMapView
         ) {
@@ -606,6 +817,7 @@ public struct ExplorationMapView: UIViewRepresentable {
                                 with: landmark,
                                 isUnlocked: nowUnlocked,
                                 palette: palette,
+                                eraFilter: eraFilter,
                                 animated: newlyUnlocked
                             )
                         }
@@ -764,6 +976,7 @@ public struct ExplorationMapView: UIViewRepresentable {
                     with: landmarkAnnotation.landmark,
                     isUnlocked: landmarkAnnotation.isUnlocked,
                     palette: lastThemePalette,
+                    eraFilter: lastEraFilter,
                     animated: false
                 )
                 view.displayPriority = landmarkAnnotation.isUnlocked ? .defaultHigh : .defaultLow
@@ -776,7 +989,18 @@ public struct ExplorationMapView: UIViewRepresentable {
         public func mapView(_ mapView: MKMapView, didSelect view: MKAnnotationView) {
             if let landmarkAnnotation = view.annotation as? LandmarkAnnotation {
                 mapView.deselectAnnotation(landmarkAnnotation, animated: false)
+                guard !parent.isEraserMode else { return }
                 parent.onSelectLandmark(landmarkAnnotation.landmark)
+            }
+        }
+
+        public func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) {
+            if parent.isEraserMode {
+                updateReticleGeometry(
+                    on: mapView,
+                    radiusMeters: parent.eraserRadiusMeters,
+                    at: lastEraserTouchPoint
+                )
             }
         }
 
@@ -799,6 +1023,50 @@ public struct ExplorationMapView: UIViewRepresentable {
 
 private final class ExploredTrailPolyline: MKPolyline {}
 private final class PreviewRoutePolyline: MKPolyline {}
+
+// MARK: - Eraser Brush Reticle Overlay View
+
+private final class EraserBrushReticleView: UIView {
+    private let fillLayer = CAShapeLayer()
+    private let dashLayer = CAShapeLayer()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .clear
+
+        fillLayer.fillColor = UIColor(red: 0.875, green: 0.290, blue: 0.227, alpha: 0.16).cgColor
+        layer.addSublayer(fillLayer)
+
+        dashLayer.fillColor = UIColor.clear.cgColor
+        dashLayer.strokeColor = UIColor(red: 0.965, green: 0.847, blue: 0.569, alpha: 0.92).cgColor
+        dashLayer.lineWidth = 2.0
+        dashLayer.lineDashPattern = [6, 4]
+        layer.addSublayer(dashLayer)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    func updateDiameter(_ diameter: CGFloat, center: CGPoint, isActivelyErasing: Bool) {
+        bounds = CGRect(x: 0, y: 0, width: diameter, height: diameter)
+        self.center = center
+
+        let path = UIBezierPath(ovalIn: bounds.insetBy(dx: 2, dy: 2)).cgPath
+        fillLayer.frame = bounds
+        fillLayer.path = path
+        fillLayer.fillColor = UIColor(
+            red: 0.875,
+            green: 0.290,
+            blue: 0.227,
+            alpha: isActivelyErasing ? 0.28 : 0.14
+        ).cgColor
+
+        dashLayer.frame = bounds
+        dashLayer.path = path
+    }
+}
 
 // MARK: - Player Beacon Annotation & View
 
@@ -987,11 +1255,15 @@ private final class LandmarkAnnotationView: MKAnnotationView {
         with landmark: HistoricalLandmark,
         isUnlocked: Bool,
         palette: MapThemePalette,
+        eraFilter: HistoricalEra?,
         animated: Bool
     ) {
+        let eraAccent = UIColor(mistHex: landmark.era.accentHex)
+
         if isUnlocked {
-            haloView.backgroundColor = palette.unlockedLandmarkAccentColor.withAlphaComponent(0.26)
-            haloView.layer.borderColor = palette.unlockedLandmarkBorderColor.withAlphaComponent(0.65).cgColor
+            let accent = (eraFilter == landmark.era ? eraAccent : nil) ?? palette.unlockedLandmarkAccentColor
+            haloView.backgroundColor = accent.withAlphaComponent(0.28)
+            haloView.layer.borderColor = palette.unlockedLandmarkBorderColor.withAlphaComponent(0.68).cgColor
             haloView.layer.borderWidth = 1.0
 
             badgeView.backgroundColor = palette.unlockedLandmarkAccentColor
@@ -1013,27 +1285,51 @@ private final class LandmarkAnnotationView: MKAnnotationView {
             titlePill.isHidden = false
             zPriority = .max
         } else {
-            haloView.backgroundColor = palette.lockedLandmarkBorderColor.withAlphaComponent(0.18)
-            haloView.layer.borderColor = palette.lockedLandmarkBorderColor.withAlphaComponent(0.35).cgColor
+            let border = (eraFilter == landmark.era ? eraAccent : nil) ?? palette.lockedLandmarkBorderColor
+            haloView.backgroundColor = border.withAlphaComponent(0.20)
+            haloView.layer.borderColor = border.withAlphaComponent(0.40).cgColor
             haloView.layer.borderWidth = 1.0
 
             badgeView.backgroundColor = palette.lockedLandmarkBackgroundColor
-            badgeView.layer.borderColor = palette.lockedLandmarkBorderColor.cgColor
+            badgeView.layer.borderColor = border.cgColor
             badgeView.layer.borderWidth = 1.4
-            badgeView.layer.shadowColor = palette.lockedLandmarkBorderColor.cgColor
+            badgeView.layer.shadowColor = border.cgColor
             badgeView.layer.shadowOpacity = 0.45
             badgeView.layer.shadowRadius = 5
             badgeView.layer.shadowOffset = .zero
 
             let config = UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold)
             iconImageView.image = UIImage(systemName: "lock.fill", withConfiguration: config)
-            iconImageView.tintColor = palette.lockedLandmarkBorderColor.withAlphaComponent(0.95)
+            iconImageView.tintColor = border.withAlphaComponent(0.95)
 
             titlePill.text = " ??? · \(landmark.era.shortTitle) "
             titlePill.textColor = palette.pillTextColor.withAlphaComponent(0.85)
             titlePill.backgroundColor = palette.pillBackgroundColor.withAlphaComponent(0.82)
             titlePill.isHidden = false
             zPriority = .defaultUnselected
+        }
+
+        // Era timeline emphasis / dimming
+        let targetAlpha: CGFloat
+        let targetScale: CGFloat
+        if let eraFilter {
+            if landmark.era == eraFilter {
+                targetAlpha = 1.0
+                targetScale = 1.12
+                zPriority = .max
+            } else {
+                targetAlpha = 0.28
+                targetScale = 0.85
+                zPriority = .min
+            }
+        } else {
+            targetAlpha = 1.0
+            targetScale = 1.0
+        }
+
+        UIView.animate(withDuration: 0.22, delay: 0, options: [.allowUserInteraction]) {
+            self.alpha = targetAlpha
+            self.transform = CGAffineTransform(scaleX: targetScale, y: targetScale)
         }
 
         if animated {
@@ -1048,5 +1344,18 @@ private final class LandmarkAnnotationView: MKAnnotationView {
                 self.badgeView.transform = .identity
             }
         }
+    }
+}
+
+private extension UIColor {
+    convenience init?(mistHex: String) {
+        let cleaned = mistHex.trimmingCharacters(in: CharacterSet(charactersIn: "# "))
+        guard cleaned.count == 6, let value = UInt64(cleaned, radix: 16) else {
+            return nil
+        }
+        let r = CGFloat((value >> 16) & 0xFF) / 255.0
+        let g = CGFloat((value >> 8) & 0xFF) / 255.0
+        let b = CGFloat(value & 0xFF) / 255.0
+        self.init(red: r, green: g, blue: b, alpha: 1.0)
     }
 }

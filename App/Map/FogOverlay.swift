@@ -3,6 +3,30 @@ import MapKit
 import MistCore
 import UIKit
 
+/// Visual brush style for the boundary where explored paths meet unexplored fog.
+public enum FogEdgeStyle: String, CaseIterable, Identifiable, Sendable, Codable {
+    /// Classical engraved halftone dot-matrix stipple edge.
+    case stippledDotMatrix
+    /// Smooth radial feathered mist gradient.
+    case softFeathered
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .stippledDotMatrix: return "古典點陣"
+        case .softFeathered: return "柔和羽化"
+        }
+    }
+
+    public var subtitle: String {
+        switch self {
+        case .stippledDotMatrix: return "古典銅版畫半調網點漸隱邊緣"
+        case .softFeathered: return "細膩霧氣暈染羽化邊緣"
+        }
+    }
+}
+
 /// Complete map-layer color palette enabling seamless Dark/Light appearance and multi-theme switching.
 public struct MapThemePalette: Equatable, @unchecked Sendable {
     public var fogColor: UIColor
@@ -93,6 +117,7 @@ public final class FogOverlay: NSObject, MKOverlay, @unchecked Sendable {
     private var _visitHeatBaseColor: UIColor
     private var _visitHeatPeakColor: UIColor
     private var _showsVisitDepthHeat: Bool
+    private var _edgeStyle: FogEdgeStyle
 
     // MARK: - MKOverlay
 
@@ -166,6 +191,20 @@ public final class FogOverlay: NSObject, MKOverlay, @unchecked Sendable {
         }
     }
 
+    /// Boundary brush style used when carving explored clearings out of the mist.
+    public var edgeStyle: FogEdgeStyle {
+        get {
+            lock.lock()
+            defer { lock.unlock() }
+            return _edgeStyle
+        }
+        set {
+            lock.lock()
+            _edgeStyle = newValue
+            lock.unlock()
+        }
+    }
+
     /// Current total number of explored grid cells tracked by this overlay.
     public var exploredCount: Int {
         lock.lock()
@@ -181,7 +220,8 @@ public final class FogOverlay: NSObject, MKOverlay, @unchecked Sendable {
         fogColor: UIColor = MapThemePalette.archivalDark.fogColor,
         visitHeatBaseColor: UIColor = MapThemePalette.archivalDark.visitHeatBaseColor,
         visitHeatPeakColor: UIColor = MapThemePalette.archivalDark.visitHeatPeakColor,
-        showsVisitDepthHeat: Bool = true
+        showsVisitDepthHeat: Bool = true,
+        edgeStyle: FogEdgeStyle = .stippledDotMatrix
     ) {
         self.zoomLevel = zoomLevel
         self.coarseZoom = min(zoomLevel, Self.defaultCoarseZoom)
@@ -189,6 +229,7 @@ public final class FogOverlay: NSObject, MKOverlay, @unchecked Sendable {
         self._visitHeatBaseColor = visitHeatBaseColor
         self._visitHeatPeakColor = visitHeatPeakColor
         self._showsVisitDepthHeat = showsVisitDepthHeat
+        self._edgeStyle = edgeStyle
         super.init()
         replaceExploredCells(exploredCells)
     }
@@ -199,7 +240,8 @@ public final class FogOverlay: NSObject, MKOverlay, @unchecked Sendable {
         fogColor: UIColor = MapThemePalette.archivalDark.fogColor,
         visitHeatBaseColor: UIColor = MapThemePalette.archivalDark.visitHeatBaseColor,
         visitHeatPeakColor: UIColor = MapThemePalette.archivalDark.visitHeatPeakColor,
-        showsVisitDepthHeat: Bool = true
+        showsVisitDepthHeat: Bool = true,
+        edgeStyle: FogEdgeStyle = .stippledDotMatrix
     ) {
         let cells = Dictionary(uniqueKeysWithValues: exploredTiles.map { ($0, ExploredCell(key: $0)) })
         self.init(
@@ -208,7 +250,8 @@ public final class FogOverlay: NSObject, MKOverlay, @unchecked Sendable {
             fogColor: fogColor,
             visitHeatBaseColor: visitHeatBaseColor,
             visitHeatPeakColor: visitHeatPeakColor,
-            showsVisitDepthHeat: showsVisitDepthHeat
+            showsVisitDepthHeat: showsVisitDepthHeat,
+            edgeStyle: edgeStyle
         )
     }
 
@@ -230,6 +273,38 @@ public final class FogOverlay: NSObject, MKOverlay, @unchecked Sendable {
     public func replaceExploredTiles(_ tiles: Set<FogTileKey>) {
         let cells = Dictionary(uniqueKeysWithValues: tiles.map { ($0, ExploredCell(key: $0)) })
         replaceExploredCells(cells)
+    }
+
+    /// Replaces the entire explored cell dictionary and optionally triggers a renderer refresh.
+    public func refreshCells(_ cells: [FogTileKey: ExploredCell], on renderer: FogOverlayRenderer? = nil) {
+        lock.lock()
+        let prev = exploredCellsMap
+        lock.unlock()
+
+        replaceExploredCells(cells)
+
+        guard let renderer else { return }
+        if prev.count == cells.count && prev == cells {
+            return
+        }
+        var changedKeys: [FogTileKey] = []
+        for key in prev.keys where cells[key] == nil {
+            changedKeys.append(key)
+        }
+        for (key, cell) in cells {
+            if let old = prev[key] {
+                if old.visitCount != cell.visitCount {
+                    changedKeys.append(key)
+                }
+            } else {
+                changedKeys.append(key)
+            }
+        }
+        if changedKeys.isEmpty || changedKeys.count > 2_000 {
+            renderer.refreshAll()
+        } else {
+            renderer.refreshTiles(changedKeys)
+        }
     }
 
     /// Incrementally inserts or updates explored cells (including `visitCount` upgrades) and returns the padded dirty `MKMapRect`.
