@@ -56,6 +56,8 @@
 		AA845AB7A473833AD9590635 /* ThemeStudioView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7DA6EDFB973E96B7DBBFC23 /* ThemeStudioView.swift */; };
 		9FDAB620A2D6BEF4DC1F9E80 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 27C99B137E486904634496A4 /* Assets.xcassets */; };
 		D3EA653F43B6C2112E4663DE /* landmarks.json in Resources */ = {isa = PBXBuildFile; fileRef = 189AFDBB501046C9BA61CF9D /* landmarks.json */; };
+		7F1B2C3D4E5F6A7B8C9D0E1F /* NotoSerifCJKtc-SemiBold.otf in Resources */ = {isa = PBXBuildFile; fileRef = 7F1B2C3D4E5F6A7B8C9D0E20 /* NotoSerifCJKtc-SemiBold.otf */; };
+		7F1B2C3D4E5F6A7B8C9D0E24 /* OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 7F1B2C3D4E5F6A7B8C9D0E21 /* OFL.txt */; };
 		DACFDB8BDEFA7939E3C8CFB5 /* libMistCore.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 208F9E97F661308FEBC9C876 /* libMistCore.a */; };
 /* End PBXBuildFile section */
 
@@ -75,6 +77,8 @@
 		8D9841B33131C2090D59FD63 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = App/Info.plist; sourceTree = SOURCE_ROOT; };
 		27C99B137E486904634496A4 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = App/Assets.xcassets; sourceTree = SOURCE_ROOT; };
 		189AFDBB501046C9BA61CF9D /* landmarks.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = landmarks.json; path = "Sources/MistCore/Resources/landmarks.json"; sourceTree = SOURCE_ROOT; };
+		7F1B2C3D4E5F6A7B8C9D0E20 /* NotoSerifCJKtc-SemiBold.otf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "NotoSerifCJKtc-SemiBold.otf"; path = "App/Resources/Fonts/NotoSerifCJKtc-SemiBold.otf"; sourceTree = SOURCE_ROOT; };
+		7F1B2C3D4E5F6A7B8C9D0E21 /* OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; name = OFL.txt; path = "App/Resources/Fonts/OFL.txt"; sourceTree = SOURCE_ROOT; };
 		B69D01B5A255E4ABA5AF7641 /* AchievementEvaluator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AchievementEvaluator.swift"; path = "Sources/MistCore/Engine/AchievementEvaluator.swift"; sourceTree = SOURCE_ROOT; };
 		84D552DB41918A0FB4259392 /* FogOfWarEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "FogOfWarEngine.swift"; path = "Sources/MistCore/Engine/FogOfWarEngine.swift"; sourceTree = SOURCE_ROOT; };
 		DE51359B57E4A1282FF7CE0C /* ProgressPersistence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ProgressPersistence.swift"; path = "Sources/MistCore/Engine/ProgressPersistence.swift"; sourceTree = SOURCE_ROOT; };
@@ -243,10 +247,28 @@
 				3E69BCAB5B34C5046277C663 /* MistOfErasApp.swift */,
 				8D9841B33131C2090D59FD63 /* Info.plist */,
 				27C99B137E486904634496A4 /* Assets.xcassets */,
+				7F1B2C3D4E5F6A7B8C9D0E22 /* Resources */,
 				4F49164CDD28868E0AC41C2D /* Map */,
 				2927F5087D002BF8CAA32D3F /* UI */,
 			);
 			name = "App";
+			sourceTree = "<group>";
+		};
+		7F1B2C3D4E5F6A7B8C9D0E22 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				7F1B2C3D4E5F6A7B8C9D0E23 /* Fonts */,
+			);
+			name = "Resources";
+			sourceTree = "<group>";
+		};
+		7F1B2C3D4E5F6A7B8C9D0E23 /* Fonts */ = {
+			isa = PBXGroup;
+			children = (
+				7F1B2C3D4E5F6A7B8C9D0E20 /* NotoSerifCJKtc-SemiBold.otf */,
+				7F1B2C3D4E5F6A7B8C9D0E21 /* OFL.txt */,
+			);
+			name = "Fonts";
 			sourceTree = "<group>";
 		};
 		4F49164CDD28868E0AC41C2D /* Map */ = {
@@ -411,6 +433,8 @@
 			files = (
 				9FDAB620A2D6BEF4DC1F9E80 /* Assets.xcassets in Resources */,
 				D3EA653F43B6C2112E4663DE /* landmarks.json in Resources */,
+				7F1B2C3D4E5F6A7B8C9D0E1F /* NotoSerifCJKtc-SemiBold.otf in Resources */,
+				7F1B2C3D4E5F6A7B8C9D0E24 /* OFL.txt in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
