@@ -21,6 +21,9 @@ public struct MainTabView: View {
                     HeritageAtlasView(
                         progress: viewModel.progress,
                         landmarks: viewModel.landmarks,
+                        hotspots: viewModel.topRevisitedHotspots,
+                        journeys: viewModel.storedJourneys,
+                        initialSection: viewModel.atlasInitialSection,
                         currentCoordinate: viewModel.locationService.currentCoordinate,
                         onSelectLandmark: { landmark in
                             viewModel.openLandmarkStory(landmark)
@@ -28,8 +31,14 @@ public struct MainTabView: View {
                         onFlyToLandmark: { landmark in
                             viewModel.flyToLandmark(landmark)
                         },
+                        onFlyToCoordinate: { coordinate in
+                            viewModel.flyToCoordinate(coordinate)
+                        },
                         onToggleWishlist: { landmark in
                             viewModel.toggleWishlist(landmarkID: landmark.id)
+                        },
+                        onDeleteJourney: { id in
+                            viewModel.deleteStoredJourney(id: id)
                         }
                     )
                 case .achievements:
@@ -50,14 +59,19 @@ public struct MainTabView: View {
                 .padding(.bottom, 8)
 
             if let medal = viewModel.activeMedalToast {
-                VStack {
-                    medalEarnedToast(medal)
-                        .padding(.horizontal, 16)
-                        .padding(.top, 10)
-                    Spacer()
-                }
-                .transition(.move(edge: .top).combined(with: .opacity))
-                .zIndex(20)
+                medalEarnedToast(medal)
+                    .padding(.horizontal, 18)
+                    .padding(.bottom, viewModel.persistenceErrorMessage == nil ? 84 : 152)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .zIndex(20)
+            }
+
+            if let errorMessage = viewModel.persistenceErrorMessage {
+                persistenceErrorBanner(errorMessage)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 84)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .zIndex(22)
             }
 
             if let item = viewModel.currentUnlockItem {
@@ -87,10 +101,19 @@ public struct MainTabView: View {
             LandmarkStorySheet(
                 landmark: landmark,
                 unlockRecord: viewModel.progress.unlockedLandmarks[landmark.id],
+                unlockStage: viewModel.unlockStage(for: landmark.id),
+                visitCount: viewModel.visitCount(for: landmark.id),
                 certificate: viewModel.certificate(forLandmarkID: landmark.id),
                 isWishlisted: viewModel.isWishlisted(landmark.id),
+                existingNote: viewModel.note(for: landmark.id),
                 onToggleWishlist: {
                     viewModel.toggleWishlist(landmarkID: landmark.id)
+                },
+                onSaveNote: { content, mood in
+                    viewModel.saveNote(for: landmark.id, content: content, mood: mood)
+                },
+                onDeleteNote: {
+                    viewModel.deleteNote(for: landmark.id)
                 },
                 onOpenCertificate: { cert in
                     Task { @MainActor in
@@ -215,5 +238,48 @@ public struct MainTabView: View {
             .cartographyGlass(cornerRadius: 18, borderOpacity: 0.58, shadowRadius: 16)
         }
         .buttonStyle(.plain)
+    }
+
+    private func persistenceErrorBanner(_ message: String) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 17, weight: .bold))
+                .foregroundStyle(palette.sealColor)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text("存檔異常提醒")
+                    .font(.system(size: 11.5, weight: .bold))
+                    .foregroundStyle(palette.sealColor)
+                Text(message)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(palette.primaryText)
+                    .lineLimit(2)
+            }
+
+            Spacer(minLength: 4)
+
+            Button("重試") {
+                MistTheme.Haptics.lightTap()
+                viewModel.retrySaveProgress()
+            }
+            .font(.system(size: 12, weight: .bold))
+            .foregroundStyle(Color.white)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(Capsule().fill(palette.sealGradient))
+
+            Button {
+                viewModel.dismissPersistenceError()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(palette.mutedText)
+                    .padding(6)
+            }
+        }
+        .padding(.horizontal, 13)
+        .padding(.vertical, 10)
+        .cartographyGlass(cornerRadius: 16, borderOpacity: 0.55, shadowRadius: 14)
+        .accessibilityIdentifier("persistence_error_banner")
     }
 }

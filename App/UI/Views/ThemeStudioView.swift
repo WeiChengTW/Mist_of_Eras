@@ -19,6 +19,7 @@ public struct ThemeStudioView: View {
                     VStack(spacing: 22) {
                         liveThemePreviewCard
                         appearanceModeSection
+                        fogBrushStyleSection
                         themePresetGridSection
                     }
                     .padding(.horizontal, 16)
@@ -150,6 +151,63 @@ public struct ThemeStudioView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("appearance_mode_\(mode.rawValue)")
+                }
+            }
+        }
+    }
+
+    // MARK: - Fog Edge Brush Style Selector
+
+    private var fogBrushStyleSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 7) {
+                Image(systemName: "circle.grid.3x3.fill")
+                    .foregroundStyle(palette.accent)
+                Text("迷霧筆觸風格（邊緣渲染）")
+                    .font(MistTheme.serifTitle(16, weight: .bold))
+                    .foregroundStyle(palette.primaryText)
+            }
+
+            HStack(spacing: 10) {
+                ForEach(FogEdgeStyle.allCases) { style in
+                    let isSelected = viewModel.fogEdgeStyle == style
+                    Button {
+                        withAnimation(.snappy) {
+                            viewModel.setFogEdgeStyle(style)
+                        }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 5) {
+                            HStack {
+                                Image(systemName: style == .stippledDotMatrix ? "circle.grid.3x3.fill" : "aqi.medium")
+                                    .font(.system(size: 16, weight: .bold))
+                                Spacer()
+                                if isSelected {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .font(.system(size: 15))
+                                }
+                            }
+                            Text(style.displayName)
+                                .font(MistTheme.serifTitle(14.5, weight: .bold))
+                            Text(style.subtitle)
+                                .font(.system(size: 11))
+                                .opacity(0.85)
+                                .lineLimit(2)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .foregroundStyle(isSelected ? palette.accentForeground : palette.primaryText)
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(isSelected ? AnyShapeStyle(palette.accentButtonGradient) : AnyShapeStyle(palette.surface))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .strokeBorder(isSelected ? Color.clear : palette.subtleBorder.opacity(0.45), lineWidth: 1)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("fog_edge_style_\(style.rawValue)")
                 }
             }
         }

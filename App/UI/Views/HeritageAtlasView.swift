@@ -1,11 +1,12 @@
 import SwiftUI
 import MistCore
 
-/// 歷史遺跡圖鑑與地區統計（完全適配深淺色模式與 6 套成套主題配色）
+/// 歷史遺跡圖鑑、地區時間軸統計與 SwiftData 旅程足跡（支援 50+ 座雙層古蹟）
 public struct HeritageAtlasView: View {
     public enum AtlasSection: String, CaseIterable, Identifiable {
         case catalog = "遺跡圖鑑"
-        case regions = "地區統計"
+        case regions = "統計與時間軸"
+        case journeys = "旅程足跡"
 
         public var id: String { rawValue }
     }
@@ -14,32 +15,47 @@ public struct HeritageAtlasView: View {
 
     let progress: ExplorerProgress
     let landmarks: [HistoricalLandmark]
+    let hotspots: [RevisitHotspot]
+    let journeys: [StoredJourneySnapshot]
     let currentCoordinate: GeoCoordinate?
     let onSelectLandmark: (HistoricalLandmark) -> Void
     let onFlyToLandmark: (HistoricalLandmark) -> Void
+    let onFlyToCoordinate: (GeoCoordinate) -> Void
     let onToggleWishlist: (HistoricalLandmark) -> Void
+    let onDeleteJourney: ((UUID) -> Void)?
 
-    @State private var activeSection: AtlasSection = .catalog
+    @State private var activeSection: AtlasSection
     @State private var selectedEra: HistoricalEra? = nil
     @State private var selectedCountryFilter: String? = nil
     @State private var showOnlyUnlocked: Bool = false
     @State private var showOnlyWishlisted: Bool = false
+    @State private var showOnlyFeatured: Bool = false
     @State private var searchText: String = ""
 
     public init(
         progress: ExplorerProgress,
         landmarks: [HistoricalLandmark],
+        hotspots: [RevisitHotspot] = [],
+        journeys: [StoredJourneySnapshot] = [],
+        initialSection: AtlasSection = .catalog,
         currentCoordinate: GeoCoordinate?,
         onSelectLandmark: @escaping (HistoricalLandmark) -> Void,
         onFlyToLandmark: @escaping (HistoricalLandmark) -> Void,
-        onToggleWishlist: @escaping (HistoricalLandmark) -> Void
+        onFlyToCoordinate: @escaping (GeoCoordinate) -> Void,
+        onToggleWishlist: @escaping (HistoricalLandmark) -> Void,
+        onDeleteJourney: ((UUID) -> Void)? = nil
     ) {
         self.progress = progress
         self.landmarks = landmarks
+        self.hotspots = hotspots
+        self.journeys = journeys
+        self._activeSection = State(initialValue: initialSection)
         self.currentCoordinate = currentCoordinate
         self.onSelectLandmark = onSelectLandmark
         self.onFlyToLandmark = onFlyToLandmark
+        self.onFlyToCoordinate = onFlyToCoordinate
         self.onToggleWishlist = onToggleWishlist
+        self.onDeleteJourney = onDeleteJourney
     }
 
     private var unlockedRecords: [String: UnlockedLandmarkRecord] {
@@ -60,10 +76,12 @@ public struct HeritageAtlasView: View {
             if let selectedCountryFilter, landmark.country != selectedCountryFilter { return false }
             if showOnlyUnlocked && unlockedRecords[landmark.id] == nil { return false }
             if showOnlyWishlisted && !wishlistIDs.contains(landmark.id) { return false }
+            if showOnlyFeatured && landmark.contentTier != .featured { return false }
             if !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 let query = searchText.lowercased()
                 let matches = landmark.name.lowercased().contains(query)
                     || landmark.region.lowercased().contains(query)
+                    || landmark.city.lowercased().contains(query)
                     || landmark.country.lowercased().contains(query)
                     || landmark.era.displayName.lowercased().contains(query)
                 if !matches { return false }
@@ -71,16 +89,24 @@ public struct HeritageAtlasView: View {
             return true
         }
         .sorted { lhs, rhs in
-            let lWish = wishlistIDs.contains(lhs.id)
-            let rWish = wishlistIDs.contains(rhs.id)
-            if showOnlyWishlisted && lWish != rWish { return lWish }
             let lUnlocked = unlockedRecords[lhs.id] != nil
             let rUnlocked = unlockedRecords[rhs.id] != nil
             if lUnlocked != rUnlocked { return lUnlocked }
+            if lhs.contentTier != rhs.contentTier {
+                return lhs.contentTier == .featured
+            }
             if let currentCoordinate {
                 return currentCoordinate.distance(to: lhs.coordinate) < currentCoordinate.distance(to: rhs.coordinate)
             }
             return lhs.name < rhs.name
+        }
+    }
+
+    private var navTitle: String {
+        switch activeSection {
+        case .catalog: return "歷史遺跡圖鑑"
+        case .regions: return "統計與時間軸"
+        case .journeys: return "旅程足跡紀錄"
         }
     }
 
@@ -120,6 +146,7 @@ public struct HeritageAtlasView: View {
                                         LandmarkAtlasCard(
                                             landmark: landmark,
                                             unlockRecord: record,
+                                            visitCount: progress.landmarkVisitCount(for: landmark.id),
                                             isWishlisted: wishlistIDs.contains(landmark.id),
                                             distanceMeters: currentCoordinate?.distance(to: landmark.coordinate),
                                             onTapCard: {
@@ -142,6 +169,7 @@ public struct HeritageAtlasView: View {
                             RegionStatsView(
                                 progress: progress,
                                 landmarks: landmarks,
+                                hotspots: hotspots,
                                 onSelectCountry: { country in
                                     selectedCountryFilter = country
                                     selectedEra = nil
@@ -150,7 +178,17 @@ public struct HeritageAtlasView: View {
                                     withAnimation(.snappy) {
                                         activeSection = .catalog
                                     }
-                                }
+                                },
+                                onSelectLandmark: onSelectLandmark,
+                                onFlyToCoordinate: onFlyToCoordinate
+                            )
+
+                        case .journeys:
+                            JourneysHistoryView(
+                                journeys: journeys,
+                                landmarks: landmarks,
+                                onTapLandmark: onSelectLandmark,
+                                onDeleteJourney: onDeleteJourney
                             )
                         }
                     }
@@ -159,14 +197,14 @@ public struct HeritageAtlasView: View {
                     .padding(.bottom, 110)
                 }
             }
-            .navigationTitle(activeSection == .catalog ? "歷史遺跡圖鑑" : "地區探索資訊")
+            .navigationTitle(navTitle)
             .navigationBarTitleDisplayMode(.large)
             .toolbarColorScheme(palette.isDark ? .dark : .light, for: .navigationBar)
         }
     }
 
     private var sectionSwitcher: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 4) {
             ForEach(AtlasSection.allCases) { section in
                 let isSelected = activeSection == section
                 Button {
@@ -175,20 +213,23 @@ public struct HeritageAtlasView: View {
                         activeSection = section
                     }
                 } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: section == .catalog ? "books.vertical.fill" : "globe.asia.australia.fill")
+                    HStack(spacing: 4) {
+                        Image(systemName: sectionIcon(section))
+                            .font(.system(size: 11.5, weight: .bold))
                         Text(section.rawValue)
-                            .font(.system(size: 13.5, weight: .bold))
+                            .font(.system(size: 12.5, weight: .bold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
                     }
                     .foregroundStyle(isSelected ? palette.accentForeground : palette.secondaryText)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10)
+                    .padding(.vertical, 9.5)
                     .background(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
                             .fill(isSelected ? AnyShapeStyle(palette.accentButtonGradient) : AnyShapeStyle(Color.clear))
                     )
                 }
-                .accessibilityIdentifier(section == .catalog ? "atlas_tab_catalog" : "atlas_tab_regions")
+                .accessibilityIdentifier("atlas_tab_\(sectionId(section))")
             }
         }
         .padding(4)
@@ -196,8 +237,25 @@ public struct HeritageAtlasView: View {
         .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(palette.border.opacity(0.28), lineWidth: 1))
     }
 
+    private func sectionIcon(_ section: AtlasSection) -> String {
+        switch section {
+        case .catalog: return "books.vertical.fill"
+        case .regions: return "chart.bar.xaxis"
+        case .journeys: return "figure.walk.circle.fill"
+        }
+    }
+
+    private func sectionId(_ section: AtlasSection) -> String {
+        switch section {
+        case .catalog: return "catalog"
+        case .regions: return "regions"
+        case .journeys: return "journeys"
+        }
+    }
+
     private var atlasHeaderCard: some View {
         let ratio = landmarks.isEmpty ? 0 : Double(unlockedCount) / Double(landmarks.count)
+        let featuredCount = landmarks.filter { $0.contentTier == .featured }.count
         return ZStack(alignment: .trailing) {
             CompassRoseView(
                 primaryColor: palette.accent,
@@ -211,9 +269,8 @@ public struct HeritageAtlasView: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("史蹟典藏進度")
-                            .font(.system(size: 12, weight: .semibold))
-                            .tracking(1.2)
+                        Text("雙層史蹟典藏進度（含 \(featuredCount) 座完整故事）")
+                            .font(.system(size: 11.5, weight: .semibold))
                             .foregroundStyle(palette.accent)
 
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -221,7 +278,7 @@ public struct HeritageAtlasView: View {
                                 .font(MistTheme.metric(30, weight: .bold))
                                 .foregroundStyle(palette.primaryText)
                                 .contentTransition(.numericText())
-                            Text("/ \(landmarks.count) 座遺跡")
+                            Text("/ \(landmarks.count) 座古蹟")
                                 .font(MistTheme.serifTitle(15, weight: .medium))
                                 .foregroundStyle(palette.secondaryText)
                         }
@@ -248,7 +305,7 @@ public struct HeritageAtlasView: View {
                 }
                 .frame(height: 7)
 
-                Text("親身漫步至各地遺跡範圍內即可撥開迷霧喚醒歷史卷軸，也可點擊愛心收藏至「想去清單」。")
+                Text("涵蓋全臺各縣市文化資產與世界遺產；重訪精選古蹟 1/2/3 次可漸進解鎖簡介、完整故事與深度冷知識。")
                     .font(.system(size: 12))
                     .foregroundStyle(palette.secondaryText)
             }
@@ -263,7 +320,7 @@ public struct HeritageAtlasView: View {
                 eraChip(title: "全部時代", count: landmarks.count, color: palette.accent, isSelected: selectedEra == nil) {
                     selectedEra = nil
                 }
-                ForEach(HistoricalEra.allCases) { era in
+                ForEach(HistoricalEra.allCases.sorted(by: { $0.chronologicalOrder < $1.chronologicalOrder })) { era in
                     let count = landmarks.filter { $0.era == era }.count
                     if count > 0 {
                         eraChip(
@@ -315,7 +372,7 @@ public struct HeritageAtlasView: View {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(palette.mutedText)
-                TextField("搜尋古蹟名稱、地區或國家…", text: $searchText)
+                TextField("搜尋古蹟名稱、縣市或國家…", text: $searchText)
                     .font(.system(size: 14))
                     .foregroundStyle(palette.primaryText)
                     .tint(palette.accent)
@@ -333,30 +390,41 @@ public struct HeritageAtlasView: View {
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(palette.surface))
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(palette.subtleBorder.opacity(0.5), lineWidth: 1))
 
-            HStack(spacing: 8) {
-                toggleFilterPill(
-                    title: "僅已解鎖",
-                    icon: showOnlyUnlocked ? "checkmark.seal.fill" : "seal",
-                    isSelected: showOnlyUnlocked,
-                    activeGradient: palette.accentButtonGradient,
-                    activeForeground: palette.accentForeground
-                ) {
-                    showOnlyUnlocked.toggle()
-                }
-                .accessibilityIdentifier("atlas_filter_unlocked")
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    toggleFilterPill(
+                        title: "僅已解鎖",
+                        icon: showOnlyUnlocked ? "checkmark.seal.fill" : "seal",
+                        isSelected: showOnlyUnlocked,
+                        activeGradient: palette.accentButtonGradient,
+                        activeForeground: palette.accentForeground
+                    ) {
+                        showOnlyUnlocked.toggle()
+                    }
+                    .accessibilityIdentifier("atlas_filter_unlocked")
 
-                toggleFilterPill(
-                    title: "想去清單 (\(wishlistIDs.count))",
-                    icon: showOnlyWishlisted ? "heart.fill" : "heart",
-                    isSelected: showOnlyWishlisted,
-                    activeGradient: palette.sealGradient,
-                    activeForeground: Color.white
-                ) {
-                    showOnlyWishlisted.toggle()
-                }
-                .accessibilityIdentifier("atlas_filter_wishlist")
+                    toggleFilterPill(
+                        title: "想去清單 (\(wishlistIDs.count))",
+                        icon: showOnlyWishlisted ? "heart.fill" : "heart",
+                        isSelected: showOnlyWishlisted,
+                        activeGradient: palette.sealGradient,
+                        activeForeground: Color.white
+                    ) {
+                        showOnlyWishlisted.toggle()
+                    }
+                    .accessibilityIdentifier("atlas_filter_wishlist")
 
-                Spacer()
+                    toggleFilterPill(
+                        title: "典藏故事",
+                        icon: showOnlyFeatured ? "star.fill" : "star",
+                        isSelected: showOnlyFeatured,
+                        activeGradient: palette.accentButtonGradient,
+                        activeForeground: palette.accentForeground
+                    ) {
+                        showOnlyFeatured.toggle()
+                    }
+                    .accessibilityIdentifier("atlas_filter_featured")
+                }
             }
         }
     }
@@ -405,6 +473,7 @@ public struct HeritageAtlasView: View {
                 selectedCountryFilter = nil
                 showOnlyUnlocked = false
                 showOnlyWishlisted = false
+                showOnlyFeatured = false
                 searchText = ""
             }
             .font(.system(size: 13.5, weight: .bold))
@@ -419,6 +488,7 @@ private struct LandmarkAtlasCard: View {
 
     let landmark: HistoricalLandmark
     let unlockRecord: UnlockedLandmarkRecord?
+    let visitCount: Int
     let isWishlisted: Bool
     let distanceMeters: Double?
     let onTapCard: () -> Void
@@ -463,7 +533,15 @@ private struct LandmarkAtlasCard: View {
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: 6) {
                         EraPillBadge(title: landmark.era.shortTitle, color: isUnlocked ? eraColor : palette.mutedText)
-                        Text("\(landmark.country) · \(landmark.region)")
+                        if landmark.contentTier == .featured {
+                            Text("典藏")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(palette.accent)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(Capsule().fill(palette.accent.opacity(0.14)))
+                        }
+                        Text(landmark.city.isEmpty ? landmark.region : landmark.city)
                             .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(palette.mutedText)
                             .lineLimit(1)
@@ -479,8 +557,8 @@ private struct LandmarkAtlasCard: View {
                         .accessibilityIdentifier("wishlist_toggle_\(landmark.id)")
                     }
 
-                    Text(isUnlocked ? landmark.name : "\(landmark.region) · 迷霧中的史蹟")
-                        .font(MistTheme.serifTitle(17, weight: .bold))
+                    Text(isUnlocked ? landmark.name : "\(landmark.city.isEmpty ? landmark.region : landmark.city) · 迷霧中的史蹟")
+                        .font(MistTheme.serifTitle(16.5, weight: .bold))
                         .foregroundStyle(isUnlocked ? palette.primaryText : palette.secondaryText)
                         .lineLimit(2)
 
@@ -495,7 +573,7 @@ private struct LandmarkAtlasCard: View {
                 Button(action: onTapCard) {
                     HStack(spacing: 6) {
                         Image(systemName: isUnlocked ? "book.pages.fill" : "eye.fill")
-                        Text(isUnlocked ? "閱讀歷史故事" : "查看迷霧線索")
+                        Text(isUnlocked ? (visitCount >= 2 ? "閱讀完整故事" : "檢視史蹟簡介") : "查看迷霧線索")
                             .font(.system(size: 12.5, weight: .semibold))
                     }
                     .foregroundStyle(isUnlocked ? palette.accentForeground : palette.primaryText)
@@ -522,10 +600,14 @@ private struct LandmarkAtlasCard: View {
 
                 Spacer()
 
-                if let formattedDistance {
+                if isUnlocked && visitCount > 0 {
+                    Text("造訪 \(visitCount) 次")
+                        .font(MistTheme.metric(11, weight: .bold))
+                        .foregroundStyle(palette.secondaryAccent)
+                } else if let formattedDistance {
                     Text(formattedDistance)
                         .font(MistTheme.metric(11.5, weight: .semibold))
-                        .foregroundStyle(isUnlocked ? palette.secondaryAccent : palette.mutedText)
+                        .foregroundStyle(palette.mutedText)
                 }
             }
         }

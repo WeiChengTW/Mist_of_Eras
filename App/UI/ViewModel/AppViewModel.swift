@@ -1,6 +1,7 @@
 import Combine
 import Foundation
 import MistCore
+import os
 import SwiftUI
 
 /// Primary application navigation tabs.
@@ -41,16 +42,19 @@ public struct UnlockCelebrationItem: Identifiable, Equatable, Sendable {
     }
 }
 
-/// Central `@MainActor` state coordinator connecting `MistCore` (`FogOfWarEngine`, `ProgressPersistence`,
-/// `GPXCodec`, `CSVTrackImporter`, `BackupManager`, `RegionExplorationSummary`)
-/// with `App/Map` (`LocationTrackingService`, `ExplorationMapView`) and all SwiftUI screens.
+/// Central `@MainActor` state coordinator connecting `MistCore` (50+ bundled JSON landmarks,
+/// `FogOfWarEngine`, `FogBinaryStore` LZFSE binary persistence, `GPXCodec`, `CSVTrackImporter`,
+/// `BackupManager`, `JourneyAnalyzer`), `JourneySwiftDataStore` (SwiftData), and `App/Map`
+/// (`LocationTrackingService`, `HeritageGeofenceManager`, `ExplorationMapView`).
 @MainActor
 public final class AppViewModel: ObservableObject {
 
-    // MARK: - Core Engines
+    // MARK: - Core Engines & Services
 
     public let fogEngine: FogOfWarEngine
     public let persistence: ProgressPersistence
+    public let journeyStore: JourneySwiftDataStore
+    public let geofenceManager: HeritageGeofenceManager
     public let locationService: LocationTrackingService
 
     // MARK: - Published Exploration Snapshot
@@ -59,20 +63,32 @@ public final class AppViewModel: ObservableObject {
     @Published public private(set) var exploredTiles: Set<FogTileKey>
     @Published public private(set) var routeCoordinates: [GeoCoordinate]
     @Published public private(set) var unlockedLandmarkIDs: Set<String>
+    @Published public private(set) var storedJourneys: [StoredJourneySnapshot] = []
+    @Published public private(set) var binaryFogFileSizeBytes: Int = 0
 
-    // MARK: - UI, Theme & Map Navigation State
+    // MARK: - UI, Theme, Fog Style, Era Filter & Eraser State
 
     private static let appearanceDefaultsKey = "mist_of_eras.appearance_mode"
     private static let themePresetDefaultsKey = "mist_of_eras.theme_preset"
+    private static let fogEdgeStyleDefaultsKey = "mist_of_eras.fog_edge_style"
 
     @Published public var selectedTab: AppTab = .explore
+    @Published public var atlasInitialSection: HeritageAtlasView.AtlasSection = .catalog
     @Published public var appearanceMode: AppearanceMode
     @Published public var themePreset: AppThemePreset
+    @Published public var fogEdgeStyle: FogEdgeStyle
     @Published public var isFollowingUser: Bool = true
     @Published public var cameraCommand: MapCameraCommand?
     @Published public var mapStyle: MapAppearanceStyle = .darkMuted
     @Published public var showsVisitDepthHeat: Bool = true
     @Published public var isUpcomingMedalsExpanded: Bool = true
+
+    // Milestone 2 Interactive Map Controls
+    @Published public var selectedEraFilter: HistoricalEra? = nil
+    @Published public var isEraScrubberVisible: Bool = false
+    @Published public var isEraserMode: Bool = false
+    @Published public var eraserRadiusMeters: Double = 70.0
+    @Published public private(set) var lastEraseSummary: String?
 
     // MARK: - Celebration Queue & Modal Presenters
 
@@ -87,7 +103,9 @@ public final class AppViewModel: ObservableObject {
     @Published public var isDataManagementPresented: Bool = false
     @Published public var isThemeStudioPresented: Bool = false
     @Published public private(set) var lastImportReport: ImportReport?
+    @Published public var persistenceErrorMessage: String?
 
+    private static let logger = Logger(subsystem: "com.mistoferas.app", category: "Persistence")
     private var cancellables: Set<AnyCancellable> = []
     private var pendingSaveTask: Task<Void, Never>?
     private var medalToastDismissTask: Task<Void, Never>?
@@ -96,20 +114,73 @@ public final class AppViewModel: ObservableObject {
 
     public init(
         persistence: ProgressPersistence = ProgressPersistence(),
+        journeyStore: JourneySwiftDataStore = JourneySwiftDataStore(),
         configuration: FogConfiguration = .default
     ) {
         self.persistence = persistence
+        self.journeyStore = journeyStore
+
         let savedAppearance = UserDefaults.standard.string(forKey: Self.appearanceDefaultsKey)
             .flatMap(AppearanceMode.init(rawValue:)) ?? .dark
         let savedPreset = UserDefaults.standard.string(forKey: Self.themePresetDefaultsKey)
             .flatMap(AppThemePreset.init(rawValue:)) ?? .archivalGold
+        let savedFogEdge = UserDefaults.standard.string(forKey: Self.fogEdgeStyleDefaultsKey)
+            .flatMap(FogEdgeStyle.init(rawValue:)) ?? .stippledDotMatrix
         self.appearanceMode = savedAppearance
         self.themePreset = savedPreset
+        self.fogEdgeStyle = savedFogEdge
         self.mapStyle = (savedAppearance == .light) ? .lightMuted : .darkMuted
 
-        let restored = (try? persistence.load()) ?? ExplorerProgress(referenceAreaSquareMeters: configuration.referenceAreaSquareMeters)
-        let engine = FogOfWarEngine(progress: restored, configuration: configuration)
+        // Load bundled dual-tier JSON landmarks (50+ real Taiwan & world heritage sites)
+        let bundledLandmarks = LandmarkCatalog.loadBundled(from: Bundle.main)
+
+        var loadErrorText: String?
+        var restored: ExplorerProgress
+        do {
+            restored = try persistence.load() ?? ExplorerProgress(referenceAreaSquareMeters: configuration.referenceAreaSquareMeters)
+        } catch {
+            Self.logger.error("Failed to load explorer progress JSON: \(error.localizedDescription, privacy: .public)")
+            restored = ExplorerProgress(referenceAreaSquareMeters: configuration.referenceAreaSquareMeters)
+            loadErrorText = "讀取既有探索紀錄時發生錯誤（\(error.localizedDescription)），已暫時以新狀態啟動。"
+        }
+
+        // Load LZFSE-compressed binary fog cells if available (reconciling highest visit counts)
+        do {
+            if let binaryCells = try FogBinaryStore.load(), !binaryCells.isEmpty {
+                var mergedCells = restored.exploredCells
+                for (key, cell) in binaryCells {
+                    if let existing = mergedCells[key] {
+                        mergedCells[key] = ExploredCell(
+                            key: key,
+                            firstExploredAt: min(existing.firstExploredAt, cell.firstExploredAt),
+                            visitCount: max(existing.visitCount, cell.visitCount),
+                            lastVisitedAt: max(existing.lastVisitedAt, cell.lastVisitedAt)
+                        )
+                    } else {
+                        mergedCells[key] = cell
+                    }
+                }
+                restored.exploredCells = mergedCells
+                restored.exploredAreaSquareMeters = mergedCells.keys.reduce(0.0) { partial, key in
+                    partial + WebMercatorProjection.cellAreaSquareMeters(for: key)
+                }
+            }
+        } catch {
+            Self.logger.error("Failed to load LZFSE binary fog store: \(error.localizedDescription, privacy: .public)")
+            if loadErrorText == nil {
+                loadErrorText = "讀取二進位迷霧檔案時發生錯誤（\(error.localizedDescription)），已回退使用 JSON 紀錄。"
+            }
+        }
+
+        let engine = FogOfWarEngine(
+            progress: restored,
+            landmarks: bundledLandmarks,
+            configuration: configuration
+        )
         self.fogEngine = engine
+
+        let geofence = HeritageGeofenceManager()
+        self.geofenceManager = geofence
 
         let virtualPlayer = VirtualPlayerEngine(
             initialRoute: VirtualRouteCatalog.taipeiHeritageExpress,
@@ -119,7 +190,8 @@ public final class AppViewModel: ObservableObject {
         let service = LocationTrackingService(
             initialMode: .virtual,
             virtualPlayer: virtualPlayer,
-            fogEngine: engine
+            fogEngine: engine,
+            geofenceManager: geofence
         )
         self.locationService = service
 
@@ -128,8 +200,11 @@ public final class AppViewModel: ObservableObject {
         self.exploredTiles = initialProgress.exploredTileKeys
         self.routeCoordinates = initialProgress.routeHistory.map(\.coordinate)
         self.unlockedLandmarkIDs = Set(initialProgress.unlockedLandmarks.keys)
+        self.persistenceErrorMessage = loadErrorText
 
-        bindLocationService()
+        refreshStoredJourneys()
+        refreshBinaryFileSize()
+        bindServices()
     }
 
     // MARK: - Derived Read-Only Properties
@@ -148,6 +223,14 @@ public final class AppViewModel: ObservableObject {
 
     public var datumConversionMode: CoordinateConverter.DatumConversionMode {
         locationService.datumConversionMode
+    }
+
+    public var canUndoErase: Bool {
+        fogEngine.canUndoErase
+    }
+
+    public var topRevisitedHotspots: [RevisitHotspot] {
+        fogEngine.topRevisitedHotspots(limit: 5)
     }
 
     public var topUpcomingMedals: [MedalProgressItem] {
@@ -202,7 +285,19 @@ public final class AppViewModel: ObservableObject {
         "\(progress.unlockedLandmarks.count) / \(landmarks.count)"
     }
 
-    // MARK: - Theme & Appearance Controls
+    public var formattedAltitude: String {
+        String(format: "%.0f m", locationService.currentAltitudeMeters)
+    }
+
+    public var formattedElevationGain: String {
+        String(format: "+%.0f m", progress.totalElevationGainMeters)
+    }
+
+    public var formattedSpeedKmh: String {
+        String(format: "%.1f km/h", locationService.speedKilometersPerHour)
+    }
+
+    // MARK: - Theme, Appearance & Fog Style Controls
 
     public func resolvedPalette(for systemColorScheme: ColorScheme) -> ThemePalette {
         let useDark: Bool
@@ -231,20 +326,95 @@ public final class AppViewModel: ObservableObject {
         UserDefaults.standard.set(preset.rawValue, forKey: Self.themePresetDefaultsKey)
     }
 
+    public func setFogEdgeStyle(_ style: FogEdgeStyle) {
+        MistTheme.Haptics.lightTap()
+        fogEdgeStyle = style
+        UserDefaults.standard.set(style.rawValue, forKey: Self.fogEdgeStyleDefaultsKey)
+    }
+
     public func toggleQuickDarkLight() {
         MistTheme.Haptics.lightTap()
         setAppearanceMode(appearanceMode == .light ? .dark : .light)
+    }
+
+    // MARK: - Era Time-Scrubber & GPS Drift Eraser
+
+    public func selectEraFilter(_ era: HistoricalEra?) {
+        MistTheme.Haptics.lightTap()
+        selectedEraFilter = era
+        if let era, let firstInEra = fogEngine.landmarks(in: era).first {
+            isFollowingUser = false
+            cameraCommand = .flyToLandmark(firstInEra, spanMeters: 2_600)
+        }
+    }
+
+    public func toggleEraserMode() {
+        MistTheme.Haptics.mediumImpact()
+        isEraserMode.toggle()
+        if isEraserMode {
+            isFollowingUser = false
+            if locationService.isTrackingActive {
+                locationService.pauseTracking()
+            }
+            lastEraseSummary = "單指點擊或拖曳塗抹地圖即可擦除 GPS 漂移迷霧（雙指移動地圖）"
+        } else {
+            lastEraseSummary = nil
+        }
+    }
+
+    public func eraseFog(at coordinate: GeoCoordinate) {
+        let result = fogEngine.eraseFog(around: coordinate, radiusMeters: eraserRadiusMeters)
+        syncSnapshotFromEngine()
+        if result.erasedCellCount > 0 || result.erasedRoutePointCount > 0 {
+            MistTheme.Haptics.lightTap()
+            lastEraseSummary = "已擦除 \(result.erasedCellCount) 格迷霧、\(result.erasedRoutePointCount) 個漂移點"
+            schedulePersistenceSave()
+        }
+    }
+
+    public func undoLastErase() {
+        guard fogEngine.undoLastErase() else { return }
+        MistTheme.Haptics.mediumImpact()
+        syncSnapshotFromEngine()
+        lastEraseSummary = "已復原上一步擦除操作"
+        schedulePersistenceSave()
+    }
+
+    // MARK: - Low-Power Heritage Geofencing
+
+    public func setGeofencingEnabled(_ enabled: Bool) {
+        MistTheme.Haptics.lightTap()
+        geofenceManager.setGeofencingEnabled(
+            enabled,
+            landmarks: landmarks,
+            unlockedStages: progress.landmarkVisitCounts,
+            currentCoordinate: locationService.currentCoordinate
+        )
     }
 
     // MARK: - Exploration Controls
 
     public func toggleExploration() {
         MistTheme.Haptics.mediumImpact()
+        if isEraserMode {
+            isEraserMode = false
+        }
         if locationService.isTrackingActive {
             locationService.pauseTracking()
+            finalizeAndArchiveLiveJourneyIfNeeded()
         } else {
+            fogEngine.beginJourney()
             isFollowingUser = true
             locationService.startTracking()
+        }
+    }
+
+    public func finalizeAndArchiveLiveJourneyIfNeeded(explicitTitle: String? = nil) {
+        let source: JourneySource = (locationService.trackingMode == .gps) ? .liveGPS : .virtualWalk
+        let defaultTitle = explicitTitle ?? (locationService.trackingMode == .virtual ? locationService.selectedRoute.name : nil)
+        if let record = fogEngine.finalizeCurrentJourney(title: defaultTitle, source: source),
+           record.routePoints.count >= 2 {
+            persistJourneyRecord(record)
         }
     }
 
@@ -260,13 +430,6 @@ public final class AppViewModel: ObservableObject {
     public func setPowerProfile(_ profile: TrackingPowerProfile) {
         MistTheme.Haptics.lightTap()
         locationService.setPowerProfile(profile)
-    }
-
-    public func cyclePowerProfile() {
-        let all = TrackingPowerProfile.allCases
-        if let idx = all.firstIndex(of: powerProfile) {
-            setPowerProfile(all[(idx + 1) % all.count])
-        }
     }
 
     public func setDatumConversionMode(_ mode: CoordinateConverter.DatumConversionMode) {
@@ -287,6 +450,7 @@ public final class AppViewModel: ObservableObject {
 
     public func startFreeRoam() {
         MistTheme.Haptics.mediumImpact()
+        fogEngine.beginJourney()
         isFollowingUser = true
         locationService.startFreeRoam(from: locationService.currentCoordinate)
         cameraCommand = .focusPlayer(spanMeters: 650)
@@ -318,7 +482,7 @@ public final class AppViewModel: ObservableObject {
         }
     }
 
-    // MARK: - Landmarks, Wishlist, Stories & Certificates
+    // MARK: - Landmarks, Progressive Stage, Journal Notes, Wishlist & Certificates
 
     public func isWishlisted(_ landmarkID: String) -> Bool {
         progress.wishlistLandmarkIDs.contains(landmarkID)
@@ -331,6 +495,30 @@ public final class AppViewModel: ObservableObject {
         schedulePersistenceSave()
     }
 
+    public func unlockStage(for landmarkID: String) -> LandmarkUnlockStage {
+        fogEngine.unlockStage(forLandmark: landmarkID)
+    }
+
+    public func visitCount(for landmarkID: String) -> Int {
+        fogEngine.visitCount(forLandmark: landmarkID)
+    }
+
+    public func note(for landmarkID: String) -> LandmarkNote? {
+        fogEngine.note(for: landmarkID)
+    }
+
+    public func saveNote(for landmarkID: String, content: String, mood: String) {
+        fogEngine.saveNote(for: landmarkID, content: content, mood: mood)
+        syncSnapshotFromEngine()
+        schedulePersistenceSave()
+    }
+
+    public func deleteNote(for landmarkID: String) {
+        fogEngine.deleteNote(for: landmarkID)
+        syncSnapshotFromEngine()
+        schedulePersistenceSave()
+    }
+
     public func openLandmarkStory(_ landmark: HistoricalLandmark) {
         selectedStoryLandmark = landmark
     }
@@ -339,6 +527,12 @@ public final class AppViewModel: ObservableObject {
         selectedTab = .explore
         isFollowingUser = false
         cameraCommand = .flyToLandmark(landmark, spanMeters: 520)
+    }
+
+    public func flyToCoordinate(_ coordinate: GeoCoordinate) {
+        selectedTab = .explore
+        isFollowingUser = false
+        cameraCommand = .focusCoordinate(coordinate, spanMeters: 550)
     }
 
     public func openCertificate(_ certificate: Certificate) {
@@ -355,18 +549,29 @@ public final class AppViewModel: ObservableObject {
         schedulePersistenceSave()
     }
 
+    public func deleteStoredJourney(id: UUID) {
+        do {
+            try journeyStore.deleteJourney(id: id)
+            refreshStoredJourneys()
+        } catch {
+            Self.logger.error("Failed to delete SwiftData journey: \(error.localizedDescription, privacy: .public)")
+            persistenceErrorMessage = "刪除旅程紀錄失敗：\(error.localizedDescription)"
+        }
+    }
+
     // MARK: - GPX / CSV Import & Export / Local Backup
 
     public func importSampleTaipeiGPX() {
         do {
             let report = try GPXCodec.importGPX(GPXCodec.sampleTaipeiTourGPX, into: fogEngine)
             handleImportReport(report)
-            if let northGate = LandmarkCatalog.landmark(id: "taipei-north-gate") {
+            if let northGate = landmarks.first(where: { $0.id == "taipei-north-gate" }) {
                 isFollowingUser = false
                 cameraCommand = .flyToLandmark(northGate, spanMeters: 1_900)
             }
         } catch {
-            // Built-in sample is validated by unit tests; keep safe fallback.
+            Self.logger.error("Sample GPX import failed: \(error.localizedDescription, privacy: .public)")
+            persistenceErrorMessage = "匯入範例 GPX 失敗：\(error.localizedDescription)"
         }
     }
 
@@ -400,6 +605,9 @@ public final class AppViewModel: ObservableObject {
 
     private func handleImportReport(_ report: ImportReport) {
         lastImportReport = report
+        if let journeyRecord = report.journeyRecord {
+            persistJourneyRecord(journeyRecord)
+        }
         syncSnapshotFromEngine()
         schedulePersistenceSave()
         MistTheme.Haptics.celebration()
@@ -460,15 +668,30 @@ public final class AppViewModel: ObservableObject {
         currentBatchCompleted = 0
         activeMedalToast = nil
         lastImportReport = nil
+        lastEraseSummary = nil
+        isEraserMode = false
         syncSnapshotFromEngine()
-        try? persistence.delete()
+        do {
+            try persistence.delete()
+            if FileManager.default.fileExists(atPath: FogBinaryStore.defaultFileURL.path) {
+                try FileManager.default.removeItem(at: FogBinaryStore.defaultFileURL)
+            }
+            try journeyStore.deleteAllJourneys()
+            refreshStoredJourneys()
+            refreshBinaryFileSize()
+            persistenceErrorMessage = nil
+        } catch {
+            Self.logger.error("Failed to delete persisted progress: \(error.localizedDescription, privacy: .public)")
+            persistenceErrorMessage = "清除本機存檔時發生錯誤：\(error.localizedDescription)"
+        }
         cameraCommand = .focusPlayer(spanMeters: 1_400)
     }
 
-    /// Runs a rapid simulated Taipei heritage walk (~250m) that clears fog and unlocks
-    /// North Gate & Futai Street Mansion + Bronze medals & certificates for instant preview / QA.
+    /// Runs a rapid simulated Taipei heritage walk that clears fog, unlocks North Gate &
+    /// Futai Street Mansion, records elevation gain, and archives a SwiftData journey.
     public func runShowcaseDemo() {
         MistTheme.Haptics.celebration()
+        fogEngine.beginJourney()
         if locationService.trackingMode != .virtual {
             locationService.setTrackingMode(.virtual)
         }
@@ -480,8 +703,9 @@ public final class AppViewModel: ObservableObject {
             locationService.stepVirtualPlayer(deltaTime: 1.0)
         }
         locationService.pauseTracking()
+        finalizeAndArchiveLiveJourneyIfNeeded(explicitTitle: "臺北府城古蹟巡禮示範")
         isFollowingUser = false
-        if let northGate = LandmarkCatalog.landmark(id: "taipei-north-gate") {
+        if let northGate = landmarks.first(where: { $0.id == "taipei-north-gate" }) {
             cameraCommand = .flyToLandmark(northGate, spanMeters: 900)
         }
     }
@@ -490,6 +714,11 @@ public final class AppViewModel: ObservableObject {
     public func applyLaunchArguments(_ arguments: [String] = ProcessInfo.processInfo.arguments) {
         if arguments.contains("-resetProgress") {
             resetAllProgress()
+        }
+        if let fogIdx = arguments.firstIndex(of: "-fogStyle"),
+           fogIdx + 1 < arguments.count,
+           let style = FogEdgeStyle.allCases.first(where: { $0.rawValue.lowercased() == arguments[fogIdx + 1].lowercased() }) {
+            setFogEdgeStyle(style)
         }
         if arguments.contains("-speed10x") {
             locationService.setSpeedMultiplier(10.0)
@@ -509,7 +738,16 @@ public final class AppViewModel: ObservableObject {
                 currentBatchCompleted = 0
             }
             if arguments.contains("-openStory"),
-               let northGate = LandmarkCatalog.landmark(id: "taipei-north-gate") {
+               let northGate = landmarks.first(where: { $0.id == "taipei-north-gate" }) {
+                // Support demonstrating progressive revisit stages (e.g. -revisitNorthGate)
+                if arguments.contains("-revisitNorthGate") {
+                    fogEngine.markTrackBreak()
+                    fogEngine.processLocation(northGate.coordinate, timestamp: Date().addingTimeInterval(120))
+                    fogEngine.markTrackBreak()
+                    fogEngine.processLocation(northGate.coordinate, timestamp: Date().addingTimeInterval(240))
+                    fogEngine.saveNote(for: northGate.id, content: "夕陽下的紅磚承恩門格外莊嚴，沿著延平南路漫步至撫臺街洋樓彷彿穿越百年臺北城！", mood: "🌅 夕陽時刻")
+                    syncSnapshotFromEngine()
+                }
                 unlockQueue.removeAll()
                 selectedStoryLandmark = northGate
             }
@@ -519,8 +757,31 @@ public final class AppViewModel: ObservableObject {
                 selectedCertificate = firstCert
             }
         } else if arguments.contains("-autoStartVirtual") {
+            fogEngine.beginJourney()
             locationService.setTrackingMode(.virtual)
             locationService.startTracking()
+        }
+
+        if arguments.contains("-openEraserDemo") {
+            if exploredTiles.isEmpty {
+                runShowcaseDemo()
+                unlockQueue.removeAll()
+            }
+            isEraserMode = true
+            isFollowingUser = false
+            // Erase one sample drift spot near Futai Street to showcase Undo readiness
+            eraseFog(at: GeoCoordinate(latitude: 25.04715, longitude: 121.51065))
+        }
+
+        if let eraIdx = arguments.firstIndex(of: "-eraFilter"),
+           eraIdx + 1 < arguments.count,
+           let era = HistoricalEra.allCases.first(where: { $0.rawValue.lowercased() == arguments[eraIdx + 1].lowercased() }) {
+            isEraScrubberVisible = true
+            selectEraFilter(era)
+        }
+
+        if arguments.contains("-enableGeofence") {
+            setGeofencingEnabled(true)
         }
         if arguments.contains("-openDataSheet") {
             isDataManagementPresented = true
@@ -538,6 +799,17 @@ public final class AppViewModel: ObservableObject {
            let preset = AppThemePreset.allCases.first(where: { $0.rawValue.lowercased() == arguments[themeIdx + 1].lowercased() }) {
             setThemePreset(preset)
         }
+        if let secIdx = arguments.firstIndex(of: "-atlasSection"),
+           secIdx + 1 < arguments.count {
+            switch arguments[secIdx + 1].lowercased() {
+            case "regions", "stats", "timeline":
+                atlasInitialSection = .regions
+            case "journeys":
+                atlasInitialSection = .journeys
+            default:
+                atlasInitialSection = .catalog
+            }
+        }
         if let tabArgIndex = arguments.firstIndex(of: "-openTab"),
            tabArgIndex + 1 < arguments.count {
             let tabValue = arguments[tabArgIndex + 1].lowercased()
@@ -547,10 +819,16 @@ public final class AppViewModel: ObservableObject {
         }
     }
 
-    // MARK: - Private Wiring
+    // MARK: - Private Wiring & Persistence
 
-    private func bindLocationService() {
+    private func bindServices() {
         locationService.objectWillChange
+            .sink { [weak self] _ in
+                self?.objectWillChange.send()
+            }
+            .store(in: &cancellables)
+
+        geofenceManager.objectWillChange
             .sink { [weak self] _ in
                 self?.objectWillChange.send()
             }
@@ -620,14 +898,78 @@ public final class AppViewModel: ObservableObject {
         }
     }
 
+    private func persistJourneyRecord(_ record: JourneyRecord) {
+        do {
+            try journeyStore.saveJourney(
+                id: record.id,
+                title: record.title,
+                startedAt: record.startedAt,
+                endedAt: record.endedAt,
+                sourceRawValue: record.source.rawValue,
+                distanceMeters: record.distanceMeters,
+                elevationGainMeters: record.elevationGainMeters,
+                newlyClearedCellCount: record.newlyClearedCellCount,
+                visitedLandmarkIDs: record.visitedLandmarkIDs,
+                eraCounts: record.eraCounts,
+                autoSummary: record.autoSummary,
+                routePoints: record.routePoints
+            )
+            refreshStoredJourneys()
+        } catch {
+            Self.logger.error("Failed to save SwiftData journey record: \(error.localizedDescription, privacy: .public)")
+            persistenceErrorMessage = "封存旅程足跡至 SwiftData 失敗：\(error.localizedDescription)"
+        }
+    }
+
+    private func refreshStoredJourneys() {
+        do {
+            storedJourneys = try journeyStore.fetchAllJourneys()
+        } catch {
+            Self.logger.error("Failed to fetch SwiftData journeys: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    private func refreshBinaryFileSize() {
+        let path = FogBinaryStore.defaultFileURL.path
+        if let attrs = try? FileManager.default.attributesOfItem(atPath: path),
+           let size = attrs[.size] as? Int {
+            binaryFogFileSizeBytes = size
+        } else {
+            binaryFogFileSizeBytes = 0
+        }
+    }
+
+    /// Immediately saves current progress and LZFSE binary fog store, reporting any disk error instead of swallowing it.
+    public func retrySaveProgress() {
+        pendingSaveTask?.cancel()
+        persistSnapshot(progress)
+    }
+
+    public func dismissPersistenceError() {
+        persistenceErrorMessage = nil
+    }
+
     private func schedulePersistenceSave() {
         pendingSaveTask?.cancel()
         let snapshotToSave = progress
-        let store = persistence
-        pendingSaveTask = Task {
+        pendingSaveTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(800))
-            guard !Task.isCancelled else { return }
-            try? store.save(snapshotToSave)
+            guard !Task.isCancelled, let self else { return }
+            self.persistSnapshot(snapshotToSave)
+        }
+    }
+
+    private func persistSnapshot(_ snapshotToSave: ExplorerProgress) {
+        do {
+            try persistence.save(snapshotToSave)
+            try FogBinaryStore.save(snapshotToSave.exploredCells)
+            refreshBinaryFileSize()
+            if persistenceErrorMessage != nil {
+                persistenceErrorMessage = nil
+            }
+        } catch {
+            Self.logger.error("Failed to persist explorer progress: \(error.localizedDescription, privacy: .public)")
+            persistenceErrorMessage = "探索進度存檔失敗（可能因儲存空間不足或權限異常）：\(error.localizedDescription)"
         }
     }
 }

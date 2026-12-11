@@ -31,6 +31,7 @@ public struct DataManagementSheet: View {
                 ScrollView {
                     VStack(spacing: 20) {
                         appearanceAndThemeEntryCard
+                        geofencingSection
                         powerProfileSection
                         datumConversionSection
                         trackImportSection
@@ -160,6 +161,49 @@ public struct DataManagementSheet: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("settings_open_theme_studio_button")
+            }
+            .padding(14)
+            .cartographyGlass(cornerRadius: 18, borderOpacity: 0.34)
+        }
+    }
+
+    // MARK: - Low-Power Heritage Geofencing (20-Region iOS Monitoring)
+
+    private var geofencingSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            sectionTitle("省電古蹟靠近通知（地理圍欄）", icon: "dot.radiowaves.left.and.right")
+
+            VStack(alignment: .leading, spacing: 10) {
+                Toggle(isOn: Binding(
+                    get: { viewModel.geofenceManager.isGeofencingEnabled },
+                    set: { viewModel.setGeofencingEnabled($0) }
+                )) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("系統低耗電古蹟靠近監測")
+                            .font(MistTheme.serifTitle(14.5, weight: .bold))
+                            .foregroundStyle(palette.primaryText)
+                        Text("透過 iOS 地理圍欄與大幅位置變更自動輪替監測最近 \(HeritageGeofenceManager.maxMonitoredRegions) 座古蹟，幾乎不耗電。")
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(palette.secondaryText)
+                    }
+                }
+                .tint(palette.secondaryAccent)
+                .accessibilityIdentifier("settings_geofence_toggle")
+
+                HStack(spacing: 8) {
+                    EraPillBadge(
+                        title: "監測中 \(viewModel.geofenceManager.monitoredRegionCount) / \(HeritageGeofenceManager.maxMonitoredRegions) 座古蹟",
+                        color: viewModel.geofenceManager.isGeofencingEnabled ? palette.secondaryAccent : palette.mutedText,
+                        icon: "mappin.and.ellipse"
+                    )
+                    Spacer()
+                    if let statusMsg = viewModel.geofenceManager.lastStatusMessage {
+                        Text(statusMsg)
+                            .font(.system(size: 11))
+                            .foregroundStyle(palette.mutedText)
+                            .lineLimit(1)
+                    }
+                }
             }
             .padding(14)
             .cartographyGlass(cornerRadius: 18, borderOpacity: 0.34)
@@ -389,6 +433,32 @@ public struct DataManagementSheet: View {
             sectionTitle("匯出軌跡與本機安全備份", icon: "externaldrive.fill.badge.checkmark")
 
             VStack(spacing: 12) {
+                // Storage Engine Diagnostics (LZFSE binary fog + SwiftData journeys)
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("LZFSE 壓縮迷霧檔")
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundStyle(palette.mutedText)
+                        Text(viewModel.binaryFogFileSizeBytes > 0
+                             ? "\(viewModel.binaryFogFileSizeBytes) bytes（\(viewModel.progress.exploredCellCount) 格）"
+                             : "尚無格點封存")
+                            .font(MistTheme.mono(11, weight: .semibold))
+                            .foregroundStyle(palette.primaryText)
+                    }
+                    Spacer()
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text("SwiftData 旅程封存")
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundStyle(palette.mutedText)
+                        Text("\(viewModel.storedJourneys.count) 趟完整足跡")
+                            .font(MistTheme.metric(12, weight: .bold))
+                            .foregroundStyle(palette.accent)
+                    }
+                }
+                .padding(11)
+                .background(RoundedRectangle(cornerRadius: 11).fill(palette.surface))
+                .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(palette.subtleBorder.opacity(0.35), lineWidth: 1))
+
                 HStack(spacing: 10) {
                     Button {
                         exportGPXFile()
