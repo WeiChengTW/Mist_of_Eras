@@ -78,7 +78,7 @@ public enum LandmarkCatalog {
             ],
             funFact: "北門外原本還有一座方形「甕城」，城門上方曾嵌有「巖疆鎖鑰」橫額，如今甕城雖已拆除，橫額則移置於二二八和平公園保存。",
             certificateTitle: "承恩門古城踏查認證",
-            badgeIconName: "archway.fill"
+            badgeIconName: "building.columns.fill"
         ),
         HistoricalLandmark(
             id: "futai-street-mansion",
@@ -198,7 +198,7 @@ public enum LandmarkCatalog {
             ],
             funFact: "主堂屋頂使用的藍色琉璃瓦超過二十萬片，在陽光下會隨角度呈現深淺不一的寶藍光澤。",
             certificateTitle: "自由廣場現代史蹟認證",
-            badgeIconName: "landmark.fill"
+            badgeIconName: "building.columns"
         ),
 
         // MARK: - Tamsui & Tainan Landmarks
