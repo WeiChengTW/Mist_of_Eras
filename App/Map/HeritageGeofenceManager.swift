@@ -294,7 +294,7 @@ extension HeritageGeofenceManager: CLLocationManagerDelegate {
             self.authorizationStatus = status
             #if os(iOS)
             if self.isGeofencingEnabled && status == .authorizedWhenInUse {
-                manager.requestAlwaysAuthorization()
+                self.locationManager.requestAlwaysAuthorization()
             }
             #endif
         }
