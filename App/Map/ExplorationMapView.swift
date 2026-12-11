@@ -1,0 +1,1052 @@
+import CoreLocation
+import Foundation
+import MapKit
+import MistCore
+import SwiftUI
+import UIKit
+
+/// Visual map base style for `ExplorationMapView`.
+public enum MapAppearanceStyle: String, CaseIterable, Identifiable, Sendable {
+    case darkMuted
+    case lightMuted
+    case standard
+    case satelliteHybrid
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .darkMuted: return "夜霧高對比"
+        case .lightMuted: return "羊皮紙淺色"
+        case .standard: return "標準適應"
+        case .satelliteHybrid: return "衛星實景"
+        }
+    }
+}
+
+/// One-shot camera navigation directive passed from SwiftUI to `ExplorationMapView`.
+public struct MapCameraCommand: Equatable, Identifiable, Sendable {
+    public enum Target: Equatable, Sendable {
+        case coordinate(GeoCoordinate, spanMeters: Double)
+        case landmark(HistoricalLandmark, spanMeters: Double)
+        case userLocation(spanMeters: Double)
+        case route(VirtualRoute)
+    }
+
+    public let id: UUID
+    public let target: Target
+    public let animated: Bool
+
+    public init(id: UUID = UUID(), target: Target, animated: Bool = true) {
+        self.id = id
+        self.target = target
+        self.animated = animated
+    }
+
+    public static func focusPlayer(spanMeters: Double = 650, animated: Bool = true) -> MapCameraCommand {
+        MapCameraCommand(target: .userLocation(spanMeters: spanMeters), animated: animated)
+    }
+
+    public static func flyToLandmark(
+        _ landmark: HistoricalLandmark,
+        spanMeters: Double = 500,
+        animated: Bool = true
+    ) -> MapCameraCommand {
+        MapCameraCommand(target: .landmark(landmark, spanMeters: spanMeters), animated: animated)
+    }
+
+    public static func focusCoordinate(
+        _ coordinate: GeoCoordinate,
+        spanMeters: Double = 800,
+        animated: Bool = true
+    ) -> MapCameraCommand {
+        MapCameraCommand(target: .coordinate(coordinate, spanMeters: spanMeters), animated: animated)
+    }
+
+    public static func fitRoute(_ route: VirtualRoute, animated: Bool = true) -> MapCameraCommand {
+        MapCameraCommand(target: .route(route), animated: animated)
+    }
+}
+
+/// Interactive `MKMapView` wrapper rendering the Web Mercator fog-of-war overlay,
+/// exploration trail, pulsing explorer beacon, and historical landmark medallions.
+public struct ExplorationMapView: UIViewRepresentable {
+
+    public let exploredTiles: Set<FogTileKey>
+    public let exploredCells: [FogTileKey: ExploredCell]?
+    public let showsVisitDepthHeat: Bool
+    public let routePoints: [RoutePoint]
+    public let landmarks: [HistoricalLandmark]
+    public let unlockedLandmarkIDs: Set<String>
+    public let playerCoordinate: GeoCoordinate?
+    public let playerHeadingDegrees: Double
+    public let previewRoute: VirtualRoute?
+
+    @Binding public var isFollowingUser: Bool
+    @Binding public var cameraCommand: MapCameraCommand?
+
+    public let mapStyle: MapAppearanceStyle
+    public let themePalette: MapThemePalette
+    public let onSelectLandmark: (HistoricalLandmark) -> Void
+
+    public init(
+        exploredTiles: Set<FogTileKey>,
+        exploredCells: [FogTileKey: ExploredCell]? = nil,
+        showsVisitDepthHeat: Bool = true,
+        routePoints: [RoutePoint],
+        landmarks: [HistoricalLandmark],
+        unlockedLandmarkIDs: Set<String>,
+        playerCoordinate: GeoCoordinate?,
+        playerHeadingDegrees: Double = 0,
+        previewRoute: VirtualRoute? = nil,
+        isFollowingUser: Binding<Bool>,
+        cameraCommand: Binding<MapCameraCommand?>,
+        mapStyle: MapAppearanceStyle = .darkMuted,
+        fogColor: UIColor? = nil,
+        trailColor: UIColor? = nil,
+        visitHeatTintColor: UIColor? = nil,
+        accentColor: UIColor? = nil,
+        themePalette: MapThemePalette = .archivalDark,
+        onSelectLandmark: @escaping (HistoricalLandmark) -> Void
+    ) {
+        self.exploredTiles = exploredTiles
+        self.exploredCells = exploredCells
+        self.showsVisitDepthHeat = showsVisitDepthHeat
+        self.routePoints = routePoints
+        self.landmarks = landmarks
+        self.unlockedLandmarkIDs = unlockedLandmarkIDs
+        self.playerCoordinate = playerCoordinate
+        self.playerHeadingDegrees = playerHeadingDegrees
+        self.previewRoute = previewRoute
+        self._isFollowingUser = isFollowingUser
+        self._cameraCommand = cameraCommand
+        self.mapStyle = mapStyle
+
+        var resolvedPalette = themePalette
+        if let fogColor { resolvedPalette.fogColor = fogColor }
+        if let trailColor { resolvedPalette.trailColor = trailColor }
+        if let visitHeatTintColor {
+            resolvedPalette.visitHeatBaseColor = visitHeatTintColor
+            resolvedPalette.visitHeatPeakColor = visitHeatTintColor
+        }
+        if let accentColor {
+            resolvedPalette.playerAccentColor = accentColor
+            resolvedPalette.unlockedLandmarkAccentColor = accentColor
+            resolvedPalette.unlockedLandmarkBorderColor = accentColor
+            resolvedPalette.previewRouteColor = accentColor.withAlphaComponent(0.65)
+        }
+        self.themePalette = resolvedPalette
+        self.onSelectLandmark = onSelectLandmark
+    }
+
+    /// Convenience initializer accepting raw coordinates when segment-break metadata is unavailable.
+    public init(
+        exploredTiles: Set<FogTileKey>,
+        exploredCells: [FogTileKey: ExploredCell]? = nil,
+        showsVisitDepthHeat: Bool = true,
+        routeCoordinates: [GeoCoordinate],
+        landmarks: [HistoricalLandmark],
+        unlockedLandmarkIDs: Set<String>,
+        playerCoordinate: GeoCoordinate?,
+        playerHeadingDegrees: Double = 0,
+        previewRoute: VirtualRoute? = nil,
+        isFollowingUser: Binding<Bool>,
+        cameraCommand: Binding<MapCameraCommand?>,
+        mapStyle: MapAppearanceStyle = .darkMuted,
+        fogColor: UIColor? = nil,
+        trailColor: UIColor? = nil,
+        visitHeatTintColor: UIColor? = nil,
+        accentColor: UIColor? = nil,
+        themePalette: MapThemePalette = .archivalDark,
+        onSelectLandmark: @escaping (HistoricalLandmark) -> Void
+    ) {
+        self.init(
+            exploredTiles: exploredTiles,
+            exploredCells: exploredCells,
+            showsVisitDepthHeat: showsVisitDepthHeat,
+            routePoints: routeCoordinates.enumerated().map { index, coord in
+                RoutePoint(coordinate: coord, startsNewSegment: index == 0)
+            },
+            landmarks: landmarks,
+            unlockedLandmarkIDs: unlockedLandmarkIDs,
+            playerCoordinate: playerCoordinate,
+            playerHeadingDegrees: playerHeadingDegrees,
+            previewRoute: previewRoute,
+            isFollowingUser: isFollowingUser,
+            cameraCommand: cameraCommand,
+            mapStyle: mapStyle,
+            fogColor: fogColor,
+            trailColor: trailColor,
+            visitHeatTintColor: visitHeatTintColor,
+            accentColor: accentColor,
+            themePalette: themePalette,
+            onSelectLandmark: onSelectLandmark
+        )
+    }
+
+    public func makeCoordinator() -> Coordinator {
+        Coordinator(parent: self)
+    }
+
+    public func makeUIView(context: Context) -> MKMapView {
+        let mapView = MKMapView(frame: .zero)
+        mapView.delegate = context.coordinator
+        mapView.showsCompass = false
+        mapView.showsScale = false
+        mapView.showsUserLocation = false
+        mapView.isPitchEnabled = true
+        mapView.isRotateEnabled = true
+        mapView.pointOfInterestFilter = .excludingAll
+
+        applyMapStyle(mapStyle, to: mapView)
+
+        let initialCenter = playerCoordinate ?? GeoCoordinate(latitude: 25.04450, longitude: 121.51100)
+        let initialRegion = MKCoordinateRegion(
+            center: initialCenter.clLocationCoordinate,
+            latitudinalMeters: 1_800,
+            longitudinalMeters: 1_800
+        )
+        mapView.setRegion(initialRegion, animated: false)
+
+        let fogOverlay: FogOverlay
+        if let exploredCells {
+            fogOverlay = FogOverlay(
+                exploredCells: exploredCells,
+                fogColor: themePalette.fogColor,
+                visitHeatBaseColor: themePalette.visitHeatBaseColor,
+                visitHeatPeakColor: themePalette.visitHeatPeakColor,
+                showsVisitDepthHeat: showsVisitDepthHeat
+            )
+            context.coordinator.lastExploredCells = exploredCells
+        } else {
+            fogOverlay = FogOverlay(
+                exploredTiles: exploredTiles,
+                fogColor: themePalette.fogColor,
+                visitHeatBaseColor: themePalette.visitHeatBaseColor,
+                visitHeatPeakColor: themePalette.visitHeatPeakColor,
+                showsVisitDepthHeat: showsVisitDepthHeat
+            )
+            context.coordinator.lastExploredTiles = exploredTiles
+        }
+        context.coordinator.fogOverlay = fogOverlay
+        context.coordinator.lastMapStyle = mapStyle
+        context.coordinator.lastThemePalette = themePalette
+        mapView.addOverlay(fogOverlay, level: .aboveLabels)
+
+        context.coordinator.syncLandmarks(
+            landmarks,
+            unlockedIDs: unlockedLandmarkIDs,
+            palette: themePalette,
+            on: mapView
+        )
+        context.coordinator.syncTrails(
+            routePoints: routePoints,
+            previewRoute: previewRoute,
+            on: mapView
+        )
+        context.coordinator.syncPlayerBeacon(
+            coordinate: playerCoordinate,
+            headingDegrees: playerHeadingDegrees,
+            palette: themePalette,
+            on: mapView
+        )
+
+        return mapView
+    }
+
+    public func updateUIView(_ mapView: MKMapView, context: Context) {
+        context.coordinator.parent = self
+
+        if context.coordinator.lastMapStyle != mapStyle {
+            context.coordinator.lastMapStyle = mapStyle
+            applyMapStyle(mapStyle, to: mapView)
+        }
+
+        let paletteChanged = context.coordinator.lastThemePalette != themePalette
+        if paletteChanged {
+            context.coordinator.lastThemePalette = themePalette
+            context.coordinator.applyThemePalette(themePalette, on: mapView)
+        }
+
+        context.coordinator.syncFog(
+            cells: exploredCells,
+            fallbackTiles: exploredTiles,
+            palette: themePalette,
+            showsVisitDepthHeat: showsVisitDepthHeat
+        )
+        context.coordinator.syncTrails(
+            routePoints: routePoints,
+            previewRoute: previewRoute,
+            on: mapView
+        )
+        context.coordinator.syncLandmarks(
+            landmarks,
+            unlockedIDs: unlockedLandmarkIDs,
+            palette: themePalette,
+            forceRefresh: paletteChanged,
+            on: mapView
+        )
+        context.coordinator.syncPlayerBeacon(
+            coordinate: playerCoordinate,
+            headingDegrees: playerHeadingDegrees,
+            palette: themePalette,
+            forceRefresh: paletteChanged,
+            on: mapView
+        )
+
+        if let command = cameraCommand, command.id != context.coordinator.lastHandledCommandID {
+            context.coordinator.lastHandledCommandID = command.id
+            context.coordinator.executeCameraCommand(command, on: mapView, playerCoordinate: playerCoordinate)
+            let commandBinding = _cameraCommand
+            Task { @MainActor in
+                if commandBinding.wrappedValue?.id == command.id {
+                    commandBinding.wrappedValue = nil
+                }
+            }
+        } else if isFollowingUser, let playerCoordinate {
+            context.coordinator.followPlayerIfNeeded(playerCoordinate, on: mapView)
+        }
+    }
+
+    private func applyMapStyle(_ style: MapAppearanceStyle, to mapView: MKMapView) {
+        switch style {
+        case .darkMuted:
+            mapView.overrideUserInterfaceStyle = .dark
+            let config = MKStandardMapConfiguration(elevationStyle: .flat, emphasisStyle: .muted)
+            config.pointOfInterestFilter = .excludingAll
+            mapView.preferredConfiguration = config
+        case .lightMuted:
+            mapView.overrideUserInterfaceStyle = .light
+            let config = MKStandardMapConfiguration(elevationStyle: .flat, emphasisStyle: .muted)
+            config.pointOfInterestFilter = .excludingAll
+            mapView.preferredConfiguration = config
+        case .standard:
+            mapView.overrideUserInterfaceStyle = .unspecified
+            let config = MKStandardMapConfiguration(elevationStyle: .flat, emphasisStyle: .default)
+            config.pointOfInterestFilter = .excludingAll
+            mapView.preferredConfiguration = config
+        case .satelliteHybrid:
+            mapView.overrideUserInterfaceStyle = .dark
+            let config = MKHybridMapConfiguration(elevationStyle: .flat)
+            config.pointOfInterestFilter = .excludingAll
+            mapView.preferredConfiguration = config
+        }
+    }
+
+    // MARK: - Coordinator
+
+    @MainActor
+    public final class Coordinator: NSObject, MKMapViewDelegate {
+        var parent: ExplorationMapView
+
+        var fogOverlay: FogOverlay?
+        weak var fogRenderer: FogOverlayRenderer?
+        var lastExploredTiles: Set<FogTileKey> = []
+        var lastExploredCells: [FogTileKey: ExploredCell] = [:]
+        var lastMapStyle: MapAppearanceStyle?
+        var lastThemePalette: MapThemePalette = .archivalDark
+
+        private var trailSegmentPolylines: [MKPolyline] = []
+        private var activeSegmentPoints: [CLLocationCoordinate2D] = []
+        private var activeSegmentHasPolyline: Bool = false
+        private var lastTrailCount: Int = 0
+        private var lastTrailFirstCoordinate: GeoCoordinate?
+        private var lastTrailEndCoordinate: GeoCoordinate?
+
+        private var previewRouteOverlay: MKPolyline?
+        private var lastPreviewRouteID: String?
+
+        private var landmarkAnnotations: [String: LandmarkAnnotation] = [:]
+        private var lastUnlockedIDs: Set<String> = []
+
+        private var playerAnnotation: PlayerLocationAnnotation?
+        private var lastFollowCoordinate: GeoCoordinate?
+
+        var lastHandledCommandID: UUID?
+        private var isApplyingProgrammaticCamera = false
+
+        init(parent: ExplorationMapView) {
+            self.parent = parent
+        }
+
+        // MARK: - Live Theme Palette Updates
+
+        func applyThemePalette(_ palette: MapThemePalette, on mapView: MKMapView) {
+            for polyline in trailSegmentPolylines {
+                if let renderer = mapView.renderer(for: polyline) as? MKPolylineRenderer {
+                    renderer.strokeColor = palette.trailColor
+                    renderer.setNeedsDisplay()
+                }
+            }
+            if let preview = previewRouteOverlay,
+               let renderer = mapView.renderer(for: preview) as? MKPolylineRenderer {
+                renderer.strokeColor = palette.previewRouteColor
+                renderer.setNeedsDisplay()
+            }
+        }
+
+        // MARK: - Fog Sync (Incremental Redraw)
+
+        func syncFog(
+            cells: [FogTileKey: ExploredCell]?,
+            fallbackTiles: Set<FogTileKey>,
+            palette: MapThemePalette,
+            showsVisitDepthHeat: Bool
+        ) {
+            guard let fogOverlay else { return }
+
+            var styleChanged = false
+            if fogOverlay.fogColor != palette.fogColor {
+                fogOverlay.fogColor = palette.fogColor
+                styleChanged = true
+            }
+            if fogOverlay.visitHeatBaseColor != palette.visitHeatBaseColor {
+                fogOverlay.visitHeatBaseColor = palette.visitHeatBaseColor
+                styleChanged = true
+            }
+            if fogOverlay.visitHeatPeakColor != palette.visitHeatPeakColor {
+                fogOverlay.visitHeatPeakColor = palette.visitHeatPeakColor
+                styleChanged = true
+            }
+            if fogOverlay.showsVisitDepthHeat != showsVisitDepthHeat {
+                fogOverlay.showsVisitDepthHeat = showsVisitDepthHeat
+                styleChanged = true
+            }
+
+            if let cells {
+                if styleChanged {
+                    fogOverlay.replaceExploredCells(cells)
+                    lastExploredCells = cells
+                    lastExploredTiles = []
+                    fogRenderer?.refreshAll()
+                    return
+                }
+
+                if cells == lastExploredCells {
+                    return
+                }
+
+                if cells.count < lastExploredCells.count || lastExploredCells.keys.contains(where: { cells[$0] == nil }) {
+                    fogOverlay.replaceExploredCells(cells)
+                    lastExploredCells = cells
+                    lastExploredTiles = []
+                    fogRenderer?.refreshAll()
+                    return
+                }
+
+                var dirtyCells: [ExploredCell] = []
+                for (key, cell) in cells {
+                    if let prev = lastExploredCells[key] {
+                        if prev.visitCount != cell.visitCount {
+                            dirtyCells.append(cell)
+                        }
+                    } else {
+                        dirtyCells.append(cell)
+                    }
+                }
+                lastExploredCells = cells
+                lastExploredTiles = []
+                if !dirtyCells.isEmpty {
+                    fogOverlay.upsertExploredCells(dirtyCells)
+                    fogRenderer?.refreshTiles(dirtyCells.map(\.key))
+                }
+            } else {
+                if styleChanged {
+                    fogOverlay.replaceExploredTiles(fallbackTiles)
+                    lastExploredTiles = fallbackTiles
+                    lastExploredCells = [:]
+                    fogRenderer?.refreshAll()
+                    return
+                }
+
+                if fallbackTiles.count == lastExploredTiles.count && fallbackTiles == lastExploredTiles {
+                    return
+                }
+
+                if fallbackTiles.count < lastExploredTiles.count || !lastExploredTiles.isSubset(of: fallbackTiles) {
+                    fogOverlay.replaceExploredTiles(fallbackTiles)
+                    lastExploredTiles = fallbackTiles
+                    lastExploredCells = [:]
+                    fogRenderer?.refreshAll()
+                } else {
+                    let newlyCleared = Array(fallbackTiles.subtracting(lastExploredTiles))
+                    lastExploredTiles = fallbackTiles
+                    lastExploredCells = [:]
+                    if !newlyCleared.isEmpty {
+                        fogOverlay.addExploredTiles(newlyCleared)
+                        fogRenderer?.refreshTiles(newlyCleared)
+                    }
+                }
+            }
+        }
+
+        // MARK: - Trail & Preview Route Sync
+
+        func syncTrails(
+            routePoints: [RoutePoint],
+            previewRoute: VirtualRoute?,
+            on mapView: MKMapView
+        ) {
+            if previewRoute?.id != lastPreviewRouteID {
+                if let existingPreview = previewRouteOverlay {
+                    mapView.removeOverlay(existingPreview)
+                    previewRouteOverlay = nil
+                }
+                lastPreviewRouteID = previewRoute?.id
+                if let previewRoute, previewRoute.waypoints.count >= 2 {
+                    let coords = previewRoute.waypoints.map(\.clLocationCoordinate)
+                    let polyline = PreviewRoutePolyline(coordinates: coords, count: coords.count)
+                    previewRouteOverlay = polyline
+                    if let fogOverlay {
+                        mapView.insertOverlay(polyline, above: fogOverlay)
+                    } else {
+                        mapView.addOverlay(polyline, level: .aboveLabels)
+                    }
+                }
+            }
+
+            let count = routePoints.count
+            let firstCoord = routePoints.first?.coordinate
+            let lastCoord = routePoints.last?.coordinate
+            guard count != lastTrailCount || firstCoord != lastTrailFirstCoordinate || lastCoord != lastTrailEndCoordinate else {
+                return
+            }
+
+            let isMonotonicAppend = count >= lastTrailCount
+                && lastTrailCount > 0
+                && firstCoord == lastTrailFirstCoordinate
+                && routePoints[lastTrailCount - 1].coordinate == lastTrailEndCoordinate
+
+            if !isMonotonicAppend {
+                if !trailSegmentPolylines.isEmpty {
+                    mapView.removeOverlays(trailSegmentPolylines)
+                    trailSegmentPolylines.removeAll(keepingCapacity: true)
+                }
+                activeSegmentPoints.removeAll(keepingCapacity: true)
+                activeSegmentHasPolyline = false
+                lastTrailCount = 0
+            }
+
+            if count > 0 {
+                let startIndex = isMonotonicAppend ? lastTrailCount : 0
+                var activeSegmentNeedsRender = false
+
+                for index in startIndex..<count {
+                    let point = routePoints[index]
+                    if point.startsNewSegment && !activeSegmentPoints.isEmpty {
+                        if activeSegmentNeedsRender && activeSegmentPoints.count >= 2 {
+                            replaceActiveTrailPolyline(on: mapView)
+                        }
+                        activeSegmentPoints = [point.coordinate.clLocationCoordinate]
+                        activeSegmentHasPolyline = false
+                        activeSegmentNeedsRender = true
+                    } else {
+                        activeSegmentPoints.append(point.coordinate.clLocationCoordinate)
+                        activeSegmentNeedsRender = true
+                    }
+                }
+
+                if activeSegmentNeedsRender && activeSegmentPoints.count >= 2 {
+                    replaceActiveTrailPolyline(on: mapView)
+                    activeSegmentHasPolyline = true
+                }
+            }
+
+            lastTrailCount = count
+            lastTrailFirstCoordinate = firstCoord
+            lastTrailEndCoordinate = lastCoord
+        }
+
+        private func replaceActiveTrailPolyline(on mapView: MKMapView) {
+            if activeSegmentHasPolyline, !trailSegmentPolylines.isEmpty {
+                let oldActive = trailSegmentPolylines.removeLast()
+                mapView.removeOverlay(oldActive)
+            }
+            guard activeSegmentPoints.count >= 2 else { return }
+            let polyline = ExploredTrailPolyline(coordinates: activeSegmentPoints, count: activeSegmentPoints.count)
+            trailSegmentPolylines.append(polyline)
+            if let fogOverlay {
+                mapView.insertOverlay(polyline, above: fogOverlay)
+            } else {
+                mapView.addOverlay(polyline, level: .aboveLabels)
+            }
+        }
+
+        // MARK: - Landmark Annotations Sync
+
+        func syncLandmarks(
+            _ landmarks: [HistoricalLandmark],
+            unlockedIDs: Set<String>,
+            palette: MapThemePalette,
+            forceRefresh: Bool = false,
+            on mapView: MKMapView
+        ) {
+            if landmarkAnnotations.isEmpty && !landmarks.isEmpty {
+                var toAdd: [LandmarkAnnotation] = []
+                for landmark in landmarks {
+                    let isUnlocked = unlockedIDs.contains(landmark.id)
+                    let annotation = LandmarkAnnotation(landmark: landmark, isUnlocked: isUnlocked)
+                    landmarkAnnotations[landmark.id] = annotation
+                    toAdd.append(annotation)
+                }
+                lastUnlockedIDs = unlockedIDs
+                mapView.addAnnotations(toAdd)
+                return
+            }
+
+            if unlockedIDs != lastUnlockedIDs || forceRefresh {
+                for landmark in landmarks {
+                    guard let annotation = landmarkAnnotations[landmark.id] else { continue }
+                    let nowUnlocked = unlockedIDs.contains(landmark.id)
+                    let newlyUnlocked = !annotation.isUnlocked && nowUnlocked
+                    if annotation.isUnlocked != nowUnlocked || forceRefresh {
+                        annotation.isUnlocked = nowUnlocked
+                        if let view = mapView.view(for: annotation) as? LandmarkAnnotationView {
+                            view.configure(
+                                with: landmark,
+                                isUnlocked: nowUnlocked,
+                                palette: palette,
+                                animated: newlyUnlocked
+                            )
+                        }
+                    }
+                }
+                lastUnlockedIDs = unlockedIDs
+            }
+        }
+
+        // MARK: - Player Beacon Sync
+
+        func syncPlayerBeacon(
+            coordinate: GeoCoordinate?,
+            headingDegrees: Double,
+            palette: MapThemePalette,
+            forceRefresh: Bool = false,
+            on mapView: MKMapView
+        ) {
+            guard let coordinate else {
+                if let existing = playerAnnotation {
+                    mapView.removeAnnotation(existing)
+                    playerAnnotation = nil
+                }
+                return
+            }
+
+            let clCoord = coordinate.clLocationCoordinate
+            if let existing = playerAnnotation {
+                UIView.animate(withDuration: 0.22, delay: 0, options: [.allowUserInteraction, .curveLinear]) {
+                    existing.coordinate = clCoord
+                }
+                existing.headingDegrees = headingDegrees
+                if let view = mapView.view(for: existing) as? PlayerPulseAnnotationView {
+                    view.updateHeading(headingDegrees)
+                    if forceRefresh {
+                        view.applyPalette(palette)
+                    }
+                }
+            } else {
+                let annotation = PlayerLocationAnnotation(coordinate: clCoord, headingDegrees: headingDegrees)
+                playerAnnotation = annotation
+                mapView.addAnnotation(annotation)
+            }
+        }
+
+        // MARK: - Camera Navigation
+
+        func executeCameraCommand(
+            _ command: MapCameraCommand,
+            on mapView: MKMapView,
+            playerCoordinate: GeoCoordinate?
+        ) {
+            isApplyingProgrammaticCamera = true
+            defer {
+                Task { @MainActor [weak self] in
+                    self?.isApplyingProgrammaticCamera = false
+                }
+            }
+
+            switch command.target {
+            case .coordinate(let coord, let spanMeters):
+                let region = MKCoordinateRegion(
+                    center: coord.clLocationCoordinate,
+                    latitudinalMeters: spanMeters,
+                    longitudinalMeters: spanMeters
+                )
+                mapView.setRegion(region, animated: command.animated)
+
+            case .landmark(let landmark, let spanMeters):
+                let region = MKCoordinateRegion(
+                    center: landmark.coordinate.clLocationCoordinate,
+                    latitudinalMeters: spanMeters,
+                    longitudinalMeters: spanMeters
+                )
+                mapView.setRegion(region, animated: command.animated)
+
+            case .userLocation(let spanMeters):
+                guard let playerCoordinate else { return }
+                let region = MKCoordinateRegion(
+                    center: playerCoordinate.clLocationCoordinate,
+                    latitudinalMeters: spanMeters,
+                    longitudinalMeters: spanMeters
+                )
+                lastFollowCoordinate = playerCoordinate
+                mapView.setRegion(region, animated: command.animated)
+
+            case .route(let route):
+                guard route.waypoints.count >= 2 else { return }
+                let coords = route.waypoints.map(\.clLocationCoordinate)
+                let polyline = MKPolyline(coordinates: coords, count: coords.count)
+                let edgePadding = UIEdgeInsets(top: 120, left: 48, bottom: 210, right: 48)
+                mapView.setVisibleMapRect(polyline.boundingMapRect, edgePadding: edgePadding, animated: command.animated)
+            }
+        }
+
+        func followPlayerIfNeeded(_ coordinate: GeoCoordinate, on mapView: MKMapView) {
+            if let last = lastFollowCoordinate, last.distance(to: coordinate) < 1.5 {
+                return
+            }
+            lastFollowCoordinate = coordinate
+            isApplyingProgrammaticCamera = true
+            mapView.setCenter(coordinate.clLocationCoordinate, animated: true)
+            Task { @MainActor [weak self] in
+                self?.isApplyingProgrammaticCamera = false
+            }
+        }
+
+        // MARK: - MKMapViewDelegate
+
+        public func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
+            if let fogOverlay = overlay as? FogOverlay {
+                let renderer = FogOverlayRenderer(overlay: fogOverlay)
+                self.fogRenderer = renderer
+                return renderer
+            }
+
+            if let trail = overlay as? ExploredTrailPolyline {
+                let renderer = MKPolylineRenderer(polyline: trail)
+                renderer.strokeColor = lastThemePalette.trailColor
+                renderer.lineWidth = 3.5
+                renderer.lineCap = .round
+                renderer.lineJoin = .round
+                return renderer
+            }
+
+            if let preview = overlay as? PreviewRoutePolyline {
+                let renderer = MKPolylineRenderer(polyline: preview)
+                renderer.strokeColor = lastThemePalette.previewRouteColor
+                renderer.lineWidth = 2.5
+                renderer.lineDashPattern = [7, 6]
+                renderer.lineCap = .round
+                return renderer
+            }
+
+            return MKOverlayRenderer(overlay: overlay)
+        }
+
+        public func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
+            if let player = annotation as? PlayerLocationAnnotation {
+                let identifier = PlayerPulseAnnotationView.reuseIdentifier
+                let view = (mapView.dequeueReusableAnnotationView(withIdentifier: identifier) as? PlayerPulseAnnotationView)
+                    ?? PlayerPulseAnnotationView(annotation: player, reuseIdentifier: identifier)
+                view.annotation = player
+                view.applyPalette(lastThemePalette)
+                view.updateHeading(player.headingDegrees)
+                view.displayPriority = .required
+                return view
+            }
+
+            if let landmarkAnnotation = annotation as? LandmarkAnnotation {
+                let identifier = LandmarkAnnotationView.reuseIdentifier
+                let view = (mapView.dequeueReusableAnnotationView(withIdentifier: identifier) as? LandmarkAnnotationView)
+                    ?? LandmarkAnnotationView(annotation: landmarkAnnotation, reuseIdentifier: identifier)
+                view.annotation = landmarkAnnotation
+                view.configure(
+                    with: landmarkAnnotation.landmark,
+                    isUnlocked: landmarkAnnotation.isUnlocked,
+                    palette: lastThemePalette,
+                    animated: false
+                )
+                view.displayPriority = landmarkAnnotation.isUnlocked ? .defaultHigh : .defaultLow
+                return view
+            }
+
+            return nil
+        }
+
+        public func mapView(_ mapView: MKMapView, didSelect view: MKAnnotationView) {
+            if let landmarkAnnotation = view.annotation as? LandmarkAnnotation {
+                mapView.deselectAnnotation(landmarkAnnotation, animated: false)
+                parent.onSelectLandmark(landmarkAnnotation.landmark)
+            }
+        }
+
+        public func mapView(_ mapView: MKMapView, regionWillChangeAnimated animated: Bool) {
+            guard !isApplyingProgrammaticCamera else { return }
+            let isGestureDriven = mapView.subviews.first?.gestureRecognizers?.contains(where: {
+                $0.state == .began || $0.state == .changed || $0.state == .ended
+            }) ?? false
+
+            if isGestureDriven && parent.isFollowingUser {
+                Task { @MainActor [weak self] in
+                    self?.parent.isFollowingUser = false
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Private Overlay Marker Subclasses
+
+private final class ExploredTrailPolyline: MKPolyline {}
+private final class PreviewRoutePolyline: MKPolyline {}
+
+// MARK: - Player Beacon Annotation & View
+
+private final class PlayerLocationAnnotation: NSObject, MKAnnotation {
+    @objc dynamic var coordinate: CLLocationCoordinate2D
+    var headingDegrees: Double
+
+    init(coordinate: CLLocationCoordinate2D, headingDegrees: Double) {
+        self.coordinate = coordinate
+        self.headingDegrees = headingDegrees
+        super.init()
+    }
+}
+
+private final class PlayerPulseAnnotationView: MKAnnotationView {
+    static let reuseIdentifier = "PlayerPulseAnnotationView"
+
+    private let pulseLayer = CAShapeLayer()
+    private let headingLayer = CAShapeLayer()
+    private let coreLayer = CAShapeLayer()
+
+    override init(annotation: MKAnnotation?, reuseIdentifier: String?) {
+        super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
+        frame = CGRect(x: 0, y: 0, width: 56, height: 56)
+        centerOffset = .zero
+        canShowCallout = false
+        isEnabled = false
+        setupLayers()
+    }
+
+    @available(*, unavailable)
+    required init?(coder aDecoder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    private func setupLayers() {
+        let center = CGPoint(x: bounds.midX, y: bounds.midY)
+
+        let pulseRadius: CGFloat = 24
+        pulseLayer.frame = bounds
+        pulseLayer.path = UIBezierPath(
+            arcCenter: center,
+            radius: pulseRadius,
+            startAngle: 0,
+            endAngle: .pi * 2,
+            clockwise: true
+        ).cgPath
+        layer.addSublayer(pulseLayer)
+        startPulseAnimation()
+
+        let conePath = UIBezierPath()
+        conePath.move(to: center)
+        conePath.addArc(
+            withCenter: center,
+            radius: 26,
+            startAngle: -.pi / 2 - 0.38,
+            endAngle: -.pi / 2 + 0.38,
+            clockwise: true
+        )
+        conePath.close()
+        headingLayer.frame = bounds
+        headingLayer.path = conePath.cgPath
+        layer.addSublayer(headingLayer)
+
+        let coreRadius: CGFloat = 8.5
+        coreLayer.frame = bounds
+        coreLayer.path = UIBezierPath(
+            arcCenter: center,
+            radius: coreRadius,
+            startAngle: 0,
+            endAngle: .pi * 2,
+            clockwise: true
+        ).cgPath
+        coreLayer.lineWidth = 2.6
+        coreLayer.shadowOpacity = 0.75
+        coreLayer.shadowRadius = 6
+        coreLayer.shadowOffset = .zero
+        layer.addSublayer(coreLayer)
+
+        applyPalette(.archivalDark)
+    }
+
+    func applyPalette(_ palette: MapThemePalette) {
+        pulseLayer.fillColor = palette.playerCoreColor.withAlphaComponent(0.34).cgColor
+        headingLayer.fillColor = palette.playerAccentColor.withAlphaComponent(0.42).cgColor
+        coreLayer.fillColor = palette.playerCoreColor.cgColor
+        coreLayer.strokeColor = palette.playerAccentColor.cgColor
+        coreLayer.shadowColor = palette.playerCoreColor.cgColor
+    }
+
+    private func startPulseAnimation() {
+        pulseLayer.removeAllAnimations()
+        let scale = CABasicAnimation(keyPath: "transform.scale")
+        scale.fromValue = 0.45
+        scale.toValue = 1.25
+
+        let opacity = CABasicAnimation(keyPath: "opacity")
+        opacity.fromValue = 0.85
+        opacity.toValue = 0.0
+
+        let group = CAAnimationGroup()
+        group.animations = [scale, opacity]
+        group.duration = 1.9
+        group.repeatCount = .infinity
+        group.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        group.isRemovedOnCompletion = false
+        pulseLayer.add(group, forKey: "explorerPulse")
+    }
+
+    func updateHeading(_ degrees: Double) {
+        let radians = CGFloat(degrees * .pi / 180.0)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        headingLayer.setAffineTransform(CGAffineTransform(rotationAngle: radians))
+        CATransaction.commit()
+    }
+}
+
+// MARK: - Landmark Annotation & View
+
+private final class LandmarkAnnotation: NSObject, MKAnnotation {
+    let landmark: HistoricalLandmark
+    var isUnlocked: Bool
+
+    var coordinate: CLLocationCoordinate2D {
+        landmark.coordinate.clLocationCoordinate
+    }
+
+    var title: String? {
+        landmark.name
+    }
+
+    init(landmark: HistoricalLandmark, isUnlocked: Bool) {
+        self.landmark = landmark
+        self.isUnlocked = isUnlocked
+        super.init()
+    }
+}
+
+private final class LandmarkAnnotationView: MKAnnotationView {
+    static let reuseIdentifier = "LandmarkAnnotationView"
+
+    private let haloView = UIView()
+    private let badgeView = UIView()
+    private let iconImageView = UIImageView()
+    private let titlePill = UILabel()
+
+    override init(annotation: MKAnnotation?, reuseIdentifier: String?) {
+        super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
+        frame = CGRect(x: 0, y: 0, width: 124, height: 64)
+        centerOffset = CGPoint(x: 0, y: -12)
+        canShowCallout = false
+        setupViews()
+    }
+
+    @available(*, unavailable)
+    required init?(coder aDecoder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    private func setupViews() {
+        haloView.frame = CGRect(x: 41, y: 2, width: 42, height: 42)
+        haloView.layer.cornerRadius = 21
+        haloView.isUserInteractionEnabled = false
+        addSubview(haloView)
+
+        badgeView.frame = CGRect(x: 44, y: 5, width: 36, height: 36)
+        badgeView.layer.cornerRadius = 18
+        badgeView.isUserInteractionEnabled = false
+        addSubview(badgeView)
+
+        iconImageView.frame = CGRect(x: 8, y: 8, width: 20, height: 20)
+        iconImageView.contentMode = .scaleAspectFit
+        badgeView.addSubview(iconImageView)
+
+        titlePill.frame = CGRect(x: 4, y: 44, width: 116, height: 18)
+        titlePill.font = .systemFont(ofSize: 10, weight: .semibold)
+        titlePill.textAlignment = .center
+        titlePill.layer.cornerRadius = 9
+        titlePill.layer.masksToBounds = true
+        titlePill.isUserInteractionEnabled = false
+        addSubview(titlePill)
+    }
+
+    func configure(
+        with landmark: HistoricalLandmark,
+        isUnlocked: Bool,
+        palette: MapThemePalette,
+        animated: Bool
+    ) {
+        if isUnlocked {
+            haloView.backgroundColor = palette.unlockedLandmarkAccentColor.withAlphaComponent(0.26)
+            haloView.layer.borderColor = palette.unlockedLandmarkBorderColor.withAlphaComponent(0.65).cgColor
+            haloView.layer.borderWidth = 1.0
+
+            badgeView.backgroundColor = palette.unlockedLandmarkAccentColor
+            badgeView.layer.borderColor = palette.unlockedLandmarkBorderColor.cgColor
+            badgeView.layer.borderWidth = 2.0
+            badgeView.layer.shadowColor = palette.unlockedLandmarkBorderColor.cgColor
+            badgeView.layer.shadowOpacity = 0.75
+            badgeView.layer.shadowRadius = 7
+            badgeView.layer.shadowOffset = .zero
+
+            let config = UIImage.SymbolConfiguration(pointSize: 16, weight: .bold)
+            iconImageView.image = UIImage(systemName: landmark.badgeIconName, withConfiguration: config)
+                ?? UIImage(systemName: "building.columns.fill", withConfiguration: config)
+            iconImageView.tintColor = palette.unlockedLandmarkIconTint
+
+            titlePill.text = " \(landmark.name) "
+            titlePill.textColor = palette.pillTextColor
+            titlePill.backgroundColor = palette.pillBackgroundColor
+            titlePill.isHidden = false
+            zPriority = .max
+        } else {
+            haloView.backgroundColor = palette.lockedLandmarkBorderColor.withAlphaComponent(0.18)
+            haloView.layer.borderColor = palette.lockedLandmarkBorderColor.withAlphaComponent(0.35).cgColor
+            haloView.layer.borderWidth = 1.0
+
+            badgeView.backgroundColor = palette.lockedLandmarkBackgroundColor
+            badgeView.layer.borderColor = palette.lockedLandmarkBorderColor.cgColor
+            badgeView.layer.borderWidth = 1.4
+            badgeView.layer.shadowColor = palette.lockedLandmarkBorderColor.cgColor
+            badgeView.layer.shadowOpacity = 0.45
+            badgeView.layer.shadowRadius = 5
+            badgeView.layer.shadowOffset = .zero
+
+            let config = UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold)
+            iconImageView.image = UIImage(systemName: "lock.fill", withConfiguration: config)
+            iconImageView.tintColor = palette.lockedLandmarkBorderColor.withAlphaComponent(0.95)
+
+            titlePill.text = " ??? · \(landmark.era.shortTitle) "
+            titlePill.textColor = palette.pillTextColor.withAlphaComponent(0.85)
+            titlePill.backgroundColor = palette.pillBackgroundColor.withAlphaComponent(0.82)
+            titlePill.isHidden = false
+            zPriority = .defaultUnselected
+        }
+
+        if animated {
+            badgeView.transform = CGAffineTransform(scaleX: 0.55, y: 0.55)
+            UIView.animate(
+                withDuration: 0.5,
+                delay: 0,
+                usingSpringWithDamping: 0.55,
+                initialSpringVelocity: 0.8,
+                options: [.allowUserInteraction]
+            ) {
+                self.badgeView.transform = .identity
+            }
+        }
+    }
+}
