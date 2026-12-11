@@ -53,6 +53,7 @@ Index.noindex/
 *~
 .vscode/
 .idea/
+buildServer.json
 
 # Secrets & Environment
 .env
