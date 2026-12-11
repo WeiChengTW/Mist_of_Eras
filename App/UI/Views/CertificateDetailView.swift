@@ -4,7 +4,7 @@ import MistCore
 import UIKit
 #endif
 
-/// 精裝古風歷史遺跡探索獎狀檢視頁（完整適配深淺色與 6 套成套主題，支援 ImageRenderer 高清分享匯出）
+/// 精裝古風歷史遺跡探索獎狀檢視頁（克制博物館背景襯托典藏獎狀，支援 3x ImageRenderer 高清分享匯出）
 public struct CertificateDetailView: View {
     @Environment(\.mistPalette) private var palette
     @Environment(\.dismiss) private var dismiss
@@ -59,54 +59,58 @@ public struct CertificateDetailView: View {
     public var body: some View {
         NavigationStack {
             ZStack {
-                palette.backgroundGradient.ignoresSafeArea()
+                palette.backgroundMid.ignoresSafeArea()
 
                 ScrollView {
-                    VStack(spacing: 20) {
-                        HStack(spacing: 8) {
+                    VStack(spacing: Space.l) {
+                        HStack(spacing: Space.s) {
                             Image(systemName: "seal.fill")
+                                .font(.caption)
                                 .foregroundStyle(palette.sealColor)
                             Text(certificate.sealStyle.displayName)
-                                .font(.system(size: 12.5, weight: .semibold))
+                                .font(MistType.caption.weight(.semibold))
                                 .foregroundStyle(palette.accent)
                         }
-                        .padding(.top, 8)
+                        .padding(.top, Space.s)
 
                         certificateCanvas(animateSeal: true)
-                            .padding(.horizontal, 16)
+                            .padding(.horizontal, Space.l)
 
                         if let exportStatusMessage {
-                            HStack(spacing: 6) {
-                                Image(systemName: "checkmark.circle.fill")
-                                    .foregroundStyle(palette.secondaryAccent)
+                            HStack(spacing: Space.s) {
+                                Circle()
+                                    .fill(palette.secondaryAccent)
+                                    .frame(width: 6, height: 6)
                                 Text(exportStatusMessage)
-                                    .font(.system(size: 13, weight: .semibold))
+                                    .font(MistType.caption.weight(.semibold))
                                     .foregroundStyle(palette.primaryText)
                             }
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 8)
-                            .background(Capsule().fill(palette.secondaryAccent.opacity(0.18)))
+                            .padding(.horizontal, Space.m)
+                            .padding(.vertical, Space.s)
+                            .background(Capsule().fill(palette.surface))
+                            .overlay(Capsule().strokeBorder(palette.subtleBorder, lineWidth: 0.5))
                             .transition(.opacity.combined(with: .scale))
                         }
 
-                        VStack(spacing: 10) {
+                        VStack(spacing: Space.m) {
                             Button {
                                 MistTheme.Haptics.mediumImpact()
                                 renderAndShareCertificate()
                             } label: {
-                                HStack(spacing: 8) {
+                                HStack(spacing: Space.s) {
                                     Image(systemName: "square.and.arrow.up.fill")
                                     Text("匯出並分享高清獎狀圖片")
-                                        .font(.system(size: 15, weight: .bold))
+                                        .font(MistType.headline)
                                 }
                                 .foregroundStyle(palette.accentForeground)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 14)
                                 .background(
-                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                        .fill(palette.accentButtonGradient)
+                                    RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                                        .fill(palette.accent)
                                 )
                             }
+                            .buttonStyle(.plain)
                             .accessibilityIdentifier("certificate_share_button")
 
                             if onUpdateExplorerName != nil {
@@ -114,27 +118,30 @@ public struct CertificateDetailView: View {
                                     draftName = effectiveExplorerName
                                     isEditingName = true
                                 } label: {
-                                    HStack(spacing: 8) {
+                                    HStack(spacing: Space.s) {
                                         Image(systemName: "pencil.line")
                                         Text("修改探索者署名（目前：\(effectiveExplorerName)）")
-                                            .font(.system(size: 13.5, weight: .semibold))
+                                            .font(MistType.body.weight(.semibold))
+                                            .lineLimit(1)
+                                            .minimumScaleFactor(0.85)
                                     }
                                     .foregroundStyle(palette.primaryText)
                                     .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 12)
+                                    .padding(.vertical, 13)
                                     .background(
-                                        RoundedRectangle(cornerRadius: 13, style: .continuous)
-                                            .fill(palette.elevatedSurface)
+                                        RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                                            .fill(palette.surface)
                                     )
                                     .overlay(
-                                        RoundedRectangle(cornerRadius: 13, style: .continuous)
-                                            .strokeBorder(palette.border.opacity(0.36), lineWidth: 1)
+                                        RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                                            .strokeBorder(palette.subtleBorder, lineWidth: 0.5)
                                     )
                                 }
+                                .buttonStyle(.plain)
                             }
                         }
-                        .padding(.horizontal, 20)
-                        .padding(.bottom, 28)
+                        .padding(.horizontal, Space.l)
+                        .padding(.bottom, Space.xl)
                     }
                 }
             }

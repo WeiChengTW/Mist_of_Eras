@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 精裝古風「歷史遺跡探索認證獎狀」可重用畫布（同時供互動預覽與 ImageRenderer 匯出高解析圖片）
+/// 精裝古風「歷史遺跡探索認證獎狀」可重用畫布（保留羊皮紙漸層與四角飾線，全面改用 Dynamic Type）
 public struct CertificateCanvasView: View {
     @Environment(\.mistPalette) private var palette
 
@@ -44,153 +44,136 @@ public struct CertificateCanvasView: View {
 
     public var body: some View {
         ZStack {
-            // Warm aged parchment background harmonized with active theme
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
                 .fill(palette.parchmentGradient)
 
-            // Subtle parchment vignette & cartography grid lines
             cartographyBackdrop
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
 
-            // Watermark compass rose
             CompassRoseView(
                 primaryColor: MistTheme.burnishedBronze,
                 secondaryColor: MistTheme.antiqueGold,
                 showsCardinalLabels: true,
                 isAnimated: false,
-                opacity: 0.085
+                opacity: 0.08
             )
-            .frame(width: 230, height: 230)
+            .frame(width: 220, height: 220)
 
-            // Double ornate antique gold borders
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(MistTheme.goldShimmerGradient, lineWidth: 3)
-                .padding(8)
+            RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                .strokeBorder(MistTheme.burnishedBronze.opacity(0.85), lineWidth: 2)
+                .padding(Space.s)
 
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .strokeBorder(MistTheme.burnishedBronze.opacity(0.65), lineWidth: 1)
-                .padding(14)
+            RoundedRectangle(cornerRadius: Space.s, style: .continuous)
+                .strokeBorder(MistTheme.burnishedBronze.opacity(0.55), lineWidth: 0.8)
+                .padding(Space.m + 2)
 
-            CornerFiligreeOverlay(color: MistTheme.burnishedBronze, inset: 17, armLength: 18)
+            CornerFiligreeOverlay(color: MistTheme.burnishedBronze, inset: Space.l + 2, armLength: 16)
 
-            // Certificate editorial layout
-            VStack(spacing: 14) {
-                // Header crest
-                VStack(spacing: 5) {
-                    HStack(spacing: 8) {
+            VStack(spacing: Space.l) {
+                VStack(spacing: Space.s) {
+                    HStack(spacing: Space.s) {
                         ornamentalRule
                         CompassRoseView(
                             primaryColor: MistTheme.burnishedBronze,
                             secondaryColor: MistTheme.antiqueGold,
-                            opacity: 0.9
+                            opacity: 0.85
                         )
-                        .frame(width: 24, height: 24)
+                        .frame(width: 22, height: 22)
                         ornamentalRule
                     }
 
                     Text("MIST OF ERAS · 時代迷霧歷史探勘局")
-                        .font(.system(size: 9.5, weight: .bold))
-                        .tracking(2.0)
-                        .foregroundStyle(MistTheme.sepiaInk)
+                        .font(MistType.caption)
+                        .tracking(1.5)
+                        .foregroundStyle(palette.parchmentSepia)
 
                     Text(awardTitle)
-                        .font(MistTheme.serifTitle(22, weight: .black))
-                        .tracking(2.2)
-                        .foregroundStyle(MistTheme.inkBlack)
+                        .font(MistType.title)
+                        .foregroundStyle(palette.parchmentInk)
                         .multilineTextAlignment(.center)
                 }
-                .padding(.top, 8)
+                .padding(.top, Space.s)
 
-                // Recipient
-                VStack(spacing: 6) {
+                VStack(spacing: Space.xs) {
                     Text("茲證明探索者")
-                        .font(MistTheme.serifTitle(12, weight: .medium))
-                        .foregroundStyle(MistTheme.sepiaInk)
+                        .font(MistType.caption)
+                        .foregroundStyle(palette.parchmentSepia)
 
                     Text(explorerName.isEmpty ? "時代旅人" : explorerName)
-                        .font(MistTheme.serifTitle(26, weight: .bold))
-                        .foregroundStyle(MistTheme.inkBlack)
-                        .padding(.horizontal, 18)
-                        .padding(.bottom, 4)
+                        .font(MistType.display)
+                        .foregroundStyle(palette.parchmentInk)
+                        .padding(.horizontal, Space.l)
+                        .padding(.bottom, Space.xs)
                         .overlay(alignment: .bottom) {
                             Rectangle()
-                                .fill(MistTheme.burnishedBronze.opacity(0.55))
-                                .frame(height: 1.2)
+                                .fill(MistTheme.burnishedBronze.opacity(0.5))
+                                .frame(height: 1)
                         }
                 }
 
-                // Landmark / Achievement highlight
-                VStack(spacing: 6) {
+                VStack(spacing: Space.xs) {
                     Text("親履實境撥開歷史迷霧，成功解鎖典藏史蹟")
-                        .font(MistTheme.serifTitle(12, weight: .regular))
-                        .foregroundStyle(MistTheme.sepiaInk)
+                        .font(MistType.caption)
+                        .foregroundStyle(palette.parchmentSepia)
 
                     Text("「\(subjectName)」")
-                        .font(MistTheme.serifTitle(19, weight: .bold))
+                        .font(MistType.title)
                         .foregroundStyle(MistTheme.deepCinnabar)
                         .multilineTextAlignment(.center)
                 }
 
-                // Historical commentary
                 Text(commentary)
-                    .font(MistTheme.serifTitle(12.5, weight: .regular))
-                    .foregroundStyle(MistTheme.inkBlack.opacity(0.86))
+                    .font(MistType.body)
+                    .foregroundStyle(palette.parchmentInk.opacity(0.86))
                     .multilineTextAlignment(.center)
-                    .lineSpacing(4.5)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
+                    .lineSpacing(4)
+                    .padding(.horizontal, Space.m)
+                    .padding(.vertical, Space.s)
                     .background(
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
                             .fill(MistTheme.burnishedBronze.opacity(0.07))
                     )
 
-                // Footer metadata + Cinnabar Seal
-                HStack(alignment: .bottom, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 5) {
+                HStack(alignment: .bottom, spacing: Space.m) {
+                    VStack(alignment: .leading, spacing: Space.xs) {
                         metadataRow(label: "證書編號", value: serialNumber)
                         metadataRow(label: "頒發日期", value: issuedDateText)
                         metadataRow(label: "地理座標", value: coordinateText)
                     }
 
-                    Spacer(minLength: 4)
+                    Spacer(minLength: Space.xs)
 
                     CinnabarSealView(
                         titleTop: sealTopText,
                         titleBottom: sealBottomText,
                         shape: sealShape,
-                        size: 76,
+                        size: 72,
                         animateDrop: animateSeal,
                         dropDelay: 0.25
                     )
                 }
-                .padding(.top, 4)
+                .padding(.top, Space.xs)
             }
-            .padding(.horizontal, 26)
-            .padding(.vertical, 24)
+            .padding(.horizontal, Space.xl)
+            .padding(.vertical, Space.xl)
         }
-        .shadow(color: Color.black.opacity(0.45), radius: 22, x: 0, y: 12)
+        .shadow(color: Color.black.opacity(0.12), radius: 8, x: 0, y: 4)
     }
 
     private var ornamentalRule: some View {
         Rectangle()
-            .fill(
-                LinearGradient(
-                    colors: [.clear, MistTheme.burnishedBronze.opacity(0.65), .clear],
-                    startPoint: .leading,
-                    endPoint: .trailing
-                )
-            )
-            .frame(width: 48, height: 1)
+            .fill(MistTheme.burnishedBronze.opacity(0.45))
+            .frame(width: 44, height: 1)
     }
 
     private func metadataRow(label: String, value: String) -> some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Space.xs) {
             Text(label)
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(MistTheme.sepiaInk.opacity(0.85))
+                .font(MistType.caption)
+                .foregroundStyle(palette.parchmentSepia)
             Text(value)
-                .font(MistTheme.mono(10.5, weight: .semibold))
-                .foregroundStyle(MistTheme.inkBlack)
+                .font(MistType.mono)
+                .foregroundStyle(palette.parchmentInk)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }
@@ -198,7 +181,6 @@ public struct CertificateCanvasView: View {
 
     private var cartographyBackdrop: some View {
         Canvas { context, size in
-            // Faint latitude/longitude cartographic lines
             let step: CGFloat = 38
             var path = Path()
             var x: CGFloat = step

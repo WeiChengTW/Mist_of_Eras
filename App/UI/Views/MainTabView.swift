@@ -1,7 +1,7 @@
 import MistCore
 import SwiftUI
 
-/// 主容器視圖：整合底部浮動製圖學風格 Tab Bar、遺跡解鎖慶祝覆蓋層、獎章捷報與所有主題化 Sheet
+/// 主容器視圖（克制博物館：單一強調色 Tab Bar、淡色選中膠囊、去漸層、Dynamic Type）
 public struct MainTabView: View {
     @ObservedObject var viewModel: AppViewModel
     @Environment(\.mistPalette) private var palette
@@ -55,21 +55,21 @@ public struct MainTabView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             floatingTabBar
-                .padding(.horizontal, 18)
-                .padding(.bottom, 8)
+                .padding(.horizontal, Space.l)
+                .padding(.bottom, Space.s)
 
             if let medal = viewModel.activeMedalToast {
                 medalEarnedToast(medal)
-                    .padding(.horizontal, 18)
-                    .padding(.bottom, viewModel.persistenceErrorMessage == nil ? 84 : 152)
+                    .padding(.horizontal, Space.l)
+                    .padding(.bottom, viewModel.persistenceErrorMessage == nil ? 80 : 148)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                     .zIndex(20)
             }
 
             if let errorMessage = viewModel.persistenceErrorMessage {
                 persistenceErrorBanner(errorMessage)
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 84)
+                    .padding(.horizontal, Space.l)
+                    .padding(.bottom, 80)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                     .zIndex(22)
             }
@@ -155,43 +155,44 @@ public struct MainTabView: View {
         }
     }
 
-    // MARK: - Floating Cartography Tab Bar
+    // MARK: - Restrained Floating Tab Bar
 
     private var floatingTabBar: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Space.xs) {
             ForEach(AppTab.allCases) { tab in
                 let isSelected = viewModel.selectedTab == tab
                 Button {
                     MistTheme.Haptics.lightTap()
-                    withAnimation(.spring(response: 0.36, dampingFraction: 0.78)) {
+                    withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {
                         viewModel.selectedTab = tab
                     }
                 } label: {
-                    HStack(spacing: 7) {
+                    HStack(spacing: Space.xs + 2) {
                         Image(systemName: tab.iconName)
-                            .font(.system(size: 16, weight: .semibold))
+                            .font(MistType.body)
                         Text(tab.title)
-                            .font(.system(size: 13, weight: isSelected ? .bold : .medium))
+                            .font(MistType.caption)
+                            .fontWeight(isSelected ? .semibold : .regular)
                             .lineLimit(1)
+                            .minimumScaleFactor(0.85)
 
                         if tab == .achievements && !viewModel.progress.certificates.isEmpty {
                             Text("\(viewModel.progress.certificates.count)")
-                                .font(MistTheme.metric(10.5, weight: .bold))
-                                .foregroundStyle(isSelected ? palette.accentForeground : Color.white)
-                                .padding(.horizontal, 5.5)
-                                .padding(.vertical, 1.5)
-                                .background(
-                                    Capsule().fill(isSelected ? palette.accentForeground.opacity(0.18) : palette.sealColor)
-                                )
+                                .font(MistType.caption)
+                                .fontWeight(.semibold)
+                                .foregroundStyle(palette.accentForeground)
+                                .padding(.horizontal, Space.xs + 2)
+                                .padding(.vertical, 1)
+                                .background(Capsule().fill(palette.accent))
                         }
                     }
-                    .foregroundStyle(isSelected ? palette.accentForeground : palette.secondaryText)
+                    .foregroundStyle(isSelected ? palette.accent : palette.secondaryText)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 11.5)
+                    .padding(.vertical, Space.m)
                     .background {
                         if isSelected {
                             Capsule()
-                                .fill(palette.accentButtonGradient)
+                                .fill(palette.accent.opacity(0.12))
                                 .matchedGeometryEffect(id: "activeTabPill", in: tabNamespace)
                         }
                     }
@@ -199,8 +200,8 @@ public struct MainTabView: View {
                 .accessibilityIdentifier("tab_\(tab.rawValue)")
             }
         }
-        .padding(6)
-        .cartographyGlass(cornerRadius: 28, borderOpacity: 0.44, shadowRadius: 20)
+        .padding(Space.xs)
+        .cartographyGlass(cornerRadius: Radius.card)
     }
 
     private func medalEarnedToast(_ medal: Medal) -> some View {
@@ -208,78 +209,77 @@ public struct MainTabView: View {
             viewModel.activeMedalToast = nil
             viewModel.selectedTab = .achievements
         } label: {
-            HStack(spacing: 12) {
-                ZStack {
-                    Circle()
-                        .fill(palette.accentButtonGradient)
-                        .frame(width: 40, height: 40)
-                    Image(systemName: medal.iconName)
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundStyle(palette.accentForeground)
-                }
+            HStack(spacing: Space.m) {
+                Image(systemName: medal.iconName)
+                    .font(MistType.title)
+                    .foregroundStyle(palette.accent)
+                    .frame(width: 36, height: 36)
+                    .background(Circle().fill(palette.accent.opacity(0.12)))
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("榮獲\(medal.tier.displayName)獎章！")
-                        .font(.system(size: 11, weight: .bold))
+                    Text("榮獲\(medal.tier.displayName)獎章")
+                        .font(MistType.caption)
                         .foregroundStyle(palette.accent)
                     Text(medal.title)
-                        .font(MistTheme.serifTitle(15, weight: .bold))
+                        .font(MistType.headline)
                         .foregroundStyle(palette.primaryText)
                 }
 
                 Spacer()
 
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(palette.accent)
+                    .font(MistType.caption)
+                    .foregroundStyle(palette.mutedText)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 11)
-            .cartographyGlass(cornerRadius: 18, borderOpacity: 0.58, shadowRadius: 16)
+            .padding(.horizontal, Space.l)
+            .padding(.vertical, Space.m)
+            .cartographyGlass(cornerRadius: Radius.card)
         }
         .buttonStyle(.plain)
     }
 
     private func persistenceErrorBanner(_ message: String) -> some View {
-        HStack(spacing: 10) {
+        HStack(spacing: Space.m) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 17, weight: .bold))
+                .font(MistType.headline)
                 .foregroundStyle(palette.sealColor)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text("存檔異常提醒")
-                    .font(.system(size: 11.5, weight: .bold))
+                    .font(MistType.caption)
+                    .fontWeight(.semibold)
                     .foregroundStyle(palette.sealColor)
                 Text(message)
-                    .font(.system(size: 11.5))
+                    .font(MistType.caption)
                     .foregroundStyle(palette.primaryText)
                     .lineLimit(2)
             }
 
-            Spacer(minLength: 4)
+            Spacer(minLength: Space.xs)
 
             Button("重試") {
                 MistTheme.Haptics.lightTap()
                 viewModel.retrySaveProgress()
             }
-            .font(.system(size: 12, weight: .bold))
+            .font(MistType.caption)
+            .fontWeight(.semibold)
             .foregroundStyle(Color.white)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(Capsule().fill(palette.sealGradient))
+            .padding(.horizontal, Space.m)
+            .padding(.vertical, Space.xs + 2)
+            .background(Capsule().fill(palette.sealColor))
 
             Button {
                 viewModel.dismissPersistenceError()
             } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 11, weight: .bold))
+                    .font(MistType.caption)
                     .foregroundStyle(palette.mutedText)
-                    .padding(6)
+                    .padding(Space.xs)
             }
         }
-        .padding(.horizontal, 13)
-        .padding(.vertical, 10)
-        .cartographyGlass(cornerRadius: 16, borderOpacity: 0.55, shadowRadius: 14)
+        .padding(.horizontal, Space.l)
+        .padding(.vertical, Space.m)
+        .cartographyGlass(cornerRadius: Radius.card)
         .accessibilityIdentifier("persistence_error_banner")
     }
 }

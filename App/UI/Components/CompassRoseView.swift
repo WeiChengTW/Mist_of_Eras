@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 古典製圖學羅盤玫瑰向量圖騰（支援浮水印與動態緩慢自轉）
+/// 古典製圖學羅盤玫瑰向量圖騰（零寫死字級，支援浮水印與緩慢自轉）
 public struct CompassRoseView: View {
     var primaryColor: Color = MistTheme.antiqueGold
     var secondaryColor: Color = MistTheme.burnishedBronze
@@ -34,7 +34,6 @@ public struct CompassRoseView: View {
 
             ZStack {
                 Canvas { context, _ in
-                    // Outer double cartography ring
                     let outerCircle = Path(ellipseIn: CGRect(
                         x: center.x - outerRadius,
                         y: center.y - outerRadius,
@@ -51,7 +50,6 @@ public struct CompassRoseView: View {
                     ))
                     context.stroke(midCircle, with: .color(secondaryColor.opacity(0.45)), style: StrokeStyle(lineWidth: max(0.8, size * 0.008), dash: [3, 3]))
 
-                    // 16 degree ticks
                     for i in 0..<16 {
                         let angle = Double(i) * (Double.pi * 2 / 16)
                         let r1 = i.isMultiple(of: 4) ? outerRadius * 0.86 : outerRadius * 0.92
@@ -63,7 +61,6 @@ public struct CompassRoseView: View {
                         context.stroke(tick, with: .color(primaryColor.opacity(0.55)), lineWidth: max(0.8, size * 0.008))
                     }
 
-                    // Intercardinal 4-point star (NE, SE, SW, NW)
                     drawStarPoints(
                         in: &context,
                         center: center,
@@ -74,7 +71,6 @@ public struct CompassRoseView: View {
                         darkColor: secondaryColor.opacity(0.42)
                     )
 
-                    // Cardinal 4-point star (N, E, S, W)
                     drawStarPoints(
                         in: &context,
                         center: center,
@@ -85,7 +81,6 @@ public struct CompassRoseView: View {
                         darkColor: secondaryColor
                     )
 
-                    // Center jewel
                     let hub = Path(ellipseIn: CGRect(
                         x: center.x - coreRadius * 0.42,
                         y: center.y - coreRadius * 0.42,
@@ -100,25 +95,26 @@ public struct CompassRoseView: View {
                 if showsCardinalLabels {
                     VStack {
                         Text("N")
-                            .font(MistTheme.serifTitle(max(9, size * 0.095), weight: .bold))
+                            .font(MistType.caption)
+                            .fontWeight(.bold)
                             .foregroundStyle(primaryColor)
                         Spacer()
                         Text("S")
-                            .font(MistTheme.serifTitle(max(8, size * 0.085), weight: .semibold))
+                            .font(MistType.caption)
                             .foregroundStyle(primaryColor.opacity(0.75))
                     }
-                    .padding(.vertical, size * 0.01)
+                    .padding(.vertical, Space.xs)
 
                     HStack {
                         Text("W")
-                            .font(MistTheme.serifTitle(max(8, size * 0.085), weight: .semibold))
+                            .font(MistType.caption)
                             .foregroundStyle(primaryColor.opacity(0.75))
                         Spacer()
                         Text("E")
-                            .font(MistTheme.serifTitle(max(8, size * 0.085), weight: .semibold))
+                            .font(MistType.caption)
                             .foregroundStyle(primaryColor.opacity(0.75))
                     }
-                    .padding(.horizontal, size * 0.01)
+                    .padding(.horizontal, Space.xs)
                 }
             }
             .opacity(opacity)

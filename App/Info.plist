@@ -28,6 +28,10 @@
 	<string>允許背景定位後，即使鎖定螢幕，時代迷霧仍能持續記錄您的探索足跡並消除迷霧。</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>時代迷霧需要相簿寫入權限，以便將您的歷史遺跡認證獎狀保存為高解析度圖片。</string>
+	<key>UIAppFonts</key>
+	<array>
+		<string>NotoSerifCJKtc-SemiBold.otf</string>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

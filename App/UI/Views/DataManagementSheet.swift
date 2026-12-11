@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 import UIKit
 #endif
 
-/// 設定、外觀主題、省電精度、GPX / CSV 匯入匯出與版本化本機備份管理 Sheet
+/// 設定、外觀主題、地理圍欄、省電精度、GPX / CSV 匯入匯出與本機備份管理 Sheet（克制博物館單層卡片＋Divider 分隔）
 public struct DataManagementSheet: View {
     @ObservedObject var viewModel: AppViewModel
     @Environment(\.mistPalette) private var palette
@@ -26,10 +26,10 @@ public struct DataManagementSheet: View {
     public var body: some View {
         NavigationStack {
             ZStack {
-                palette.backgroundGradient.ignoresSafeArea()
+                palette.backgroundMid.ignoresSafeArea()
 
                 ScrollView {
-                    VStack(spacing: 20) {
+                    VStack(spacing: Space.xl) {
                         appearanceAndThemeEntryCard
                         geofencingSection
                         powerProfileSection
@@ -38,21 +38,28 @@ public struct DataManagementSheet: View {
                         backupAndExportSection
 
                         if let feedbackError {
-                            HStack(spacing: 8) {
+                            HStack(spacing: Space.s) {
                                 Image(systemName: "exclamationmark.triangle.fill")
                                     .foregroundStyle(palette.sealColor)
                                 Text(feedbackError)
-                                    .font(.system(size: 13))
+                                    .font(MistType.body)
                                     .foregroundStyle(palette.primaryText)
                                 Spacer()
                             }
-                            .padding(14)
-                            .background(RoundedRectangle(cornerRadius: 14).fill(palette.sealColor.opacity(0.20)))
+                            .padding(Space.l)
+                            .background(
+                                RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                                    .fill(palette.sealColor.opacity(0.14))
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                                    .strokeBorder(palette.sealColor.opacity(0.40), lineWidth: 0.5)
+                            )
                         }
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 12)
-                    .padding(.bottom, 32)
+                    .padding(.horizontal, Space.l)
+                    .padding(.top, Space.m)
+                    .padding(.bottom, Space.xl)
                 }
             }
             .navigationTitle("設定與資料管理")
@@ -91,37 +98,40 @@ public struct DataManagementSheet: View {
     // MARK: - Appearance & Theme Studio Entry
 
     private var appearanceAndThemeEntryCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: Space.s) {
             sectionTitle("外觀與主題配色", icon: "paintpalette.fill")
 
-            VStack(spacing: 12) {
-                // Quick 3-way appearance mode switcher inline
-                HStack(spacing: 6) {
+            VStack(spacing: Space.m) {
+                HStack(spacing: Space.xs) {
                     ForEach(AppearanceMode.allCases) { mode in
                         let selected = viewModel.appearanceMode == mode
                         Button {
                             MistTheme.Haptics.lightTap()
                             withAnimation(.snappy) { viewModel.setAppearanceMode(mode) }
                         } label: {
-                            HStack(spacing: 5) {
+                            HStack(spacing: Space.xs) {
                                 Image(systemName: mode.symbolName)
-                                    .font(.system(size: 11.5, weight: .semibold))
+                                    .font(.caption.weight(.semibold))
                                 Text(mode.displayName)
-                                    .font(.system(size: 12.5, weight: .bold))
+                                    .font(MistType.caption.weight(.semibold))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.85)
                             }
                             .foregroundStyle(selected ? palette.accentForeground : palette.secondaryText)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 9)
                             .background(
-                                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                    .fill(selected ? AnyShapeStyle(palette.accentButtonGradient) : AnyShapeStyle(palette.elevatedSurface))
+                                RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                                    .fill(selected ? palette.accent : palette.elevatedSurface)
                             )
                         }
+                        .buttonStyle(.plain)
                         .accessibilityIdentifier("settings_appearance_\(mode.rawValue)")
                     }
                 }
 
-                // Open full Theme Studio with 6 presets
+                Divider().overlay(palette.subtleBorder)
+
                 Button {
                     MistTheme.Haptics.lightTap()
                     dismiss()
@@ -130,168 +140,170 @@ public struct DataManagementSheet: View {
                         viewModel.isThemeStudioPresented = true
                     }
                 } label: {
-                    HStack(spacing: 12) {
-                        HStack(spacing: 4) {
+                    HStack(spacing: Space.m) {
+                        HStack(spacing: Space.xs) {
                             ForEach(Array(palette.swatchColors.enumerated()), id: \.offset) { _, swatch in
                                 Circle()
                                     .fill(swatch)
                                     .frame(width: 14, height: 14)
-                                    .overlay(Circle().strokeBorder(palette.border.opacity(0.5), lineWidth: 0.8))
+                                    .overlay(Circle().strokeBorder(palette.subtleBorder, lineWidth: 0.5))
                             }
                         }
 
                         VStack(alignment: .leading, spacing: 2) {
                             Text("目前主題：\(viewModel.themePreset.displayName)")
-                                .font(MistTheme.serifTitle(14.5, weight: .bold))
+                                .font(MistType.headline)
                                 .foregroundStyle(palette.primaryText)
                             Text("點此開啟 6 套博物館成套主題工坊")
-                                .font(.system(size: 11.5))
+                                .font(MistType.caption)
                                 .foregroundStyle(palette.secondaryText)
                         }
 
                         Spacer()
 
                         Image(systemName: "chevron.right")
-                            .font(.system(size: 12, weight: .bold))
+                            .font(.caption.weight(.semibold))
                             .foregroundStyle(palette.accent)
                     }
-                    .padding(12)
-                    .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(palette.elevatedSurface))
-                    .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(palette.border.opacity(0.35), lineWidth: 1))
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("settings_open_theme_studio_button")
             }
-            .padding(14)
-            .cartographyGlass(cornerRadius: 18, borderOpacity: 0.34)
+            .padding(Space.l)
+            .background(flatCardBackground)
+            .overlay(flatCardBorder)
         }
     }
 
     // MARK: - Low-Power Heritage Geofencing (20-Region iOS Monitoring)
 
     private var geofencingSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Space.s) {
             sectionTitle("省電古蹟靠近通知（地理圍欄）", icon: "dot.radiowaves.left.and.right")
 
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: Space.m) {
                 Toggle(isOn: Binding(
                     get: { viewModel.geofenceManager.isGeofencingEnabled },
                     set: { viewModel.setGeofencingEnabled($0) }
                 )) {
-                    VStack(alignment: .leading, spacing: 3) {
+                    VStack(alignment: .leading, spacing: Space.xs) {
                         Text("系統低耗電古蹟靠近監測")
-                            .font(MistTheme.serifTitle(14.5, weight: .bold))
+                            .font(MistType.headline)
                             .foregroundStyle(palette.primaryText)
                         Text("透過 iOS 地理圍欄與大幅位置變更自動輪替監測最近 \(HeritageGeofenceManager.maxMonitoredRegions) 座古蹟，幾乎不耗電。")
-                            .font(.system(size: 11.5))
+                            .font(MistType.caption)
                             .foregroundStyle(palette.secondaryText)
                     }
                 }
-                .tint(palette.secondaryAccent)
+                .tint(palette.accent)
                 .accessibilityIdentifier("settings_geofence_toggle")
 
-                HStack(spacing: 8) {
-                    EraPillBadge(
-                        title: "監測中 \(viewModel.geofenceManager.monitoredRegionCount) / \(HeritageGeofenceManager.maxMonitoredRegions) 座古蹟",
-                        color: viewModel.geofenceManager.isGeofencingEnabled ? palette.secondaryAccent : palette.mutedText,
-                        icon: "mappin.and.ellipse"
-                    )
+                Divider().overlay(palette.subtleBorder)
+
+                HStack(spacing: Space.s) {
+                    Circle()
+                        .fill(viewModel.geofenceManager.isGeofencingEnabled ? palette.secondaryAccent : palette.mutedText)
+                        .frame(width: 7, height: 7)
+                    Text("監測中 \(viewModel.geofenceManager.monitoredRegionCount) / \(HeritageGeofenceManager.maxMonitoredRegions) 座古蹟")
+                        .font(MistType.metricCompact)
+                        .foregroundStyle(palette.primaryText)
                     Spacer()
                     if let statusMsg = viewModel.geofenceManager.lastStatusMessage {
                         Text(statusMsg)
-                            .font(.system(size: 11))
+                            .font(MistType.caption)
                             .foregroundStyle(palette.mutedText)
                             .lineLimit(1)
                     }
                 }
             }
-            .padding(14)
-            .cartographyGlass(cornerRadius: 18, borderOpacity: 0.34)
+            .padding(Space.l)
+            .background(flatCardBackground)
+            .overlay(flatCardBorder)
         }
     }
 
-    // MARK: - Power & Precision Profile
+    // MARK: - Power & Precision Profile (Single Flat Card + Dividers)
 
     private var powerProfileSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: Space.s) {
             sectionTitle("定位省電與記錄精度", icon: "battery.100.bolt")
 
-            VStack(spacing: 10) {
-                ForEach(TrackingPowerProfile.allCases) { profile in
+            VStack(spacing: 0) {
+                ForEach(Array(TrackingPowerProfile.allCases.enumerated()), id: \.element.id) { idx, profile in
                     let isSelected = viewModel.powerProfile == profile
                     Button {
                         MistTheme.Haptics.lightTap()
                         viewModel.setPowerProfile(profile)
                     } label: {
-                        HStack(alignment: .top, spacing: 12) {
+                        HStack(alignment: .top, spacing: Space.m) {
                             Image(systemName: profile.symbolName)
-                                .font(.system(size: 21, weight: .semibold))
+                                .font(.title3.weight(.semibold))
                                 .foregroundStyle(isSelected ? palette.accentForeground : palette.accent)
-                                .frame(width: 40, height: 40)
+                                .frame(width: 36, height: 36)
                                 .background(
-                                    Circle().fill(
-                                        isSelected
-                                            ? AnyShapeStyle(palette.accentButtonGradient)
-                                            : AnyShapeStyle(palette.elevatedSurface)
-                                    )
+                                    Circle().fill(isSelected ? palette.accent : palette.elevatedSurface)
                                 )
 
-                            VStack(alignment: .leading, spacing: 4) {
+                            VStack(alignment: .leading, spacing: Space.xs) {
                                 HStack {
                                     Text(profile.displayName)
-                                        .font(MistTheme.serifTitle(15.5, weight: .bold))
+                                        .font(MistType.headline)
                                         .foregroundStyle(palette.primaryText)
                                     Spacer()
                                     if isSelected {
-                                        Label("使用中", systemImage: "checkmark.circle.fill")
-                                            .font(.system(size: 11.5, weight: .bold))
-                                            .foregroundStyle(palette.secondaryAccent)
+                                        HStack(spacing: Space.xs) {
+                                            Circle()
+                                                .fill(palette.secondaryAccent)
+                                                .frame(width: 6, height: 6)
+                                            Text("使用中")
+                                                .font(MistType.caption.weight(.semibold))
+                                                .foregroundStyle(palette.accent)
+                                        }
                                     }
                                 }
 
                                 Text(profile.subtitle)
-                                    .font(.system(size: 12.5))
+                                    .font(MistType.caption)
                                     .foregroundStyle(palette.secondaryText)
                                     .multilineTextAlignment(.leading)
 
                                 Text(profile.batteryHint)
-                                    .font(MistTheme.metric(11, weight: .semibold))
+                                    .font(MistType.metricCompact)
                                     .foregroundStyle(palette.accent)
                             }
                         }
-                        .padding(14)
-                        .background(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .fill(palette.surface)
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .strokeBorder(
-                                    isSelected ? palette.secondaryAccent : palette.border.opacity(0.28),
-                                    lineWidth: isSelected ? 1.6 : 1
-                                )
-                        )
+                        .padding(.vertical, Space.m)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("power_profile_\(profile.rawValue)")
+
+                    if idx < TrackingPowerProfile.allCases.count - 1 {
+                        Divider().overlay(palette.subtleBorder)
+                    }
                 }
             }
+            .padding(.horizontal, Space.l)
+            .padding(.vertical, Space.xs)
+            .background(flatCardBackground)
+            .overlay(flatCardBorder)
         }
     }
 
     // MARK: - Datum Conversion (GCJ-02)
 
     private var datumConversionSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Space.s) {
             sectionTitle("跨區座標基準（WGS-84 / GCJ-02）", icon: "globe.badge.chevron.backward")
 
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: Space.m) {
                 Text("系統核心皆以標準 WGS-84 儲存探索格網。若在中國大陸區域匯入或比對火星座標（GCJ-02），可切換自動修正（自動排除臺港澳地區）。")
-                    .font(.system(size: 12.5))
+                    .font(MistType.caption)
                     .foregroundStyle(palette.secondaryText)
                     .lineSpacing(3.5)
 
-                HStack(spacing: 6) {
+                HStack(spacing: Space.xs) {
                     ForEach(CoordinateConverter.DatumConversionMode.allCases) { mode in
                         let selected = viewModel.datumConversionMode == mode
                         Button {
@@ -299,94 +311,111 @@ public struct DataManagementSheet: View {
                             viewModel.setDatumConversionMode(mode)
                         } label: {
                             Text(shortDatumTitle(mode))
-                                .font(.system(size: 12, weight: .bold))
+                                .font(MistType.caption.weight(.semibold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
                                 .foregroundStyle(selected ? palette.accentForeground : palette.secondaryText)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 9)
                                 .background(
-                                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                        .fill(selected ? AnyShapeStyle(palette.accentButtonGradient) : AnyShapeStyle(palette.elevatedSurface))
+                                    RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                                        .fill(selected ? palette.accent : palette.elevatedSurface)
                                 )
                         }
+                        .buttonStyle(.plain)
                         .accessibilityIdentifier("datum_\(mode.rawValue)")
                     }
                 }
             }
-            .padding(14)
-            .cartographyGlass(cornerRadius: 16, borderOpacity: 0.30)
+            .padding(Space.l)
+            .background(flatCardBackground)
+            .overlay(flatCardBorder)
         }
     }
 
     // MARK: - GPX / CSV Import
 
     private var trackImportSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: Space.s) {
             sectionTitle("GPX / CSV 軌跡匯入", icon: "square.and.arrow.down.on.square.fill")
 
-            VStack(spacing: 12) {
+            VStack(spacing: Space.m) {
                 Button {
                     feedbackError = nil
                     viewModel.importSampleTaipeiGPX()
                 } label: {
-                    HStack(spacing: 10) {
+                    HStack(spacing: Space.m) {
                         Image(systemName: "sparkles")
-                            .font(.system(size: 17, weight: .bold))
+                            .font(.headline)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("一鍵匯入範例 GPX 歷史路線")
-                                .font(.system(size: 14.5, weight: .bold))
+                                .font(MistType.headline)
                             Text("臺北北門→大稻埕＋總統府→小南門（2 分段自動消霧並解鎖遺跡）")
-                                .font(.system(size: 11))
+                                .font(MistType.caption)
                                 .opacity(0.88)
                         }
                         Spacer()
                         Image(systemName: "chevron.right")
-                            .font(.system(size: 12, weight: .bold))
+                            .font(.caption.weight(.semibold))
                     }
                     .foregroundStyle(palette.accentForeground)
-                    .padding(14)
+                    .padding(Space.m)
                     .background(
-                        RoundedRectangle(cornerRadius: 15, style: .continuous)
-                            .fill(palette.accentButtonGradient)
+                        RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                            .fill(palette.accent)
                     )
                 }
+                .buttonStyle(.plain)
                 .accessibilityIdentifier("import_sample_gpx_button")
 
                 Button {
                     feedbackError = nil
                     isImportingTrackFile = true
                 } label: {
-                    HStack(spacing: 8) {
+                    HStack(spacing: Space.s) {
                         Image(systemName: "folder.badge.plus")
                         Text("從檔案匯入 GPX 或 CSV 軌跡")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(MistType.body.weight(.semibold))
                     }
                     .foregroundStyle(palette.primaryText)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12.5)
-                    .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(palette.elevatedSurface))
-                    .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(palette.border.opacity(0.36), lineWidth: 1))
+                    .padding(.vertical, Space.m)
+                    .background(
+                        RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                            .fill(palette.elevatedSurface)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                            .strokeBorder(palette.subtleBorder, lineWidth: 0.5)
+                    )
                 }
+                .buttonStyle(.plain)
                 .accessibilityIdentifier("import_track_file_button")
 
                 if let report = viewModel.lastImportReport {
-                    importReportCard(report)
+                    Divider().overlay(palette.subtleBorder)
+                    importReportSummary(report)
                 }
             }
-            .padding(14)
-            .cartographyGlass(cornerRadius: 18, borderOpacity: 0.34)
+            .padding(Space.l)
+            .background(flatCardBackground)
+            .overlay(flatCardBorder)
         }
     }
 
-    private func importReportCard(_ report: ImportReport) -> some View {
-        VStack(alignment: .leading, spacing: 9) {
-            HStack {
-                Label("最近一次軌跡匯入報告", systemImage: "checkmark.seal.fill")
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(palette.secondaryAccent)
+    private func importReportSummary(_ report: ImportReport) -> some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            HStack(spacing: Space.s) {
+                Circle()
+                    .fill(palette.secondaryAccent)
+                    .frame(width: 7, height: 7)
+                Text("最近一次軌跡匯入報告")
+                    .font(MistType.headline)
+                    .foregroundStyle(palette.primaryText)
                 Spacer()
             }
 
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: Space.s) {
                 reportMetric(label: "匯入座標點", value: "\(report.importedPointCount) 點")
                 reportMetric(label: "軌跡分段數", value: "\(report.segmentCount) 段")
                 reportMetric(label: "新消除迷霧", value: "\(report.newlyClearedCellCount) 格")
@@ -395,131 +424,141 @@ public struct DataManagementSheet: View {
 
             if !report.newlyUnlockedLandmarks.isEmpty {
                 Text("本次解鎖：\(report.newlyUnlockedLandmarks.map(\.name).joined(separator: "、"))")
-                    .font(.system(size: 11.5, weight: .semibold))
+                    .font(MistType.caption.weight(.semibold))
                     .foregroundStyle(palette.accent)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
             if !report.warnings.isEmpty {
                 Text("提示：\(report.warnings.prefix(2).joined(separator: "；"))")
-                    .font(.system(size: 11))
+                    .font(MistType.caption)
                     .foregroundStyle(palette.mutedText)
             }
         }
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(palette.surface))
-        .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(palette.secondaryAccent.opacity(0.45), lineWidth: 1))
         .accessibilityIdentifier("import_report_card")
     }
 
     private func reportMetric(label: String, value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label)
-                .font(.system(size: 10.5))
+                .font(MistType.caption)
                 .foregroundStyle(palette.mutedText)
             Text(value)
-                .font(MistTheme.metric(14, weight: .bold))
+                .font(MistType.metricCompact)
                 .foregroundStyle(palette.primaryText)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(8)
-        .background(RoundedRectangle(cornerRadius: 9).fill(palette.elevatedSurface))
+        .padding(.vertical, Space.xs)
     }
 
     // MARK: - Export & Local Backup
 
     private var backupAndExportSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: Space.s) {
             sectionTitle("匯出軌跡與本機安全備份", icon: "externaldrive.fill.badge.checkmark")
 
-            VStack(spacing: 12) {
-                // Storage Engine Diagnostics (LZFSE binary fog + SwiftData journeys)
-                HStack(spacing: 10) {
+            VStack(spacing: Space.m) {
+                // Storage Engine Diagnostics
+                HStack(spacing: Space.m) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("LZFSE 壓縮迷霧檔")
-                            .font(.system(size: 10.5, weight: .medium))
+                            .font(MistType.caption)
                             .foregroundStyle(palette.mutedText)
                         Text(viewModel.binaryFogFileSizeBytes > 0
                              ? "\(viewModel.binaryFogFileSizeBytes) bytes（\(viewModel.progress.exploredCellCount) 格）"
                              : "尚無格點封存")
-                            .font(MistTheme.mono(11, weight: .semibold))
+                            .font(MistType.mono)
                             .foregroundStyle(palette.primaryText)
                     }
                     Spacer()
                     VStack(alignment: .trailing, spacing: 2) {
                         Text("SwiftData 旅程封存")
-                            .font(.system(size: 10.5, weight: .medium))
+                            .font(MistType.caption)
                             .foregroundStyle(palette.mutedText)
                         Text("\(viewModel.storedJourneys.count) 趟完整足跡")
-                            .font(MistTheme.metric(12, weight: .bold))
+                            .font(MistType.metricCompact)
                             .foregroundStyle(palette.accent)
                     }
                 }
-                .padding(11)
-                .background(RoundedRectangle(cornerRadius: 11).fill(palette.surface))
-                .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(palette.subtleBorder.opacity(0.35), lineWidth: 1))
 
-                HStack(spacing: 10) {
+                Divider().overlay(palette.subtleBorder)
+
+                HStack(spacing: Space.m) {
                     Button {
                         exportGPXFile()
                     } label: {
-                        VStack(spacing: 6) {
+                        VStack(spacing: Space.xs) {
                             Image(systemName: "doc.text.fill")
-                                .font(.system(size: 20))
+                                .font(.title3)
                                 .foregroundStyle(palette.accent)
                             Text("匯出 GPX 軌跡")
-                                .font(.system(size: 13, weight: .bold))
+                                .font(MistType.caption.weight(.semibold))
                                 .foregroundStyle(palette.primaryText)
                         }
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .background(RoundedRectangle(cornerRadius: 14).fill(palette.elevatedSurface))
-                        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(palette.border.opacity(0.35), lineWidth: 1))
+                        .padding(.vertical, Space.m)
+                        .background(
+                            RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                                .fill(palette.elevatedSurface)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                                .strokeBorder(palette.subtleBorder, lineWidth: 0.5)
+                        )
                     }
+                    .buttonStyle(.plain)
                     .accessibilityIdentifier("export_gpx_button")
 
                     Button {
                         exportJSONBackupFile()
                     } label: {
-                        VStack(spacing: 6) {
+                        VStack(spacing: Space.xs) {
                             Image(systemName: "arrow.up.doc.fill")
-                                .font(.system(size: 20))
-                                .foregroundStyle(palette.secondaryAccent)
+                                .font(.title3)
+                                .foregroundStyle(palette.accent)
                             Text("匯出 JSON 備份")
-                                .font(.system(size: 13, weight: .bold))
+                                .font(MistType.caption.weight(.semibold))
                                 .foregroundStyle(palette.primaryText)
                         }
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .background(RoundedRectangle(cornerRadius: 14).fill(palette.elevatedSurface))
-                        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(palette.secondaryAccent.opacity(0.38), lineWidth: 1))
+                        .padding(.vertical, Space.m)
+                        .background(
+                            RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                                .fill(palette.elevatedSurface)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                                .strokeBorder(palette.subtleBorder, lineWidth: 0.5)
+                        )
                     }
+                    .buttonStyle(.plain)
                     .accessibilityIdentifier("export_backup_json_button")
                 }
 
-                Divider().overlay(palette.border.opacity(0.24))
+                Divider().overlay(palette.subtleBorder)
 
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: Space.s) {
                     Text("從本機 JSON 備份還原策略")
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(MistType.caption.weight(.semibold))
                         .foregroundStyle(palette.secondaryText)
 
-                    HStack(spacing: 8) {
+                    HStack(spacing: Space.s) {
                         ForEach(BackupRestoreMode.allCases, id: \.rawValue) { mode in
                             let selected = selectedRestoreMode == mode
                             Button {
                                 selectedRestoreMode = mode
                             } label: {
                                 Text(mode.displayName)
-                                    .font(.system(size: 12.5, weight: .bold))
+                                    .font(MistType.caption.weight(.semibold))
                                     .foregroundStyle(selected ? palette.accentForeground : palette.secondaryText)
                                     .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 8.5)
+                                    .padding(.vertical, 9)
                                     .background(
-                                        RoundedRectangle(cornerRadius: 10)
-                                            .fill(selected ? AnyShapeStyle(palette.accentButtonGradient) : AnyShapeStyle(palette.elevatedSurface))
+                                        RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                                            .fill(selected ? palette.accent : palette.elevatedSurface)
                                     )
                             }
+                            .buttonStyle(.plain)
                         }
                     }
 
@@ -527,47 +566,65 @@ public struct DataManagementSheet: View {
                         feedbackError = nil
                         isImportingBackupFile = true
                     } label: {
-                        HStack(spacing: 7) {
+                        HStack(spacing: Space.s) {
                             Image(systemName: "arrow.down.doc.fill")
                             Text("選擇備份檔執行「\(selectedRestoreMode.displayName)」")
-                                .font(.system(size: 13.5, weight: .semibold))
+                                .font(MistType.body.weight(.semibold))
                         }
                         .foregroundStyle(palette.primaryText)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                        .background(RoundedRectangle(cornerRadius: 13).fill(palette.elevatedSurface))
-                        .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(palette.border.opacity(0.36), lineWidth: 1))
+                        .padding(.vertical, Space.m)
+                        .background(
+                            RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                                .fill(palette.elevatedSurface)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                                .strokeBorder(palette.subtleBorder, lineWidth: 0.5)
+                        )
                     }
+                    .buttonStyle(.plain)
                     .accessibilityIdentifier("restore_backup_button")
                 }
 
                 if let restore = lastBackupRestoreResult {
-                    HStack(spacing: 8) {
-                        Image(systemName: "checkmark.circle.fill")
-                            .foregroundStyle(palette.secondaryAccent)
+                    Divider().overlay(palette.subtleBorder)
+                    HStack(spacing: Space.s) {
+                        Circle()
+                            .fill(palette.secondaryAccent)
+                            .frame(width: 7, height: 7)
                         Text("已完成\(restore.mode.displayName)：現有 \(restore.resultingCellCount) 格迷霧、\(restore.resultingLandmarkCount) 座遺跡、\(restore.resultingCertificateCount) 張獎狀。")
-                            .font(.system(size: 12, weight: .medium))
+                            .font(MistType.caption)
                             .foregroundStyle(palette.primaryText)
                     }
-                    .padding(11)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 11).fill(palette.secondaryAccent.opacity(0.16)))
                 }
             }
-            .padding(14)
-            .cartographyGlass(cornerRadius: 18, borderOpacity: 0.34)
+            .padding(Space.l)
+            .background(flatCardBackground)
+            .overlay(flatCardBorder)
         }
     }
 
     // MARK: - Helpers
 
+    private var flatCardBackground: some View {
+        RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+            .fill(palette.surface)
+    }
+
+    private var flatCardBorder: some View {
+        RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+            .strokeBorder(palette.subtleBorder, lineWidth: 0.5)
+    }
+
     private func sectionTitle(_ title: String, icon: String) -> some View {
-        HStack(spacing: 7) {
+        HStack(spacing: Space.s) {
             Image(systemName: icon)
-                .font(.system(size: 13.5, weight: .bold))
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(palette.accent)
             Text(title)
-                .font(MistTheme.serifTitle(16.5, weight: .bold))
+                .font(MistType.title)
                 .foregroundStyle(palette.primaryText)
             Spacer()
         }

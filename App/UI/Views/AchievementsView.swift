@@ -1,7 +1,7 @@
 import SwiftUI
 import MistCore
 
-/// 獎章與獎狀館（支援獎章排序切換、詳盡進度數值與深淺色／6 套主題配色自適應）
+/// 獎章與獎狀館（克制博物館風：單層平面卡片、單主題強調色、完整 Dynamic Type）
 public struct AchievementsView: View {
     public enum SectionTab: String, CaseIterable, Identifiable {
         case medals = "榮譽獎章"
@@ -53,10 +53,10 @@ public struct AchievementsView: View {
     public var body: some View {
         NavigationStack {
             ZStack {
-                palette.backgroundGradient.ignoresSafeArea()
+                palette.backgroundMid.ignoresSafeArea()
 
                 ScrollView {
-                    VStack(spacing: 18) {
+                    VStack(spacing: Space.l) {
                         explorerHonorsBanner
                         sectionPicker
 
@@ -67,9 +67,9 @@ public struct AchievementsView: View {
                             certificatesSection
                         }
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 10)
-                    .padding(.bottom, 110)
+                    .padding(.horizontal, Space.l)
+                    .padding(.top, Space.s)
+                    .padding(.bottom, 108)
                 }
             }
             .navigationTitle("獎章與獎狀館")
@@ -78,81 +78,120 @@ public struct AchievementsView: View {
         }
     }
 
+    // MARK: - Explorer Honors Card (Flat 1-Layer)
+
     private var explorerHonorsBanner: some View {
-        HStack(spacing: 16) {
-            ZStack {
+        VStack(alignment: .leading, spacing: Space.m) {
+            HStack(spacing: Space.m) {
                 Circle()
-                    .fill(palette.accentShimmerGradient)
-                    .frame(width: 64, height: 64)
-                Circle()
-                    .fill(palette.surface)
-                    .frame(width: 56, height: 56)
-                CompassRoseView(
-                    primaryColor: palette.accent,
-                    secondaryColor: palette.accentDeep,
-                    isAnimated: true
-                )
-                .frame(width: 44, height: 44)
-            }
+                    .fill(palette.accent.opacity(0.12))
+                    .frame(width: 48, height: 48)
+                    .overlay(
+                        Image(systemName: "safari")
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(palette.accent)
+                    )
 
-            VStack(alignment: .leading, spacing: 5) {
-                Text(progress.explorerName)
-                    .font(MistTheme.serifTitle(19, weight: .bold))
-                    .foregroundStyle(palette.primaryText)
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    Text(progress.explorerName)
+                        .font(MistType.title)
+                        .foregroundStyle(palette.primaryText)
+                        .lineLimit(2)
 
-                EraPillBadge(title: explorerRankTitle, color: palette.accent, icon: "crown.fill")
-
-                HStack(spacing: 14) {
-                    Label("\(progress.earnedMedals.count)/\(medals.count) 獎章", systemImage: "medal.fill")
-                    Label("\(progress.certificates.count) 張獎狀", systemImage: "scroll.fill")
+                    EraPillBadge(title: explorerRankTitle, color: palette.accent, icon: "crown.fill")
                 }
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(palette.secondaryText)
+
+                Spacer(minLength: 0)
             }
 
-            Spacer(minLength: 0)
+            Divider().overlay(palette.subtleBorder)
+
+            HStack(spacing: Space.l) {
+                HStack(spacing: Space.xs) {
+                    Circle()
+                        .fill(palette.secondaryAccent)
+                        .frame(width: 6, height: 6)
+                    Text("\(progress.earnedMedals.count) / \(medals.count) 枚獎章")
+                        .font(MistType.metricCompact)
+                        .foregroundStyle(palette.primaryText)
+                }
+
+                HStack(spacing: Space.xs) {
+                    Image(systemName: "scroll.fill")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(palette.accent)
+                    Text("\(progress.certificates.count) 張認證獎狀")
+                        .font(MistType.metricCompact)
+                        .foregroundStyle(palette.secondaryText)
+                }
+
+                Spacer(minLength: 0)
+            }
         }
-        .padding(18)
-        .cartographyGlass(cornerRadius: 20, borderOpacity: 0.42)
+        .padding(Space.l)
+        .background(
+            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                .fill(palette.surface)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                .strokeBorder(palette.subtleBorder, lineWidth: 0.5)
+        )
     }
 
+    // MARK: - Section Switcher
+
     private var sectionPicker: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Space.xs) {
             ForEach(SectionTab.allCases) { tab in
                 let isSelected = selectedSection == tab
                 Button {
                     MistTheme.Haptics.lightTap()
-                    withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                    withAnimation(.snappy(duration: 0.28)) {
                         selectedSection = tab
                     }
                 } label: {
-                    HStack(spacing: 6) {
+                    HStack(spacing: Space.xs) {
                         Image(systemName: tab == .medals ? "medal.fill" : "scroll.fill")
+                            .font(.caption.weight(.semibold))
                         Text(tab.rawValue)
-                            .font(.system(size: 14, weight: .bold))
+                            .font(MistType.headline)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
                         Text(tab == .medals ? "\(progress.earnedMedals.count)" : "\(progress.certificates.count)")
-                            .font(MistTheme.metric(11.5, weight: .bold))
+                            .font(MistType.metricCompact)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
                             .background(
-                                Capsule().fill(isSelected ? palette.accentForeground.opacity(0.18) : palette.mistVeil.opacity(0.35))
+                                Capsule().fill(
+                                    isSelected ? palette.accent.opacity(0.16) : palette.elevatedSurface
+                                )
                             )
                     }
-                    .foregroundStyle(isSelected ? palette.accentForeground : palette.secondaryText)
+                    .foregroundStyle(isSelected ? palette.accent : palette.secondaryText)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10.5)
+                    .padding(.vertical, 10)
                     .background(
-                        RoundedRectangle(cornerRadius: 13, style: .continuous)
-                            .fill(isSelected ? AnyShapeStyle(palette.accentButtonGradient) : AnyShapeStyle(Color.clear))
+                        RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                            .fill(isSelected ? palette.accent.opacity(0.12) : Color.clear)
                     )
                 }
+                .buttonStyle(.plain)
                 .accessibilityIdentifier(tab == .medals ? "achievements_tab_medals" : "achievements_tab_certificates")
             }
         }
-        .padding(5)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(palette.surface))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(palette.border.opacity(0.28), lineWidth: 1))
+        .padding(Space.xs)
+        .background(
+            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                .fill(palette.surface)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                .strokeBorder(palette.subtleBorder, lineWidth: 0.5)
+        )
     }
+
+    // MARK: - Medals Grid
 
     private var medalsSection: some View {
         let sortedItems = AchievementEvaluator.sortedMedalItems(
@@ -162,47 +201,48 @@ public struct AchievementsView: View {
             landmarks: landmarks
         )
 
-        return VStack(alignment: .leading, spacing: 12) {
+        return VStack(alignment: .leading, spacing: Space.m) {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 7) {
+                HStack(spacing: Space.s) {
                     ForEach(MedalSortOption.allCases) { option in
                         let isSelected = sortOption == option
                         Button {
                             MistTheme.Haptics.lightTap()
                             withAnimation(.snappy) { sortOption = option }
                         } label: {
-                            HStack(spacing: 4) {
+                            HStack(spacing: Space.xs) {
                                 Image(systemName: "arrow.up.arrow.down")
-                                    .font(.system(size: 10, weight: .bold))
+                                    .font(.caption2.weight(.semibold))
                                 Text(option.displayName)
-                                    .font(.system(size: 12, weight: isSelected ? .bold : .medium))
+                                    .font(MistType.caption.weight(isSelected ? .semibold : .medium))
                             }
                             .foregroundStyle(isSelected ? palette.accentForeground : palette.secondaryText)
-                            .padding(.horizontal, 11)
+                            .padding(.horizontal, Space.m)
                             .padding(.vertical, 7)
                             .background(
                                 Capsule()
-                                    .fill(isSelected ? AnyShapeStyle(palette.accentButtonGradient) : AnyShapeStyle(palette.surface))
+                                    .fill(isSelected ? palette.accent : palette.surface)
                             )
                             .overlay(
                                 Capsule()
-                                    .strokeBorder(isSelected ? Color.clear : palette.subtleBorder.opacity(0.45), lineWidth: 1)
+                                    .strokeBorder(isSelected ? Color.clear : palette.subtleBorder, lineWidth: 0.5)
                             )
                         }
+                        .buttonStyle(.plain)
                         .accessibilityIdentifier("medal_sort_\(option.rawValue)")
                     }
                 }
                 .padding(.vertical, 2)
             }
 
-            HStack {
-                Text("點擊任一獎章可 3D 翻轉查看詳細達成條件與分類")
-                    .font(.system(size: 12))
-                    .foregroundStyle(palette.mutedText)
-                Spacer()
-            }
+            Text("點擊任一獎章可翻轉查看詳細達成條件與分類")
+                .font(MistType.caption)
+                .foregroundStyle(palette.mutedText)
 
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+            LazyVGrid(
+                columns: [GridItem(.flexible(), spacing: Space.m), GridItem(.flexible(), spacing: Space.m)],
+                spacing: Space.m
+            ) {
                 ForEach(sortedItems) { item in
                     let pct = Int((item.progressFraction * 100).rounded())
                     let progressLabel = item.isUnlocked
@@ -223,33 +263,39 @@ public struct AchievementsView: View {
         }
     }
 
+    // MARK: - Certificates List
+
     private var certificatesSection: some View {
         Group {
             if progress.certificates.isEmpty {
-                VStack(spacing: 14) {
-                    CompassRoseView(
-                        primaryColor: palette.accent,
-                        secondaryColor: palette.accentDeep,
-                        opacity: 0.45
-                    )
-                    .frame(width: 84, height: 84)
+                VStack(spacing: Space.m) {
+                    Image(systemName: "scroll")
+                        .font(.largeTitle)
+                        .foregroundStyle(palette.mutedText)
 
                     Text("尚無典藏認證獎狀")
-                        .font(MistTheme.serifTitle(17, weight: .bold))
+                        .font(MistType.title)
                         .foregroundStyle(palette.primaryText)
 
                     Text("回到探索地圖啟動「虛擬漫步」或匯入範例 GPX 路線，解鎖歷史遺跡與獎章即可獲頒精裝古風認證獎狀。")
-                        .font(.system(size: 13.5))
+                        .font(MistType.body)
                         .foregroundStyle(palette.secondaryText)
                         .multilineTextAlignment(.center)
                         .lineSpacing(4)
-                        .padding(.horizontal, 18)
+                        .padding(.horizontal, Space.l)
                 }
-                .padding(.vertical, 44)
+                .padding(.vertical, 40)
                 .frame(maxWidth: .infinity)
-                .cartographyGlass(cornerRadius: 20, borderOpacity: 0.30)
+                .background(
+                    RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                        .fill(palette.surface)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                        .strokeBorder(palette.subtleBorder, lineWidth: 0.5)
+                )
             } else {
-                LazyVStack(spacing: 14) {
+                LazyVStack(spacing: Space.m) {
                     ForEach(progress.certificates.reversed()) { certificate in
                         Button {
                             MistTheme.Haptics.lightTap()
@@ -278,6 +324,7 @@ public struct AchievementsView: View {
     }
 }
 
+/// 典藏獎狀列表卡片（保留古典羊皮紙漸層、四角飾線與朱砂印章）
 private struct CertificateGalleryCard: View {
     @Environment(\.mistPalette) private var palette
     let certificate: Certificate
@@ -285,62 +332,63 @@ private struct CertificateGalleryCard: View {
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
+            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
                 .fill(palette.parchmentGradient)
 
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(MistTheme.goldShimmerGradient, lineWidth: 2)
+            RoundedRectangle(cornerRadius: Radius.card - 3, style: .continuous)
+                .strokeBorder(MistTheme.burnishedBronze.opacity(0.65), lineWidth: 1.5)
                 .padding(5)
 
-            CornerFiligreeOverlay(color: MistTheme.burnishedBronze.opacity(0.65), inset: 10, armLength: 12)
+            CornerFiligreeOverlay(color: MistTheme.burnishedBronze.opacity(0.55), inset: 10, armLength: 12)
 
-            HStack(spacing: 14) {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 6) {
+            HStack(spacing: Space.m) {
+                VStack(alignment: .leading, spacing: Space.xs + 2) {
+                    HStack(spacing: Space.s) {
                         Text(certificate.kind == .landmarkDiscovery ? "史蹟解鎖證書" : "榮譽獎章證書")
-                            .font(.system(size: 10.5, weight: .bold))
-                            .foregroundStyle(MistTheme.deepCinnabar)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 2.5)
-                            .background(Capsule().fill(MistTheme.cinnabar.opacity(0.12)))
+                            .font(MistType.caption.weight(.semibold))
+                            .foregroundStyle(palette.sealDeepColor)
+                            .padding(.horizontal, Space.s)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(palette.sealColor.opacity(0.12)))
 
                         Text(certificate.certificateNumber)
-                            .font(MistTheme.mono(10.5, weight: .semibold))
+                            .font(MistType.mono)
                             .foregroundStyle(palette.parchmentSepia)
+                            .lineLimit(1)
                     }
 
                     Text(certificate.title)
-                        .font(MistTheme.serifTitle(17.5, weight: .bold))
+                        .font(MistType.title)
                         .foregroundStyle(palette.parchmentInk)
-                        .lineLimit(1)
+                        .lineLimit(2)
 
                     Text("「\(certificate.subjectName)」")
-                        .font(MistTheme.serifTitle(13.5, weight: .semibold))
-                        .foregroundStyle(MistTheme.deepCinnabar)
+                        .font(MistType.headline)
+                        .foregroundStyle(palette.sealDeepColor)
                         .lineLimit(1)
 
-                    HStack(spacing: 10) {
+                    HStack(spacing: Space.m) {
                         Label(issuedDateText, systemImage: "calendar")
                         Label("檢視與分享", systemImage: "arrow.up.right.square")
                     }
-                    .font(.system(size: 11, weight: .medium))
+                    .font(MistType.caption)
                     .foregroundStyle(palette.parchmentSepia)
                     .padding(.top, 2)
                 }
 
-                Spacer(minLength: 4)
+                Spacer(minLength: Space.xs)
 
                 CinnabarSealView(
                     titleTop: "時代迷霧",
                     titleBottom: "認證印",
                     shape: certificate.sealStyle == .cinnabarClassic || certificate.sealStyle == .imperialGold ? .square : .circular,
-                    size: 54,
+                    size: 52,
                     animateDrop: false
                 )
             }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 16)
+            .padding(.horizontal, Space.l)
+            .padding(.vertical, Space.l)
         }
-        .shadow(color: palette.cardShadow, radius: 12, y: 6)
+        .shadow(color: palette.cardShadow, radius: 8, y: 3)
     }
 }

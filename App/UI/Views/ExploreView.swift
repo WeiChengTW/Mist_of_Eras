@@ -4,11 +4,12 @@ import SwiftUI
 import UIKit
 #endif
 
-/// 主探索地圖頁：古典點陣／羽化迷霧地圖 + 時代時間軸滑桿 + GPS 漂移橡皮擦 + 海拔/速度 HUD + 多主題整合
+/// 主探索地圖頁（克制博物館 · 地圖優先設計：地圖露出 ≥ 70%，畫面僅保留頂部狀態膠囊、右側單一工具列、底部主按鈕＋上拉詳細面板）
 public struct ExploreView: View {
     @ObservedObject var viewModel: AppViewModel
     @Environment(\.mistPalette) private var palette
     @State private var showResetAlert: Bool = false
+    @State private var isDetailSheetPresented: Bool = false
 
     public init(viewModel: AppViewModel) {
         self.viewModel = viewModel
@@ -33,8 +34,22 @@ public struct ExploreView: View {
         }
     }
 
+    private var activeRegionSummary: String {
+        if let era = viewModel.selectedEraFilter {
+            return era.displayName
+        }
+        if viewModel.isEraserMode {
+            return "橡皮擦 · \(Int(viewModel.eraserRadiusMeters))m"
+        }
+        if viewModel.locationService.trackingMode == .virtual {
+            return viewModel.locationService.selectedRoute.region
+        }
+        return "即時探索"
+    }
+
     public var body: some View {
         ZStack {
+            // Full-screen interactive Fog of War Map
             ExplorationMapView(
                 exploredTiles: viewModel.exploredTiles,
                 exploredCells: viewModel.progress.exploredCells,
@@ -67,35 +82,56 @@ public struct ExploreView: View {
             )
             .ignoresSafeArea()
 
-            VStack(spacing: 9) {
-                topHudCard
+            // Restrained 3-element Map-First Chrome
+            VStack(spacing: Space.s) {
+                // 1. Top compact status capsule (tap to expand Era Time-Scrubber)
+                topStatusCapsule
 
-                // Collapsible Era Time-Scrubber bar
                 if viewModel.isEraScrubberVisible {
                     eraTimeScrubberCard
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
 
-                Spacer(minLength: 4)
+                Spacer(minLength: Space.m)
 
-                HStack(alignment: .bottom) {
+                // 2. Right-side single vertical glass toolbar (Map Style / Eraser / Recenter)
+                HStack {
                     Spacer()
-                    floatingMapTools
+                    rightVerticalToolbar
                 }
 
+                // 3. Bottom primary Start/Pause CTA + Details sheet trigger (or compact Eraser bar)
                 if viewModel.isEraserMode {
-                    eraserControlDeck
+                    eraserBottomBar
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 } else {
-                    bottomControlDeck
+                    bottomActionRow
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
-            .padding(.horizontal, 14)
-            .padding(.top, 6)
-            .padding(.bottom, 90)
-            .animation(.snappy(duration: 0.28), value: viewModel.isEraScrubberVisible)
-            .animation(.snappy(duration: 0.28), value: viewModel.isEraserMode)
+            .padding(.horizontal, Space.l)
+            .padding(.top, Space.s)
+            .padding(.bottom, 84)
+            .animation(.snappy(duration: 0.24), value: viewModel.isEraScrubberVisible)
+            .animation(.snappy(duration: 0.24), value: viewModel.isEraserMode)
+        }
+        .sheet(isPresented: $isDetailSheetPresented) {
+            ExploreDetailSheet(
+                viewModel: viewModel,
+                onOpenRoutePicker: {
+                    isDetailSheetPresented = false
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(220))
+                        viewModel.isRoutePickerPresented = true
+                    }
+                }
+            )
+            .environment(\.mistPalette, palette)
+            .preferredColorScheme(viewModel.appearanceMode.colorScheme)
+            .tint(palette.accent)
+            .presentationDetents([.height(120), .medium])
+            .presentationBackgroundInteraction(.enabled)
+            .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $viewModel.isRoutePickerPresented) {
             VirtualRoutePickerSheet(
@@ -113,6 +149,7 @@ public struct ExploreView: View {
             )
             .environment(\.mistPalette, palette)
             .preferredColorScheme(viewModel.appearanceMode.colorScheme)
+            .tint(palette.accent)
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
         }
@@ -126,291 +163,141 @@ public struct ExploreView: View {
         }
     }
 
-    // MARK: - Top Floating Glass HUD
+    // MARK: - 1. Top Compact Status Capsule
 
-    private var topHudCard: some View {
-        VStack(spacing: 9) {
-            HStack(spacing: 8) {
-                CompassRoseView(
-                    primaryColor: palette.accent,
-                    secondaryColor: palette.accentDeep,
-                    isAnimated: viewModel.locationService.isTrackingActive
-                )
-                .frame(width: 28, height: 28)
+    private var topStatusCapsule: some View {
+        HStack(spacing: Space.m) {
+            Button {
+                MistTheme.Haptics.lightTap()
+                withAnimation(.snappy(duration: 0.24)) {
+                    viewModel.isEraScrubberVisible.toggle()
+                }
+            } label: {
+                HStack(spacing: Space.s) {
+                    Circle()
+                        .fill(statusDotColor)
+                        .frame(width: 8, height: 8)
 
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("時代迷霧")
-                        .font(MistTheme.serifTitle(16.5, weight: .bold))
-                        .foregroundStyle(palette.primaryText)
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: Space.xs) {
+                            Text(activeRegionSummary)
+                                .font(MistType.headline)
+                                .foregroundStyle(palette.primaryText)
+                                .lineLimit(1)
 
-                    HStack(spacing: 5) {
-                        Circle()
-                            .fill(statusIndicatorColor)
-                            .frame(width: 6.5, height: 6.5)
-                        Text(statusSubtitleText)
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(palette.secondaryText)
-                            .lineLimit(1)
+                            Image(systemName: viewModel.isEraScrubberVisible ? "chevron.up" : "chevron.down")
+                                .font(MistType.caption)
+                                .foregroundStyle(palette.mutedText)
+                        }
+
+                        HStack(spacing: Space.s) {
+                            Text(viewModel.formattedExploredPercentage)
+                                .font(MistType.metricCompact)
+                                .foregroundStyle(palette.accent)
+                            Text("·")
+                                .foregroundStyle(palette.mutedText)
+                            Text(viewModel.formattedTotalDistance)
+                                .font(MistType.caption)
+                                .foregroundStyle(palette.secondaryText)
+                            Text("·")
+                                .foregroundStyle(palette.mutedText)
+                            Text(viewModel.formattedLandmarkRatio)
+                                .font(MistType.caption)
+                                .foregroundStyle(palette.secondaryText)
+                        }
+                        .lineLimit(1)
                     }
                 }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("explore_era_scrubber_button")
 
-                Spacer(minLength: 4)
+            Spacer(minLength: Space.xs)
 
-                // Era Time-Scrubber toggle button
+            Menu {
                 Button {
-                    MistTheme.Haptics.lightTap()
-                    withAnimation(.snappy) {
-                        viewModel.isEraScrubberVisible.toggle()
-                    }
-                } label: {
-                    Image(systemName: "hourglass")
-                        .font(.system(size: 13.5, weight: .bold))
-                        .foregroundStyle(viewModel.selectedEraFilter != nil || viewModel.isEraScrubberVisible ? palette.accentForeground : palette.accent)
-                        .frame(width: 30, height: 30)
-                        .background(
-                            Circle().fill(
-                                viewModel.selectedEraFilter != nil || viewModel.isEraScrubberVisible
-                                    ? AnyShapeStyle(palette.accentButtonGradient)
-                                    : AnyShapeStyle(palette.surface)
-                            )
-                        )
-                        .overlay(Circle().strokeBorder(palette.border.opacity(0.45), lineWidth: 1))
-                }
-                .accessibilityIdentifier("explore_era_scrubber_button")
-
-                // Theme Studio quick palette button
-                Button {
-                    MistTheme.Haptics.lightTap()
                     viewModel.isThemeStudioPresented = true
                 } label: {
-                    Image(systemName: "paintpalette.fill")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(palette.accent)
-                        .frame(width: 30, height: 30)
-                        .background(Circle().fill(palette.surface))
-                        .overlay(Circle().strokeBorder(palette.border.opacity(0.48), lineWidth: 1))
+                    Label("外觀與主題工坊（\(viewModel.themePreset.displayName)）", systemImage: "paintpalette")
                 }
-                .accessibilityIdentifier("explore_theme_studio_button")
 
-                // Data Management / Import-Export / Power & Geofence Settings shortcut button
                 Button {
-                    MistTheme.Haptics.lightTap()
                     viewModel.isDataManagementPresented = true
                 } label: {
-                    Image(systemName: "slider.horizontal.3")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(palette.primaryText)
-                        .frame(width: 30, height: 30)
-                        .background(Circle().fill(palette.surface))
-                        .overlay(Circle().strokeBorder(palette.border.opacity(0.42), lineWidth: 1))
+                    Label("設定、圍欄、GPX 匯入與備份", systemImage: "slider.horizontal.3")
                 }
-                .accessibilityIdentifier("explore_data_settings_button")
 
-                // Quick Actions Menu
-                Menu {
-                    Button {
-                        viewModel.isThemeStudioPresented = true
-                    } label: {
-                        Label("外觀與主題工坊（\(viewModel.themePreset.displayName)）", systemImage: "paintpalette")
-                    }
-
-                    Button {
-                        viewModel.setFogEdgeStyle(viewModel.fogEdgeStyle == .stippledDotMatrix ? .softFeathered : .stippledDotMatrix)
-                    } label: {
-                        Label(
-                            "迷霧筆觸：\(viewModel.fogEdgeStyle.displayName)（點此切換）",
-                            systemImage: viewModel.fogEdgeStyle == .stippledDotMatrix ? "circle.grid.3x3.fill" : "aqi.medium"
-                        )
-                    }
-
-                    Button {
-                        viewModel.toggleEraserMode()
-                    } label: {
-                        Label(viewModel.isEraserMode ? "關閉 GPS 漂移橡皮擦" : "開啟 GPS 漂移橡皮擦", systemImage: "eraser.fill")
-                    }
-
-                    Divider()
-
-                    Button {
-                        viewModel.runShowcaseDemo()
-                    } label: {
-                        Label("一鍵體驗：臺北古蹟巡禮示範", systemImage: "sparkles")
-                    }
-
-                    Button {
-                        viewModel.importSampleTaipeiGPX()
-                    } label: {
-                        Label("一鍵匯入範例 GPX 歷史路線", systemImage: "square.and.arrow.down")
-                    }
-
-                    Button {
-                        viewModel.showsVisitDepthHeat.toggle()
-                    } label: {
-                        Label(
-                            viewModel.showsVisitDepthHeat ? "隱藏道路重訪熱度" : "顯示道路重訪熱度",
-                            systemImage: viewModel.showsVisitDepthHeat ? "flame.fill" : "flame"
-                        )
-                    }
-
-                    Button {
-                        viewModel.isDataManagementPresented = true
-                    } label: {
-                        Label("設定、圍欄、GPX 匯入與備份", systemImage: "externaldrive.fill")
-                    }
-
-                    Divider()
-
-                    Button(role: .destructive) {
-                        showResetAlert = true
-                    } label: {
-                        Label("重設所有探索與迷霧", systemImage: "trash")
-                    }
+                Button {
+                    viewModel.setFogEdgeStyle(viewModel.fogEdgeStyle == .stippledDotMatrix ? .softFeathered : .stippledDotMatrix)
                 } label: {
-                    Image(systemName: "ellipsis.circle.fill")
-                        .font(.system(size: 21))
-                        .symbolRenderingMode(.hierarchical)
-                        .foregroundStyle(palette.accent)
+                    Label("迷霧筆觸：\(viewModel.fogEdgeStyle.displayName)", systemImage: "circle.grid.3x3")
                 }
-                .accessibilityIdentifier("explore_tools_menu")
-            }
 
-            Divider()
-                .overlay(palette.border.opacity(0.26))
+                Divider()
 
-            // 4-column animated HUD metrics
-            HStack(spacing: 8) {
-                AnimatedMetricItem(
-                    icon: "aqi.medium",
-                    value: viewModel.formattedExploredArea,
-                    label: "消除迷霧",
-                    accent: palette.accent
-                )
-                AnimatedMetricItem(
-                    icon: "chart.pie.fill",
-                    value: viewModel.formattedExploredPercentage,
-                    label: "探索進度",
-                    accent: palette.secondaryAccent
-                )
-                AnimatedMetricItem(
-                    icon: "figure.walk",
-                    value: viewModel.formattedTotalDistance,
-                    label: "累計里程",
-                    accent: palette.accent
-                )
-                AnimatedMetricItem(
-                    icon: "building.columns.fill",
-                    value: viewModel.formattedLandmarkRatio,
-                    label: "解鎖遺跡",
-                    accent: palette.sealColor
-                )
-            }
-
-            // Live speed, altitude & elevation gain telemetry strip
-            telemetryRibbon
-
-            if !viewModel.topUpcomingMedals.isEmpty && !viewModel.isEraserMode && !viewModel.isEraScrubberVisible {
-                upcomingMedalsStrip
-            }
-
-            if let errorMsg = viewModel.locationService.lastErrorMessage {
-                HStack(spacing: 6) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(palette.sealColor)
-                    Text(errorMsg)
-                        .font(.system(size: 11))
-                        .foregroundStyle(palette.primaryText)
-                        .lineLimit(2)
-                    Spacer()
+                Button {
+                    viewModel.runShowcaseDemo()
+                } label: {
+                    Label("一鍵體驗：臺北古蹟巡禮示範", systemImage: "sparkles")
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(RoundedRectangle(cornerRadius: 10).fill(palette.sealColor.opacity(0.18)))
+
+                Button {
+                    viewModel.importSampleTaipeiGPX()
+                } label: {
+                    Label("一鍵匯入範例 GPX 歷史路線", systemImage: "square.and.arrow.down")
+                }
+
+                Button {
+                    viewModel.showsVisitDepthHeat.toggle()
+                } label: {
+                    Label(
+                        viewModel.showsVisitDepthHeat ? "隱藏道路重訪熱度" : "顯示道路重訪熱度",
+                        systemImage: "flame"
+                    )
+                }
+
+                Divider()
+
+                Button(role: .destructive) {
+                    showResetAlert = true
+                } label: {
+                    Label("重設所有探索與迷霧", systemImage: "trash")
+                }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(MistType.headline)
+                    .foregroundStyle(palette.primaryText)
+                    .frame(width: 34, height: 34)
+                    .contentShape(Rectangle())
             }
+            .accessibilityIdentifier("explore_tools_menu")
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 11)
-        .cartographyGlass(cornerRadius: 22, borderOpacity: 0.38)
-        .animation(.snappy(duration: 0.28), value: viewModel.locationService.isTrackingActive)
-        .animation(.snappy(duration: 0.28), value: viewModel.isUpcomingMedalsExpanded)
+        .padding(.horizontal, Space.l)
+        .padding(.vertical, Space.m)
+        .cartographyGlass(cornerRadius: Radius.card)
     }
 
-    // MARK: - Telemetry Ribbon (Speed / Altitude / Elevation Gain / Geofence)
-
-    private var telemetryRibbon: some View {
-        VStack(spacing: 5) {
-            HStack(spacing: 10) {
-                Label(viewModel.formattedSpeedKmh, systemImage: "speedometer")
-                Label("海拔 \(viewModel.formattedAltitude)", systemImage: "mountain.2.fill")
-                Label("爬升 \(viewModel.formattedElevationGain)", systemImage: "arrow.up.right")
-                Spacer(minLength: 2)
-                if viewModel.geofenceManager.isGeofencingEnabled {
-                    Label("\(viewModel.geofenceManager.monitoredRegionCount)/20", systemImage: "dot.radiowaves.left.and.right")
-                        .foregroundStyle(palette.secondaryAccent)
-                } else if viewModel.locationService.trackingMode == .virtual,
-                          viewModel.locationService.virtualSnapshot.mode == .guidedRoute,
-                          viewModel.locationService.virtualSnapshot.routeProgress > 0 {
-                    Text("\(Int((viewModel.locationService.virtualSnapshot.routeProgress * 100).rounded()))%")
-                        .foregroundStyle(palette.accent)
-                }
-            }
-            .font(MistTheme.metric(10.5, weight: .semibold))
-            .foregroundStyle(palette.secondaryText)
-            .lineLimit(1)
-            .minimumScaleFactor(0.82)
-
-            if viewModel.locationService.isTrackingActive,
-               viewModel.locationService.trackingMode == .virtual,
-               viewModel.locationService.virtualSnapshot.mode == .guidedRoute {
-                GeometryReader { proxy in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(palette.mistVeil.opacity(0.35))
-                        Capsule()
-                            .fill(palette.accentButtonGradient)
-                            .frame(width: max(6, proxy.size.width * viewModel.locationService.virtualSnapshot.routeProgress))
-                    }
-                }
-                .frame(height: 4)
-            }
+    private var statusDotColor: Color {
+        if viewModel.isEraserMode { return palette.sealColor }
+        switch viewModel.locationService.trackingStatus {
+        case .active, .completed: return palette.secondaryAccent
+        case .paused: return palette.accent
+        case .idle: return palette.mutedText
         }
     }
 
-    // MARK: - Era Time-Scrubber Bar
+    // MARK: - Expandable Era Time-Scrubber
 
     private var eraTimeScrubberCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Label("時代時間軸濾鏡", systemImage: "clock.arrow.circlepath")
-                    .font(.system(size: 11.5, weight: .bold))
-                    .foregroundStyle(palette.accent)
-                Spacer()
-                if viewModel.selectedEraFilter != nil {
-                    Button("顯示全部") {
-                        viewModel.selectEraFilter(nil)
-                    }
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(palette.accent)
-                }
-                Button {
-                    withAnimation(.snappy) { viewModel.isEraScrubberVisible = false }
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 15))
-                        .foregroundStyle(palette.mutedText)
-                }
-            }
-
+        VStack(alignment: .leading, spacing: Space.s) {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    eraScrubberChip(title: "全部年代", color: palette.accent, isSelected: viewModel.selectedEraFilter == nil) {
+                HStack(spacing: Space.s) {
+                    eraScrubberChip(title: "全部年代", isSelected: viewModel.selectedEraFilter == nil) {
                         viewModel.selectEraFilter(nil)
                     }
                     ForEach(HistoricalEra.allCases.sorted(by: { $0.chronologicalOrder < $1.chronologicalOrder })) { era in
-                        let eraColor = MistTheme.color(forHex: era.accentHex)
-                        eraScrubberChip(
-                            title: era.shortTitle,
-                            color: eraColor,
-                            isSelected: viewModel.selectedEraFilter == era
-                        ) {
+                        eraScrubberChip(title: era.shortTitle, isSelected: viewModel.selectedEraFilter == era) {
                             viewModel.selectEraFilter(era)
                         }
                     }
@@ -418,504 +305,136 @@ public struct ExploreView: View {
             }
 
             if let selectedEra = viewModel.selectedEraFilter {
-                HStack(alignment: .top, spacing: 7) {
-                    Image(systemName: selectedEra.symbolName)
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(MistTheme.color(forHex: selectedEra.accentHex))
-                        .padding(.top, 1)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("\(selectedEra.displayName)（\(selectedEra.timeSpanDescription)）")
-                            .font(.system(size: 11.5, weight: .bold))
-                            .foregroundStyle(palette.primaryText)
-                        Text(selectedEra.eraGuideSummary)
-                            .font(.system(size: 11))
-                            .foregroundStyle(palette.secondaryText)
-                            .lineLimit(2)
-                    }
+                Divider()
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    Text("\(selectedEra.displayName) · \(selectedEra.timeSpanDescription)")
+                        .font(MistType.caption)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(palette.primaryText)
+                    Text(selectedEra.eraGuideSummary)
+                        .font(MistType.caption)
+                        .foregroundStyle(palette.secondaryText)
+                        .lineLimit(2)
                 }
-                .padding(.top, 2)
             }
         }
-        .padding(.horizontal, 13)
-        .padding(.vertical, 10)
-        .cartographyGlass(cornerRadius: 18, borderOpacity: 0.42, shadowRadius: 14)
+        .padding(Space.m)
+        .cartographyGlass(cornerRadius: Radius.card)
         .accessibilityIdentifier("era_time_scrubber_card")
     }
 
-    private func eraScrubberChip(title: String, color: Color, isSelected: Bool, action: @escaping () -> Void) -> some View {
+    private func eraScrubberChip(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 5) {
-                Circle()
-                    .fill(isSelected ? palette.accentForeground : color)
-                    .frame(width: 6.5, height: 6.5)
-                Text(title)
-                    .font(.system(size: 11.5, weight: isSelected ? .bold : .semibold))
-            }
-            .foregroundStyle(isSelected ? palette.accentForeground : palette.primaryText)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(
-                Capsule().fill(isSelected ? AnyShapeStyle(palette.accentButtonGradient) : AnyShapeStyle(palette.surface))
-            )
-            .overlay(
-                Capsule().strokeBorder(isSelected ? Color.clear : palette.subtleBorder.opacity(0.42), lineWidth: 1)
-            )
+            Text(title)
+                .font(MistType.caption)
+                .fontWeight(isSelected ? .semibold : .regular)
+                .foregroundStyle(isSelected ? palette.accentForeground : palette.primaryText)
+                .padding(.horizontal, Space.m)
+                .padding(.vertical, Space.s)
+                .background(
+                    Capsule()
+                        .fill(isSelected ? palette.accent : palette.elevatedSurface.opacity(0.6))
+                )
         }
         .buttonStyle(.plain)
     }
 
-    // MARK: - Collapsible Upcoming Achievements Strip
+    // MARK: - 2. Right-Side Single Vertical Glass Toolbar
 
-    private var upcomingMedalsStrip: some View {
-        VStack(spacing: 7) {
-            Button {
-                MistTheme.Haptics.lightTap()
-                withAnimation(.snappy(duration: 0.25)) {
-                    viewModel.isUpcomingMedalsExpanded.toggle()
-                }
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "medal.fill")
-                        .font(.system(size: 10.5, weight: .bold))
-                        .foregroundStyle(palette.accent)
-                    Text("即將達成成就")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(palette.accent)
-                    if !viewModel.isUpcomingMedalsExpanded, let top = viewModel.topUpcomingMedals.first {
-                        Text("· \(top.medal.title) \(Int((top.progressFraction * 100).rounded()))%")
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(palette.secondaryText)
-                            .lineLimit(1)
-                    }
-                    Spacer()
-                    Image(systemName: viewModel.isUpcomingMedalsExpanded ? "chevron.up" : "chevron.down")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(palette.mutedText)
-                }
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("hud_upcoming_medals_toggle")
-
-            if viewModel.isUpcomingMedalsExpanded {
-                VStack(spacing: 6) {
-                    ForEach(viewModel.topUpcomingMedals) { item in
-                        Button {
-                            MistTheme.Haptics.lightTap()
-                            viewModel.selectedTab = .achievements
-                        } label: {
-                            HStack(spacing: 8) {
-                                Image(systemName: item.medal.iconName)
-                                    .font(.system(size: 11, weight: .semibold))
-                                    .foregroundStyle(palette.accent)
-                                    .frame(width: 20)
-
-                                Text(item.medal.title)
-                                    .font(.system(size: 11.5, weight: .semibold))
-                                    .foregroundStyle(palette.primaryText)
-                                    .lineLimit(1)
-
-                                GeometryReader { proxy in
-                                    ZStack(alignment: .leading) {
-                                        Capsule().fill(palette.mistVeil.opacity(0.4))
-                                        Capsule()
-                                            .fill(palette.accentButtonGradient)
-                                            .frame(width: max(4, proxy.size.width * item.progressFraction))
-                                    }
-                                }
-                                .frame(height: 5)
-
-                                Text(item.currentValueText)
-                                    .font(MistTheme.metric(10.5, weight: .semibold))
-                                    .foregroundStyle(palette.accent)
-                                    .lineLimit(1)
-                            }
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.top, 1)
-                .transition(.opacity.combined(with: .move(edge: .top)))
-            }
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 7)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(palette.surface.opacity(palette.isDark ? 0.72 : 0.85))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(palette.border.opacity(0.24), lineWidth: 1)
-        )
-    }
-
-    private var statusIndicatorColor: Color {
-        if viewModel.isEraserMode { return palette.sealColor }
-        switch viewModel.locationService.trackingStatus {
-        case .active: return palette.secondaryAccent
-        case .paused: return palette.accent
-        case .completed: return palette.accentBright
-        case .idle: return palette.mutedText
-        }
-    }
-
-    private var statusSubtitleText: String {
-        if viewModel.isEraserMode {
-            return "GPS 漂移橡皮擦模式（半徑 \(Int(viewModel.eraserRadiusMeters))m）"
-        }
-        let modeText = viewModel.locationService.trackingMode.displayName
-        switch viewModel.locationService.trackingStatus {
-        case .active:
-            if viewModel.locationService.trackingMode == .virtual {
-                return "\(modeText) · \(Int(viewModel.locationService.speedMultiplier))x · \(viewModel.fogEdgeStyle.displayName)"
-            }
-            return "\(modeText) · \(viewModel.powerProfile.displayName)"
-        case .paused:
-            return "\(modeText) · 已暫停"
-        case .completed:
-            return "路線巡禮已完成"
-        case .idle:
-            return "\(modeText) · \(viewModel.fogEdgeStyle.displayName)"
-        }
-    }
-
-    // MARK: - Right-Side Floating Map Controls
-
-    private var floatingMapTools: some View {
-        VStack(spacing: 8) {
-            // GPS Drift Eraser Mode toggle
-            Button {
-                viewModel.toggleEraserMode()
-            } label: {
-                VStack(spacing: 2) {
-                    Image(systemName: "eraser.fill")
-                        .font(.system(size: 15, weight: .semibold))
-                    Text("橡皮擦")
-                        .font(.system(size: 8.5, weight: .bold))
-                }
-                .foregroundStyle(viewModel.isEraserMode ? Color.white : palette.sealColor)
-                .frame(width: 44, height: 44)
-                .background(
-                    Group {
-                        if viewModel.isEraserMode {
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .fill(palette.sealGradient)
-                        }
-                    }
-                )
-                .cartographyGlass(cornerRadius: 14, borderOpacity: viewModel.isEraserMode ? 0.65 : 0.34, shadowRadius: 10)
-            }
-            .accessibilityIdentifier("explore_eraser_toggle_button")
-
-            // Quick Light/Dark Toggle pill
-            Button {
-                viewModel.toggleQuickDarkLight()
-            } label: {
-                Image(systemName: palette.isDark ? "sun.max.fill" : "moon.stars.fill")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(palette.accent)
-                    .frame(width: 44, height: 44)
-                    .cartographyGlass(cornerRadius: 14, borderOpacity: 0.36, shadowRadius: 10)
-            }
-            .accessibilityIdentifier("explore_quick_appearance_button")
-
+    private var rightVerticalToolbar: some View {
+        VStack(spacing: 0) {
             Button {
                 viewModel.cycleMapStyle()
             } label: {
-                VStack(spacing: 2) {
-                    Image(systemName: mapStyleIcon)
-                        .font(.system(size: 15, weight: .semibold))
-                    Text(shortMapStyleLabel)
-                        .font(.system(size: 9, weight: .bold))
-                }
-                .foregroundStyle(palette.primaryText)
-                .frame(width: 44, height: 44)
-                .cartographyGlass(cornerRadius: 14, borderOpacity: 0.34, shadowRadius: 10)
+                Image(systemName: mapStyleIcon)
+                    .font(MistType.body)
+                    .foregroundStyle(palette.primaryText)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
             .accessibilityIdentifier("explore_map_style_button")
+
+            Divider()
+                .frame(width: 24)
+
+            Button {
+                viewModel.toggleEraserMode()
+            } label: {
+                Image(systemName: "eraser.fill")
+                    .font(MistType.body)
+                    .foregroundStyle(viewModel.isEraserMode ? palette.sealColor : palette.primaryText)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityIdentifier("explore_eraser_toggle_button")
+
+            Divider()
+                .frame(width: 24)
 
             Button {
                 viewModel.recenterOnPlayer()
             } label: {
                 Image(systemName: viewModel.isFollowingUser ? "location.fill" : "location")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(viewModel.isFollowingUser ? palette.secondaryAccent : palette.primaryText)
+                    .font(MistType.body)
+                    .foregroundStyle(viewModel.isFollowingUser ? palette.accent : palette.primaryText)
                     .frame(width: 44, height: 44)
-                    .cartographyGlass(cornerRadius: 14, borderOpacity: viewModel.isFollowingUser ? 0.55 : 0.34, shadowRadius: 10)
+                    .contentShape(Rectangle())
             }
             .accessibilityIdentifier("explore_recenter_button")
         }
+        .cartographyGlass(cornerRadius: Radius.control)
     }
 
     private var mapStyleIcon: String {
         switch effectiveMapStyle {
-        case .darkMuted: return "moon.stars.fill"
+        case .darkMuted: return "moon.stars"
         case .lightMuted: return "map"
         case .standard: return "map.fill"
-        case .satelliteHybrid: return "globe.asia.australia.fill"
+        case .satelliteHybrid: return "globe.asia.australia"
         }
     }
 
-    private var shortMapStyleLabel: String {
-        switch effectiveMapStyle {
-        case .darkMuted: return "夜霧"
-        case .lightMuted: return "羊皮"
-        case .standard: return "標準"
-        case .satelliteHybrid: return "衛星"
+    // MARK: - 3. Bottom Primary CTA + Pull-Up Details Trigger
+
+    private var bottomActionRow: some View {
+        HStack(spacing: Space.s) {
+            Button {
+                viewModel.toggleExploration()
+            } label: {
+                HStack(spacing: Space.s) {
+                    Image(systemName: viewModel.locationService.isTrackingActive ? "pause.fill" : "play.fill")
+                        .font(MistType.headline)
+                    Text(primaryActionTitle)
+                        .font(MistType.headline)
+                }
+                .foregroundStyle(palette.accentForeground)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, Space.m)
+                .background(
+                    RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                        .fill(palette.accent)
+                )
+            }
+            .accessibilityIdentifier("explore_start_pause_button")
+
+            Button {
+                MistTheme.Haptics.lightTap()
+                isDetailSheetPresented = true
+            } label: {
+                HStack(spacing: Space.xs) {
+                    Image(systemName: "slider.horizontal.below.rectangle")
+                        .font(MistType.body)
+                    Text("詳細")
+                        .font(MistType.body)
+                        .fontWeight(.medium)
+                }
+                .foregroundStyle(palette.primaryText)
+                .padding(.horizontal, Space.l)
+                .padding(.vertical, Space.m)
+                .cartographyGlass(cornerRadius: Radius.control)
+            }
+            .accessibilityIdentifier("explore_details_sheet_button")
         }
-    }
-
-    // MARK: - GPS Drift Eraser Control Deck
-
-    private var eraserControlDeck: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 8) {
-                Image(systemName: "eraser.line.dashed.fill")
-                    .foregroundStyle(palette.sealColor)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("GPS 漂移軌跡橡皮擦")
-                        .font(MistTheme.serifTitle(14.5, weight: .bold))
-                        .foregroundStyle(palette.primaryText)
-                    Text(viewModel.lastEraseSummary ?? "單指塗抹地圖移除偏移迷霧，雙指保留平移縮放")
-                        .font(.system(size: 11))
-                        .foregroundStyle(palette.secondaryText)
-                        .lineLimit(1)
-                }
-                Spacer()
-            }
-
-            HStack(spacing: 8) {
-                // Radius Presets: 40m / 70m / 120m
-                HStack(spacing: 4) {
-                    ForEach([40.0, 70.0, 120.0], id: \.self) { radius in
-                        let selected = abs(viewModel.eraserRadiusMeters - radius) < 1
-                        Button {
-                            MistTheme.Haptics.lightTap()
-                            viewModel.eraserRadiusMeters = radius
-                        } label: {
-                            Text("\(Int(radius))m")
-                                .font(MistTheme.metric(11.5, weight: .bold))
-                                .foregroundStyle(selected ? Color.white : palette.primaryText)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 7)
-                                .background(
-                                    Capsule().fill(selected ? AnyShapeStyle(palette.sealGradient) : AnyShapeStyle(palette.surface))
-                                )
-                        }
-                        .accessibilityIdentifier("eraser_radius_\(Int(radius))")
-                    }
-                }
-                .padding(3)
-                .background(Capsule().fill(palette.elevatedSurface))
-
-                Spacer(minLength: 4)
-
-                // Undo button
-                Button {
-                    viewModel.undoLastErase()
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "arrow.uturn.backward")
-                        Text("復原")
-                    }
-                    .font(.system(size: 12.5, weight: .bold))
-                    .foregroundStyle(viewModel.canUndoErase ? palette.primaryText : palette.mutedText)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 9)
-                    .background(RoundedRectangle(cornerRadius: 12).fill(palette.elevatedSurface))
-                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(palette.border.opacity(viewModel.canUndoErase ? 0.45 : 0.18), lineWidth: 1))
-                }
-                .disabled(!viewModel.canUndoErase)
-                .accessibilityIdentifier("eraser_undo_button")
-
-                // Done button
-                Button {
-                    viewModel.toggleEraserMode()
-                } label: {
-                    Text("完成")
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(palette.accentForeground)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 9)
-                        .background(RoundedRectangle(cornerRadius: 12).fill(palette.accentButtonGradient))
-                }
-                .accessibilityIdentifier("eraser_done_button")
-            }
-        }
-        .padding(13)
-        .cartographyGlass(cornerRadius: 22, borderOpacity: 0.55)
-        .accessibilityIdentifier("eraser_control_deck")
-    }
-
-    // MARK: - Bottom Exploration Control Deck
-
-    private var bottomControlDeck: some View {
-        VStack(spacing: 9) {
-            HStack(spacing: 8) {
-                HStack(spacing: 4) {
-                    ForEach(TrackingMode.allCases) { mode in
-                        let selected = viewModel.locationService.trackingMode == mode
-                        Button {
-                            viewModel.setTrackingMode(mode)
-                        } label: {
-                            HStack(spacing: 4) {
-                                Image(systemName: mode == .virtual ? "figure.walk.motion" : "location.north.circle.fill")
-                                    .font(.system(size: 11, weight: .bold))
-                                Text(mode.displayName)
-                                    .font(.system(size: 12, weight: .bold))
-                            }
-                            .foregroundStyle(selected ? palette.accentForeground : palette.secondaryText)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6.5)
-                            .background(
-                                Capsule()
-                                    .fill(selected ? AnyShapeStyle(palette.accentButtonGradient) : AnyShapeStyle(Color.clear))
-                            )
-                        }
-                        .accessibilityIdentifier("mode_\(mode.rawValue)")
-                    }
-                }
-                .padding(3)
-                .background(Capsule().fill(palette.surface))
-                .overlay(Capsule().strokeBorder(palette.border.opacity(0.30), lineWidth: 1))
-
-                Spacer(minLength: 4)
-
-                if viewModel.locationService.trackingMode == .virtual {
-                    HStack(spacing: 4) {
-                        ForEach([1.0, 5.0, 10.0], id: \.self) { speed in
-                            let isCurrent = abs(viewModel.locationService.speedMultiplier - speed) < 0.1
-                            Button {
-                                viewModel.setSpeedMultiplier(speed)
-                            } label: {
-                                Text("\(Int(speed))x")
-                                    .font(MistTheme.metric(11.5, weight: .bold))
-                                    .foregroundStyle(isCurrent ? palette.accentForeground : palette.accent)
-                                    .padding(.horizontal, 8.5)
-                                    .padding(.vertical, 6)
-                                    .background(
-                                        Capsule()
-                                            .fill(isCurrent ? AnyShapeStyle(palette.accentButtonGradient) : AnyShapeStyle(palette.surface))
-                                    )
-                                    .overlay(
-                                        Capsule()
-                                            .strokeBorder(palette.border.opacity(isCurrent ? 0 : 0.38), lineWidth: 1)
-                                    )
-                            }
-                            .accessibilityIdentifier("speed_\(Int(speed))x")
-                        }
-                    }
-                } else {
-                    powerProfileQuickPill
-                }
-            }
-
-            if viewModel.locationService.trackingMode == .virtual {
-                HStack(spacing: 8) {
-                    powerProfileQuickPill
-                    Text(viewModel.powerProfile.batteryHint)
-                        .font(.system(size: 10.5, weight: .medium))
-                        .foregroundStyle(palette.mutedText)
-                        .lineLimit(1)
-                    Spacer()
-                }
-            }
-
-            HStack(spacing: 10) {
-                if viewModel.locationService.trackingMode == .virtual {
-                    Button {
-                        MistTheme.Haptics.lightTap()
-                        viewModel.isRoutePickerPresented = true
-                    } label: {
-                        HStack(spacing: 7) {
-                            Image(systemName: "signpost.right.fill")
-                                .font(.system(size: 13))
-                                .foregroundStyle(palette.accent)
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text("巡禮路線")
-                                    .font(.system(size: 9.5, weight: .medium))
-                                    .foregroundStyle(palette.mutedText)
-                                Text(viewModel.locationService.virtualSnapshot.routeName ?? viewModel.locationService.selectedRoute.name)
-                                    .font(.system(size: 12.5, weight: .bold))
-                                    .foregroundStyle(palette.primaryText)
-                                    .lineLimit(1)
-                            }
-                            Spacer(minLength: 2)
-                            Image(systemName: "chevron.up.chevron.down")
-                                .font(.system(size: 10, weight: .bold))
-                                .foregroundStyle(palette.accent)
-                        }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 9)
-                        .frame(maxWidth: .infinity)
-                        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(palette.surface))
-                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(palette.border.opacity(0.32), lineWidth: 1))
-                    }
-                    .accessibilityIdentifier("explore_route_picker_button")
-                }
-
-                Button {
-                    viewModel.toggleExploration()
-                } label: {
-                    HStack(spacing: 7) {
-                        Image(systemName: viewModel.locationService.isTrackingActive ? "pause.fill" : "play.fill")
-                            .font(.system(size: 14, weight: .bold))
-                        Text(primaryActionTitle)
-                            .font(.system(size: 14.5, weight: .bold))
-                    }
-                    .foregroundStyle(viewModel.locationService.isTrackingActive ? Color.white : palette.accentForeground)
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 13.5)
-                    .frame(maxWidth: viewModel.locationService.trackingMode == .gps ? .infinity : nil)
-                    .background(
-                        RoundedRectangle(cornerRadius: 15, style: .continuous)
-                            .fill(
-                                viewModel.locationService.isTrackingActive
-                                    ? AnyShapeStyle(palette.sealGradient)
-                                    : AnyShapeStyle(palette.accentButtonGradient)
-                            )
-                    )
-                    .shadow(
-                        color: (viewModel.locationService.isTrackingActive ? palette.sealColor : palette.accent).opacity(0.34),
-                        radius: 10,
-                        y: 4
-                    )
-                }
-                .accessibilityIdentifier("explore_start_pause_button")
-            }
-        }
-        .padding(12)
-        .cartographyGlass(cornerRadius: 22, borderOpacity: 0.40)
-    }
-
-    private var powerProfileQuickPill: some View {
-        Menu {
-            ForEach(TrackingPowerProfile.allCases) { profile in
-                Button {
-                    viewModel.setPowerProfile(profile)
-                } label: {
-                    Label(
-                        "\(profile.displayName)（\(profile.batteryHint)）",
-                        systemImage: viewModel.powerProfile == profile ? "checkmark.circle.fill" : profile.symbolName
-                    )
-                }
-            }
-        } label: {
-            HStack(spacing: 5) {
-                Image(systemName: viewModel.powerProfile.symbolName)
-                    .font(.system(size: 11, weight: .bold))
-                Text(viewModel.powerProfile.displayName)
-                    .font(.system(size: 11.5, weight: .bold))
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 8.5, weight: .bold))
-            }
-            .foregroundStyle(palette.secondaryAccent)
-            .padding(.horizontal, 9.5)
-            .padding(.vertical, 5.5)
-            .background(Capsule().fill(palette.secondaryAccent.opacity(palette.isDark ? 0.16 : 0.12)))
-            .overlay(Capsule().strokeBorder(palette.secondaryAccent.opacity(0.42), lineWidth: 1))
-        }
-        .accessibilityIdentifier("explore_power_profile_picker")
     }
 
     private var primaryActionTitle: String {
@@ -925,6 +444,251 @@ public struct ExploreView: View {
         case .completed: return "重新巡禮"
         case .idle: return "開始探索"
         }
+    }
+
+    // MARK: - Compact Eraser Bottom Bar (Same 3-block restraint)
+
+    private var eraserBottomBar: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            if let summary = viewModel.lastEraseSummary {
+                Text(summary)
+                    .font(MistType.caption)
+                    .foregroundStyle(palette.secondaryText)
+                    .lineLimit(1)
+            }
+
+            HStack(spacing: Space.s) {
+                HStack(spacing: Space.xs) {
+                    ForEach([40.0, 70.0, 120.0], id: \.self) { radius in
+                        let selected = abs(viewModel.eraserRadiusMeters - radius) < 1
+                        Button {
+                            MistTheme.Haptics.lightTap()
+                            viewModel.eraserRadiusMeters = radius
+                        } label: {
+                            Text("\(Int(radius))m")
+                                .font(MistType.caption)
+                                .fontWeight(.semibold)
+                                .foregroundStyle(selected ? Color.white : palette.primaryText)
+                                .padding(.horizontal, Space.m)
+                                .padding(.vertical, Space.s)
+                                .background(
+                                    Capsule()
+                                        .fill(selected ? palette.sealColor : palette.elevatedSurface.opacity(0.7))
+                                )
+                        }
+                        .accessibilityIdentifier("eraser_radius_\(Int(radius))")
+                    }
+                }
+
+                Spacer(minLength: Space.xs)
+
+                Button {
+                    viewModel.undoLastErase()
+                } label: {
+                    HStack(spacing: Space.xs) {
+                        Image(systemName: "arrow.uturn.backward")
+                        Text("復原")
+                    }
+                    .font(MistType.caption)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(viewModel.canUndoErase ? palette.primaryText : palette.mutedText)
+                    .padding(.horizontal, Space.m)
+                    .padding(.vertical, Space.s)
+                    .background(
+                        RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                            .fill(palette.elevatedSurface.opacity(0.8))
+                    )
+                }
+                .disabled(!viewModel.canUndoErase)
+                .accessibilityIdentifier("eraser_undo_button")
+
+                Button {
+                    viewModel.toggleEraserMode()
+                } label: {
+                    Text("完成")
+                        .font(MistType.caption)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(palette.accentForeground)
+                        .padding(.horizontal, Space.l)
+                        .padding(.vertical, Space.s)
+                        .background(
+                            RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                                .fill(palette.accent)
+                        )
+                }
+                .accessibilityIdentifier("eraser_done_button")
+            }
+        }
+        .padding(Space.m)
+        .cartographyGlass(cornerRadius: Radius.card)
+        .accessibilityIdentifier("eraser_control_deck")
+    }
+}
+
+// MARK: - Pull-Up Exploration Details Sheet (.height(120) / .medium)
+
+private struct ExploreDetailSheet: View {
+    @ObservedObject var viewModel: AppViewModel
+    @Environment(\.mistPalette) private var palette
+    let onOpenRoutePicker: () -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Space.l) {
+                // Key Metrics & Telemetry Row (Visible at .height(120) peek detent)
+                HStack(spacing: Space.m) {
+                    AnimatedMetricItem(icon: "aqi.medium", value: viewModel.formattedExploredArea, label: "消除面積")
+                    AnimatedMetricItem(icon: "figure.walk", value: viewModel.formattedTotalDistance, label: "累計里程")
+                    AnimatedMetricItem(icon: "mountain.2", value: viewModel.formattedAltitude, label: "目前海拔")
+                    AnimatedMetricItem(icon: "arrow.up.right", value: viewModel.formattedElevationGain, label: "累計爬升")
+                }
+
+                Divider()
+
+                // Tracking Mode & Speed Controls
+                VStack(alignment: .leading, spacing: Space.m) {
+                    HStack(spacing: Space.s) {
+                        ForEach(TrackingMode.allCases) { mode in
+                            let selected = viewModel.locationService.trackingMode == mode
+                            Button {
+                                viewModel.setTrackingMode(mode)
+                            } label: {
+                                Text(mode.displayName)
+                                    .font(MistType.body)
+                                    .fontWeight(selected ? .semibold : .regular)
+                                    .foregroundStyle(selected ? palette.accentForeground : palette.secondaryText)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, Space.s)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                                            .fill(selected ? palette.accent : palette.elevatedSurface)
+                                    )
+                            }
+                            .accessibilityIdentifier("mode_\(mode.rawValue)")
+                        }
+                    }
+
+                    if viewModel.locationService.trackingMode == .virtual {
+                        HStack(spacing: Space.s) {
+                            Button(action: onOpenRoutePicker) {
+                                HStack(spacing: Space.s) {
+                                    Image(systemName: "signpost.right")
+                                        .foregroundStyle(palette.accent)
+                                    Text(viewModel.locationService.virtualSnapshot.routeName ?? viewModel.locationService.selectedRoute.name)
+                                        .font(MistType.body)
+                                        .foregroundStyle(palette.primaryText)
+                                        .lineLimit(1)
+                                    Spacer()
+                                    Image(systemName: "chevron.right")
+                                        .font(MistType.caption)
+                                        .foregroundStyle(palette.mutedText)
+                                }
+                                .padding(.horizontal, Space.m)
+                                .padding(.vertical, Space.s)
+                                .background(
+                                    RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                                        .fill(palette.elevatedSurface)
+                                )
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("explore_route_picker_button")
+
+                            HStack(spacing: Space.xs) {
+                                ForEach([1.0, 5.0, 10.0], id: \.self) { speed in
+                                    let isCurrent = abs(viewModel.locationService.speedMultiplier - speed) < 0.1
+                                    Button {
+                                        viewModel.setSpeedMultiplier(speed)
+                                    } label: {
+                                        Text("\(Int(speed))x")
+                                            .font(MistType.caption)
+                                            .fontWeight(.semibold)
+                                            .foregroundStyle(isCurrent ? palette.accentForeground : palette.primaryText)
+                                            .padding(.horizontal, Space.s)
+                                            .padding(.vertical, Space.s)
+                                            .background(
+                                                RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                                                    .fill(isCurrent ? palette.accent : palette.elevatedSurface)
+                                            )
+                                    }
+                                    .accessibilityIdentifier("speed_\(Int(speed))x")
+                                }
+                            }
+                        }
+                    }
+
+                    // Power Profile Quick Picker
+                    HStack {
+                        Text("定位省電精度")
+                            .font(MistType.body)
+                            .foregroundStyle(palette.secondaryText)
+                        Spacer()
+                        Menu {
+                            ForEach(TrackingPowerProfile.allCases) { profile in
+                                Button {
+                                    viewModel.setPowerProfile(profile)
+                                } label: {
+                                    Label(
+                                        "\(profile.displayName)（\(profile.batteryHint)）",
+                                        systemImage: viewModel.powerProfile == profile ? "checkmark" : profile.symbolName
+                                    )
+                                }
+                            }
+                        } label: {
+                            HStack(spacing: Space.xs) {
+                                Text(viewModel.powerProfile.displayName)
+                                    .font(MistType.body)
+                                    .fontWeight(.semibold)
+                                Image(systemName: "chevron.up.chevron.down")
+                                    .font(MistType.caption)
+                            }
+                            .foregroundStyle(palette.accent)
+                        }
+                        .accessibilityIdentifier("explore_power_profile_picker")
+                    }
+                }
+
+                // Upcoming Medals Strip inside sheet (clean, unobtrusive)
+                if !viewModel.topUpcomingMedals.isEmpty {
+                    Divider()
+
+                    VStack(alignment: .leading, spacing: Space.s) {
+                        Text("即將達成成就")
+                            .font(MistType.caption)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(palette.secondaryText)
+
+                        ForEach(viewModel.topUpcomingMedals) { item in
+                            Button {
+                                viewModel.selectedTab = .achievements
+                            } label: {
+                                HStack(spacing: Space.s) {
+                                    Text(item.medal.title)
+                                        .font(MistType.body)
+                                        .foregroundStyle(palette.primaryText)
+                                        .lineLimit(1)
+                                    GeometryReader { proxy in
+                                        ZStack(alignment: .leading) {
+                                            Capsule().fill(palette.mistVeil.opacity(0.32))
+                                            Capsule()
+                                                .fill(palette.accent)
+                                                .frame(width: max(4, proxy.size.width * item.progressFraction))
+                                        }
+                                    }
+                                    .frame(height: 4)
+                                    Text(item.currentValueText)
+                                        .font(MistType.caption)
+                                        .foregroundStyle(palette.secondaryText)
+                                        .lineLimit(1)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+            .padding(Space.l)
+        }
+        .background(palette.backgroundMid.ignoresSafeArea())
     }
 }
 
@@ -942,101 +706,96 @@ private struct VirtualRoutePickerSheet: View {
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                palette.backgroundGradient.ignoresSafeArea()
-
-                ScrollView {
-                    VStack(spacing: 12) {
-                        ForEach(routes) { route in
-                            let isSelected = (selectedRouteID == route.id && !isFreeRoamActive)
-                            Button {
-                                onSelectRoute(route)
-                            } label: {
-                                VStack(alignment: .leading, spacing: 7) {
-                                    HStack {
-                                        EraPillBadge(title: route.region, color: palette.accent, icon: "mappin.and.ellipse")
-                                        Text(CoordinateConverter.formatDistance(route.totalDistanceMeters))
-                                            .font(MistTheme.metric(12, weight: .semibold))
-                                            .foregroundStyle(palette.secondaryText)
-                                        Text("· 約 \(route.estimatedDurationMinutes) 分鐘")
-                                            .font(.system(size: 12))
-                                            .foregroundStyle(palette.mutedText)
-                                        Spacer()
-                                        if isSelected {
-                                            Image(systemName: "checkmark.circle.fill")
-                                                .foregroundStyle(palette.secondaryAccent)
-                                        }
-                                    }
-
-                                    Text(route.name)
-                                        .font(MistTheme.serifTitle(17, weight: .bold))
-                                        .foregroundStyle(palette.primaryText)
-
-                                    Text(route.subtitle)
-                                        .font(.system(size: 12.5, weight: .semibold))
-                                        .foregroundStyle(palette.accent)
-
-                                    Text(route.description)
-                                        .font(.system(size: 12.5))
-                                        .foregroundStyle(palette.secondaryText)
-                                        .multilineTextAlignment(.leading)
-                                }
-                                .padding(16)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                        .fill(palette.surface)
-                                )
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                        .strokeBorder(
-                                            isSelected ? palette.secondaryAccent : palette.border.opacity(0.32),
-                                            lineWidth: isSelected ? 1.8 : 1
-                                        )
-                                )
-                            }
-                            .buttonStyle(.plain)
-                        }
-
+            ScrollView {
+                VStack(spacing: Space.m) {
+                    ForEach(routes) { route in
+                        let isSelected = (selectedRouteID == route.id && !isFreeRoamActive)
                         Button {
-                            onSelectFreeRoam()
+                            onSelectRoute(route)
                         } label: {
-                            HStack(spacing: 12) {
-                                Image(systemName: "safari.fill")
-                                    .font(.system(size: 24))
-                                    .foregroundStyle(palette.accent)
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text("自由漫步模式")
-                                        .font(MistTheme.serifTitle(16.5, weight: .bold))
-                                        .foregroundStyle(palette.primaryText)
-                                    Text("從目前位置自由航向出發，隨興消除四周未知迷霧。")
-                                        .font(.system(size: 12.5))
+                            VStack(alignment: .leading, spacing: Space.s) {
+                                HStack {
+                                    Text("\(route.region) · \(CoordinateConverter.formatDistance(route.totalDistanceMeters)) · 約 \(route.estimatedDurationMinutes) 分")
+                                        .font(MistType.caption)
                                         .foregroundStyle(palette.secondaryText)
+                                    Spacer()
+                                    if isSelected {
+                                        Image(systemName: "checkmark")
+                                            .font(MistType.caption)
+                                            .fontWeight(.bold)
+                                            .foregroundStyle(palette.accent)
+                                    }
                                 }
-                                Spacer()
-                                if isFreeRoamActive {
-                                    Image(systemName: "checkmark.circle.fill")
-                                        .foregroundStyle(palette.secondaryAccent)
-                                }
+
+                                Text(route.name)
+                                    .font(MistType.title)
+                                    .foregroundStyle(palette.primaryText)
+
+                                Text(route.subtitle)
+                                    .font(MistType.caption)
+                                    .foregroundStyle(palette.accent)
+
+                                Text(route.description)
+                                    .font(MistType.body)
+                                    .foregroundStyle(palette.secondaryText)
+                                    .multilineTextAlignment(.leading)
                             }
-                            .padding(16)
+                            .padding(Space.l)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                             .background(
-                                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                    .fill(palette.elevatedSurface)
+                                RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                                    .fill(palette.surface)
                             )
                             .overlay(
-                                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
                                     .strokeBorder(
-                                        isFreeRoamActive ? palette.secondaryAccent : palette.border.opacity(0.34),
-                                        lineWidth: 1.2
+                                        isSelected ? palette.accent : palette.subtleBorder.opacity(0.35),
+                                        lineWidth: isSelected ? 1.2 : 0.5
                                     )
                             )
                         }
                         .buttonStyle(.plain)
                     }
-                    .padding(16)
+
+                    Button {
+                        onSelectFreeRoam()
+                    } label: {
+                        HStack(spacing: Space.m) {
+                            Image(systemName: "safari")
+                                .font(MistType.title)
+                                .foregroundStyle(palette.accent)
+                            VStack(alignment: .leading, spacing: Space.xs) {
+                                Text("自由漫步模式")
+                                    .font(MistType.headline)
+                                    .foregroundStyle(palette.primaryText)
+                                Text("從目前位置自由航向出發，隨興消除四周未知迷霧。")
+                                    .font(MistType.caption)
+                                    .foregroundStyle(palette.secondaryText)
+                            }
+                            Spacer()
+                            if isFreeRoamActive {
+                                Image(systemName: "checkmark")
+                                    .foregroundStyle(palette.accent)
+                            }
+                        }
+                        .padding(Space.l)
+                        .background(
+                            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                                .fill(palette.surface)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                                .strokeBorder(
+                                    isFreeRoamActive ? palette.accent : palette.subtleBorder.opacity(0.35),
+                                    lineWidth: isFreeRoamActive ? 1.2 : 0.5
+                                )
+                        )
+                    }
+                    .buttonStyle(.plain)
                 }
+                .padding(Space.l)
             }
+            .background(palette.backgroundMid.ignoresSafeArea())
             .navigationTitle("選擇虛擬巡禮路線")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarColorScheme(palette.isDark ? .dark : .light, for: .navigationBar)

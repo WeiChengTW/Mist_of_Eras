@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 具備數字跳動過渡效果的 HUD 數據欄位（自動適配深色／淺色與多套主題配色）
+/// 克制博物館風格數據欄位（Dynamic Type + 單一強調色）
 public struct AnimatedMetricItem: View {
     @Environment(\.mistPalette) private var palette
 
@@ -17,29 +17,29 @@ public struct AnimatedMetricItem: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 4) {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            HStack(spacing: Space.xs) {
                 Image(systemName: icon)
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(MistType.caption)
                     .foregroundStyle(accent ?? palette.accent)
                 Text(label)
-                    .font(.system(size: 10, weight: .medium))
+                    .font(MistType.caption)
                     .foregroundStyle(palette.secondaryText)
                     .lineLimit(1)
             }
             Text(value)
-                .font(MistTheme.metric(14.5, weight: .bold))
+                .font(MistType.metricCompact)
                 .foregroundStyle(palette.primaryText)
                 .contentTransition(.numericText())
-                .animation(.snappy(duration: 0.32), value: value)
+                .animation(.snappy(duration: 0.25), value: value)
                 .lineLimit(1)
-                .minimumScaleFactor(0.78)
+                .minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
-/// 古典金框膠囊標籤（深淺模式高對比自適應）
+/// 克制扁平膠囊標籤（純色微淡底，無厚重邊框）
 public struct EraPillBadge: View {
     @Environment(\.mistPalette) private var palette
 
@@ -54,28 +54,26 @@ public struct EraPillBadge: View {
     }
 
     public var body: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: Space.xs) {
             if let icon {
                 Image(systemName: icon)
-                    .font(.system(size: 10, weight: .bold))
+                    .font(MistType.caption)
             } else {
                 Circle()
                     .fill(color)
                     .frame(width: 6, height: 6)
             }
             Text(title)
-                .font(.system(size: 11.5, weight: .semibold))
+                .font(MistType.caption)
+                .fontWeight(.medium)
+                .lineLimit(1)
         }
         .foregroundStyle(color)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 4.5)
+        .padding(.horizontal, Space.s)
+        .padding(.vertical, Space.xs)
         .background(
             Capsule()
-                .fill(color.opacity(palette.isDark ? 0.16 : 0.12))
-        )
-        .overlay(
-            Capsule()
-                .strokeBorder(color.opacity(palette.isDark ? 0.45 : 0.38), lineWidth: 1)
+                .fill(color.opacity(palette.isDark ? 0.14 : 0.10))
         )
     }
 }
