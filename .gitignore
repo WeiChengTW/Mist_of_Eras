@@ -1,14 +1,34 @@
-# macOS
+# macOS & Finder
 .DS_Store
+.AppleDouble
+.LSOverride
+Icon
+._*
+.Spotlight-V100
+.Trashes
 
 # SwiftPM
 .build/
 .swiftpm/
 Package.resolved
 
-# Xcode
+# Xcode & Build Artifacts
+build/
 DerivedData/
+*.pbxuser
+!default.pbxuser
+*.mode1v3
+!default.mode1v3
+*.mode2v3
+!default.mode2v3
+*.perspectivev3
+!default.perspectivev3
 xcuserdata/
+*.xcuserdata/
+*.xcuserdatad/
+*.xcodeproj/xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata/
+*.xcworkspace/xcuserdata/
 *.xcuserstate
 *.xcscmblueprint
 *.xccheckout
@@ -17,7 +37,24 @@ xcuserdata/
 *.ipa
 *.dSYM
 *.dSYM.zip
-build/
+*.xcarchive
+*.xcresult
+*.xcconfig.local
+*.playground/timeline.xctimeline
+*.playground/Contents.swift.tmp
+ModuleCache.noindex/
+Index.noindex/
 
-# Secrets
+# Logs, Temp & Editor Files
+*.log
+*.tmp
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
+
+# Secrets & Environment
 .env
+.env.*
+!.env.example
