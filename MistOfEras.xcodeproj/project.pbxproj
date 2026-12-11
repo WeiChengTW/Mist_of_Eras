@@ -1,0 +1,599 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		5A6D7A44714ECC8EC2BC7E6C /* AchievementEvaluator.swift in Sources */ = {isa = PBXBuildFile; fileRef = B69D01B5A255E4ABA5AF7641 /* AchievementEvaluator.swift */; };
+		3D807CBC210C17A1AA58C3E6 /* FogOfWarEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84D552DB41918A0FB4259392 /* FogOfWarEngine.swift */; };
+		153B10A06E4F49B5ACEEEF80 /* ProgressPersistence.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE51359B57E4A1282FF7CE0C /* ProgressPersistence.swift */; };
+		8B37F32F129A03358E8D96D3 /* BackupManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F962C419C8299C8636550E08 /* BackupManager.swift */; };
+		04C248EA7D6EA987D41C3A1C /* CSVTrackImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE1B793CD7C966F66A960397 /* CSVTrackImporter.swift */; };
+		39420E93565E89C8E236CCFA /* GPXCodec.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62EBBC8CBDB23088C3CD216F /* GPXCodec.swift */; };
+		912BB5239460F4D22A83A018 /* Certificate.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC7E4930326DD753FE9936BD /* Certificate.swift */; };
+		5F91F1AA60E8BCC60A58EA06 /* ExplorerProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A3DCA5BDE3023306E9A4D76 /* ExplorerProgress.swift */; };
+		64B8F3C4DDFE5BBEF88945AC /* FogTileKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B25ACCAB475ECC8EB27E8EE /* FogTileKey.swift */; };
+		B030C7E2A314DEC9CF95AA32 /* GeoCoordinate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2881165F8397FD4970634E31 /* GeoCoordinate.swift */; };
+		53B51C98DB8E41C85FE3F74D /* HistoricalEra.swift in Sources */ = {isa = PBXBuildFile; fileRef = 972B0204F3EF3946C3175BF0 /* HistoricalEra.swift */; };
+		B74584D955549461C7BBD7C6 /* HistoricalLandmark.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B6BF2161B88A0B4D0FCDF85 /* HistoricalLandmark.swift */; };
+		75177509F9B35C50D0F2F0BE /* Medal.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCF79EC256C58AE0289CED9E /* Medal.swift */; };
+		0E1DDBF474333666C4C09FFB /* RegionExplorationSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B99A1D8CFEB9F769A676B65 /* RegionExplorationSummary.swift */; };
+		04017FB799966AC9E7B085DA /* TrackingPowerProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D9D480D8BC45B55C382D428 /* TrackingPowerProfile.swift */; };
+		C4EA4B91E0EBD5CFC0A8DD7D /* VirtualPlayerEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E585D2EA433CC000E61EB47 /* VirtualPlayerEngine.swift */; };
+		F656E652BE8570B3BE3BA935 /* VirtualRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC7D1E93B7F3266903E2412C /* VirtualRoute.swift */; };
+		4906578EE757DA513BEA6DB9 /* MistOfErasApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E69BCAB5B34C5046277C663 /* MistOfErasApp.swift */; };
+		D007E42F0E2795B29471DBCE /* CoordinateConverter.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8ED74EC444F010240657F13 /* CoordinateConverter.swift */; };
+		F25A5FC6891AC23A400E97E0 /* ExplorationMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB98C0618AE47985FB48C291 /* ExplorationMapView.swift */; };
+		09CAE36EAEF01B96A293BB87 /* FogOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01010E3C6BA5E5FFCE4DA4AF /* FogOverlay.swift */; };
+		CF013B9FEAF3DA4094222D3D /* FogOverlayRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33635C48F4CDA8CB24BD3498 /* FogOverlayRenderer.swift */; };
+		066EF1E761E0498124E9D746 /* LocationTrackingService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07660ABF02FA57B6C677B98A /* LocationTrackingService.swift */; };
+		BD305B238B40CA8C656DDCD2 /* AnimatedMetricText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 429CCA25B57391C747E2D166 /* AnimatedMetricText.swift */; };
+		254ADFAF7734930E345B1841 /* CertificateCanvasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCA15E6E1337C6912B0FD534 /* CertificateCanvasView.swift */; };
+		21623C082E4C082843AA902F /* CinnabarSealView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DFDACDE17C63D3A8DAA552A /* CinnabarSealView.swift */; };
+		D5957DD99BB38A6E378B46BC /* CompassRoseView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19F02A57BBEFD546413758E9 /* CompassRoseView.swift */; };
+		DEFC29931AA8F0F85D24BC8A /* GoldenParticlesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6216A171E0D844F5B386655A /* GoldenParticlesView.swift */; };
+		61AF639F9364A640BA3B0CE8 /* MedalMedallionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F7F442F9609194E4849C967 /* MedalMedallionView.swift */; };
+		3FFB59ED2985FFD00967648A /* MistTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44E5A56E1518013FA66417AB /* MistTheme.swift */; };
+		B73E2A054159D0B554850EFE /* AppViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2890B3B782AE9424C4257204 /* AppViewModel.swift */; };
+		F422446C3A854CA2ACF936A7 /* AchievementsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0F4E0D7FCFFD1CF609A9388 /* AchievementsView.swift */; };
+		50C519AE458676680AABD351 /* CertificateDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F959A65118E2AA7F8BA49A88 /* CertificateDetailView.swift */; };
+		3F902B6A6B2F5D455AE59567 /* DataManagementSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 622ACF66CE3975DA11736156 /* DataManagementSheet.swift */; };
+		7E16F7A48BFA32E8D1C80875 /* ExploreView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E29B0226E26A1302D54E10E8 /* ExploreView.swift */; };
+		84D556275A60B96F539D9380 /* HeritageAtlasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 070F52B340C9F6A89E122742 /* HeritageAtlasView.swift */; };
+		5A9337940D88C10527F1DA54 /* LandmarkStorySheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 230B90571DBFDB079A0FAAD7 /* LandmarkStorySheet.swift */; };
+		1A4AE3B63B98F2537F3DE05A /* LandmarkUnlockOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C7A6DD18FD1D8808A722A3A /* LandmarkUnlockOverlay.swift */; };
+		B94BC873F6A680ED36ACEB2A /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD3BD2F7CEC65EF5DFAD80AF /* MainTabView.swift */; };
+		8A4B70851460A3B5D05C2F48 /* RegionStatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF7599C42BCEA85AEC3B045F /* RegionStatsView.swift */; };
+		AA845AB7A473833AD9590635 /* ThemeStudioView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7DA6EDFB973E96B7DBBFC23 /* ThemeStudioView.swift */; };
+		9FDAB620A2D6BEF4DC1F9E80 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 27C99B137E486904634496A4 /* Assets.xcassets */; };
+		DACFDB8BDEFA7939E3C8CFB5 /* libMistCore.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 208F9E97F661308FEBC9C876 /* libMistCore.a */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		C6455E41E6DF9E3A6F790AC3 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = C3FCF0C3DCB9945AC3C0F672 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 1A84B0ABC425E5599ECCF4FF;
+			remoteInfo = MistCore;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		208F9E97F661308FEBC9C876 /* libMistCore.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libMistCore.a; sourceTree = BUILT_PRODUCTS_DIR; };
+		3C91DB4B80F908FBDCCF665C /* MistOfEras.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MistOfEras.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		8D9841B33131C2090D59FD63 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = App/Info.plist; sourceTree = SOURCE_ROOT; };
+		27C99B137E486904634496A4 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = App/Assets.xcassets; sourceTree = SOURCE_ROOT; };
+		B69D01B5A255E4ABA5AF7641 /* AchievementEvaluator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AchievementEvaluator.swift"; path = "Sources/MistCore/Engine/AchievementEvaluator.swift"; sourceTree = SOURCE_ROOT; };
+		84D552DB41918A0FB4259392 /* FogOfWarEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "FogOfWarEngine.swift"; path = "Sources/MistCore/Engine/FogOfWarEngine.swift"; sourceTree = SOURCE_ROOT; };
+		DE51359B57E4A1282FF7CE0C /* ProgressPersistence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ProgressPersistence.swift"; path = "Sources/MistCore/Engine/ProgressPersistence.swift"; sourceTree = SOURCE_ROOT; };
+		F962C419C8299C8636550E08 /* BackupManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "BackupManager.swift"; path = "Sources/MistCore/IO/BackupManager.swift"; sourceTree = SOURCE_ROOT; };
+		FE1B793CD7C966F66A960397 /* CSVTrackImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "CSVTrackImporter.swift"; path = "Sources/MistCore/IO/CSVTrackImporter.swift"; sourceTree = SOURCE_ROOT; };
+		62EBBC8CBDB23088C3CD216F /* GPXCodec.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "GPXCodec.swift"; path = "Sources/MistCore/IO/GPXCodec.swift"; sourceTree = SOURCE_ROOT; };
+		BC7E4930326DD753FE9936BD /* Certificate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "Certificate.swift"; path = "Sources/MistCore/Models/Certificate.swift"; sourceTree = SOURCE_ROOT; };
+		8A3DCA5BDE3023306E9A4D76 /* ExplorerProgress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ExplorerProgress.swift"; path = "Sources/MistCore/Models/ExplorerProgress.swift"; sourceTree = SOURCE_ROOT; };
+		9B25ACCAB475ECC8EB27E8EE /* FogTileKey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "FogTileKey.swift"; path = "Sources/MistCore/Models/FogTileKey.swift"; sourceTree = SOURCE_ROOT; };
+		2881165F8397FD4970634E31 /* GeoCoordinate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "GeoCoordinate.swift"; path = "Sources/MistCore/Models/GeoCoordinate.swift"; sourceTree = SOURCE_ROOT; };
+		972B0204F3EF3946C3175BF0 /* HistoricalEra.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "HistoricalEra.swift"; path = "Sources/MistCore/Models/HistoricalEra.swift"; sourceTree = SOURCE_ROOT; };
+		1B6BF2161B88A0B4D0FCDF85 /* HistoricalLandmark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "HistoricalLandmark.swift"; path = "Sources/MistCore/Models/HistoricalLandmark.swift"; sourceTree = SOURCE_ROOT; };
+		FCF79EC256C58AE0289CED9E /* Medal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "Medal.swift"; path = "Sources/MistCore/Models/Medal.swift"; sourceTree = SOURCE_ROOT; };
+		1B99A1D8CFEB9F769A676B65 /* RegionExplorationSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "RegionExplorationSummary.swift"; path = "Sources/MistCore/Models/RegionExplorationSummary.swift"; sourceTree = SOURCE_ROOT; };
+		1D9D480D8BC45B55C382D428 /* TrackingPowerProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "TrackingPowerProfile.swift"; path = "Sources/MistCore/Models/TrackingPowerProfile.swift"; sourceTree = SOURCE_ROOT; };
+		9E585D2EA433CC000E61EB47 /* VirtualPlayerEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "VirtualPlayerEngine.swift"; path = "Sources/MistCore/Simulation/VirtualPlayerEngine.swift"; sourceTree = SOURCE_ROOT; };
+		DC7D1E93B7F3266903E2412C /* VirtualRoute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "VirtualRoute.swift"; path = "Sources/MistCore/Simulation/VirtualRoute.swift"; sourceTree = SOURCE_ROOT; };
+		3E69BCAB5B34C5046277C663 /* MistOfErasApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MistOfErasApp.swift"; path = "App/MistOfErasApp.swift"; sourceTree = SOURCE_ROOT; };
+		B8ED74EC444F010240657F13 /* CoordinateConverter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "CoordinateConverter.swift"; path = "App/Map/CoordinateConverter.swift"; sourceTree = SOURCE_ROOT; };
+		CB98C0618AE47985FB48C291 /* ExplorationMapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ExplorationMapView.swift"; path = "App/Map/ExplorationMapView.swift"; sourceTree = SOURCE_ROOT; };
+		01010E3C6BA5E5FFCE4DA4AF /* FogOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "FogOverlay.swift"; path = "App/Map/FogOverlay.swift"; sourceTree = SOURCE_ROOT; };
+		33635C48F4CDA8CB24BD3498 /* FogOverlayRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "FogOverlayRenderer.swift"; path = "App/Map/FogOverlayRenderer.swift"; sourceTree = SOURCE_ROOT; };
+		07660ABF02FA57B6C677B98A /* LocationTrackingService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LocationTrackingService.swift"; path = "App/Map/LocationTrackingService.swift"; sourceTree = SOURCE_ROOT; };
+		429CCA25B57391C747E2D166 /* AnimatedMetricText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AnimatedMetricText.swift"; path = "App/UI/Components/AnimatedMetricText.swift"; sourceTree = SOURCE_ROOT; };
+		BCA15E6E1337C6912B0FD534 /* CertificateCanvasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "CertificateCanvasView.swift"; path = "App/UI/Components/CertificateCanvasView.swift"; sourceTree = SOURCE_ROOT; };
+		1DFDACDE17C63D3A8DAA552A /* CinnabarSealView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "CinnabarSealView.swift"; path = "App/UI/Components/CinnabarSealView.swift"; sourceTree = SOURCE_ROOT; };
+		19F02A57BBEFD546413758E9 /* CompassRoseView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "CompassRoseView.swift"; path = "App/UI/Components/CompassRoseView.swift"; sourceTree = SOURCE_ROOT; };
+		6216A171E0D844F5B386655A /* GoldenParticlesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "GoldenParticlesView.swift"; path = "App/UI/Components/GoldenParticlesView.swift"; sourceTree = SOURCE_ROOT; };
+		8F7F442F9609194E4849C967 /* MedalMedallionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MedalMedallionView.swift"; path = "App/UI/Components/MedalMedallionView.swift"; sourceTree = SOURCE_ROOT; };
+		44E5A56E1518013FA66417AB /* MistTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MistTheme.swift"; path = "App/UI/Theme/MistTheme.swift"; sourceTree = SOURCE_ROOT; };
+		2890B3B782AE9424C4257204 /* AppViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AppViewModel.swift"; path = "App/UI/ViewModel/AppViewModel.swift"; sourceTree = SOURCE_ROOT; };
+		A0F4E0D7FCFFD1CF609A9388 /* AchievementsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AchievementsView.swift"; path = "App/UI/Views/AchievementsView.swift"; sourceTree = SOURCE_ROOT; };
+		F959A65118E2AA7F8BA49A88 /* CertificateDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "CertificateDetailView.swift"; path = "App/UI/Views/CertificateDetailView.swift"; sourceTree = SOURCE_ROOT; };
+		622ACF66CE3975DA11736156 /* DataManagementSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "DataManagementSheet.swift"; path = "App/UI/Views/DataManagementSheet.swift"; sourceTree = SOURCE_ROOT; };
+		E29B0226E26A1302D54E10E8 /* ExploreView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ExploreView.swift"; path = "App/UI/Views/ExploreView.swift"; sourceTree = SOURCE_ROOT; };
+		070F52B340C9F6A89E122742 /* HeritageAtlasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "HeritageAtlasView.swift"; path = "App/UI/Views/HeritageAtlasView.swift"; sourceTree = SOURCE_ROOT; };
+		230B90571DBFDB079A0FAAD7 /* LandmarkStorySheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LandmarkStorySheet.swift"; path = "App/UI/Views/LandmarkStorySheet.swift"; sourceTree = SOURCE_ROOT; };
+		6C7A6DD18FD1D8808A722A3A /* LandmarkUnlockOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LandmarkUnlockOverlay.swift"; path = "App/UI/Views/LandmarkUnlockOverlay.swift"; sourceTree = SOURCE_ROOT; };
+		DD3BD2F7CEC65EF5DFAD80AF /* MainTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MainTabView.swift"; path = "App/UI/Views/MainTabView.swift"; sourceTree = SOURCE_ROOT; };
+		DF7599C42BCEA85AEC3B045F /* RegionStatsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "RegionStatsView.swift"; path = "App/UI/Views/RegionStatsView.swift"; sourceTree = SOURCE_ROOT; };
+		A7DA6EDFB973E96B7DBBFC23 /* ThemeStudioView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ThemeStudioView.swift"; path = "App/UI/Views/ThemeStudioView.swift"; sourceTree = SOURCE_ROOT; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		A8023AF91DDCDBF030C646A1 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0B6C92306B7FFB87350D1799 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DACFDB8BDEFA7939E3C8CFB5 /* libMistCore.a in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		F2AD1BC1D3AC5FA42A6C763B /* Main */ = {
+			isa = PBXGroup;
+			children = (
+				586F05BD80829B98B6F0B3C2 /* Sources */,
+				09D8AD993689185363647CCE /* App */,
+				04D638546193B1404C69DBB0 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		04D638546193B1404C69DBB0 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				208F9E97F661308FEBC9C876 /* libMistCore.a */,
+				3C91DB4B80F908FBDCCF665C /* MistOfEras.app */,
+			);
+			name = "Products";
+			sourceTree = "<group>";
+		};
+		586F05BD80829B98B6F0B3C2 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				FD6AFB97C71099C68A2B05A6 /* MistCore */,
+			);
+			name = "Sources";
+			sourceTree = "<group>";
+		};
+		FD6AFB97C71099C68A2B05A6 /* MistCore */ = {
+			isa = PBXGroup;
+			children = (
+				5C82B4DA5E5EDAFEB0C91287 /* Engine */,
+				C4B3048E6295A9D2F7C85284 /* IO */,
+				EFA9DB3D189C4763BDDBB69A /* Models */,
+				004D400F630770674B552B33 /* Simulation */,
+			);
+			name = "MistCore";
+			sourceTree = "<group>";
+		};
+		5C82B4DA5E5EDAFEB0C91287 /* Engine */ = {
+			isa = PBXGroup;
+			children = (
+				B69D01B5A255E4ABA5AF7641 /* AchievementEvaluator.swift */,
+				84D552DB41918A0FB4259392 /* FogOfWarEngine.swift */,
+				DE51359B57E4A1282FF7CE0C /* ProgressPersistence.swift */,
+			);
+			name = "Engine";
+			sourceTree = "<group>";
+		};
+		C4B3048E6295A9D2F7C85284 /* IO */ = {
+			isa = PBXGroup;
+			children = (
+				F962C419C8299C8636550E08 /* BackupManager.swift */,
+				FE1B793CD7C966F66A960397 /* CSVTrackImporter.swift */,
+				62EBBC8CBDB23088C3CD216F /* GPXCodec.swift */,
+			);
+			name = "IO";
+			sourceTree = "<group>";
+		};
+		EFA9DB3D189C4763BDDBB69A /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				BC7E4930326DD753FE9936BD /* Certificate.swift */,
+				8A3DCA5BDE3023306E9A4D76 /* ExplorerProgress.swift */,
+				9B25ACCAB475ECC8EB27E8EE /* FogTileKey.swift */,
+				2881165F8397FD4970634E31 /* GeoCoordinate.swift */,
+				972B0204F3EF3946C3175BF0 /* HistoricalEra.swift */,
+				1B6BF2161B88A0B4D0FCDF85 /* HistoricalLandmark.swift */,
+				FCF79EC256C58AE0289CED9E /* Medal.swift */,
+				1B99A1D8CFEB9F769A676B65 /* RegionExplorationSummary.swift */,
+				1D9D480D8BC45B55C382D428 /* TrackingPowerProfile.swift */,
+			);
+			name = "Models";
+			sourceTree = "<group>";
+		};
+		004D400F630770674B552B33 /* Simulation */ = {
+			isa = PBXGroup;
+			children = (
+				9E585D2EA433CC000E61EB47 /* VirtualPlayerEngine.swift */,
+				DC7D1E93B7F3266903E2412C /* VirtualRoute.swift */,
+			);
+			name = "Simulation";
+			sourceTree = "<group>";
+		};
+		09D8AD993689185363647CCE /* App */ = {
+			isa = PBXGroup;
+			children = (
+				3E69BCAB5B34C5046277C663 /* MistOfErasApp.swift */,
+				8D9841B33131C2090D59FD63 /* Info.plist */,
+				27C99B137E486904634496A4 /* Assets.xcassets */,
+				4F49164CDD28868E0AC41C2D /* Map */,
+				2927F5087D002BF8CAA32D3F /* UI */,
+			);
+			name = "App";
+			sourceTree = "<group>";
+		};
+		4F49164CDD28868E0AC41C2D /* Map */ = {
+			isa = PBXGroup;
+			children = (
+				B8ED74EC444F010240657F13 /* CoordinateConverter.swift */,
+				CB98C0618AE47985FB48C291 /* ExplorationMapView.swift */,
+				01010E3C6BA5E5FFCE4DA4AF /* FogOverlay.swift */,
+				33635C48F4CDA8CB24BD3498 /* FogOverlayRenderer.swift */,
+				07660ABF02FA57B6C677B98A /* LocationTrackingService.swift */,
+			);
+			name = "Map";
+			sourceTree = "<group>";
+		};
+		2927F5087D002BF8CAA32D3F /* UI */ = {
+			isa = PBXGroup;
+			children = (
+				C11D69B22416518B2CF4B65D /* Components */,
+				5A9EF0B4D9F1785F7B09012D /* Theme */,
+				E9DC69C021DA34BFA581A7A7 /* ViewModel */,
+				083A45A8F4067DD084A767BC /* Views */,
+			);
+			name = "UI";
+			sourceTree = "<group>";
+		};
+		C11D69B22416518B2CF4B65D /* Components */ = {
+			isa = PBXGroup;
+			children = (
+				429CCA25B57391C747E2D166 /* AnimatedMetricText.swift */,
+				BCA15E6E1337C6912B0FD534 /* CertificateCanvasView.swift */,
+				1DFDACDE17C63D3A8DAA552A /* CinnabarSealView.swift */,
+				19F02A57BBEFD546413758E9 /* CompassRoseView.swift */,
+				6216A171E0D844F5B386655A /* GoldenParticlesView.swift */,
+				8F7F442F9609194E4849C967 /* MedalMedallionView.swift */,
+			);
+			name = "Components";
+			sourceTree = "<group>";
+		};
+		5A9EF0B4D9F1785F7B09012D /* Theme */ = {
+			isa = PBXGroup;
+			children = (
+				44E5A56E1518013FA66417AB /* MistTheme.swift */,
+			);
+			name = "Theme";
+			sourceTree = "<group>";
+		};
+		E9DC69C021DA34BFA581A7A7 /* ViewModel */ = {
+			isa = PBXGroup;
+			children = (
+				2890B3B782AE9424C4257204 /* AppViewModel.swift */,
+			);
+			name = "ViewModel";
+			sourceTree = "<group>";
+		};
+		083A45A8F4067DD084A767BC /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				A0F4E0D7FCFFD1CF609A9388 /* AchievementsView.swift */,
+				F959A65118E2AA7F8BA49A88 /* CertificateDetailView.swift */,
+				622ACF66CE3975DA11736156 /* DataManagementSheet.swift */,
+				E29B0226E26A1302D54E10E8 /* ExploreView.swift */,
+				070F52B340C9F6A89E122742 /* HeritageAtlasView.swift */,
+				230B90571DBFDB079A0FAAD7 /* LandmarkStorySheet.swift */,
+				6C7A6DD18FD1D8808A722A3A /* LandmarkUnlockOverlay.swift */,
+				DD3BD2F7CEC65EF5DFAD80AF /* MainTabView.swift */,
+				DF7599C42BCEA85AEC3B045F /* RegionStatsView.swift */,
+				A7DA6EDFB973E96B7DBBFC23 /* ThemeStudioView.swift */,
+			);
+			name = "Views";
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		1A84B0ABC425E5599ECCF4FF /* MistCore */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 317AEB542A667E929D250BFF /* Build configuration list for PBXNativeTarget "MistCore" */;
+			buildPhases = (
+				E9C6FA4FDD98407FDFD96EA6 /* Sources */,
+				A8023AF91DDCDBF030C646A1 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = MistCore;
+			productName = MistCore;
+			productReference = 208F9E97F661308FEBC9C876 /* libMistCore.a */;
+			productType = "com.apple.product-type.library.static";
+		};
+		CA1EF98C6DF7A3302A5C6AEA /* MistOfEras */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 837A7954AB0E31821D566915 /* Build configuration list for PBXNativeTarget "MistOfEras" */;
+			buildPhases = (
+				EC53838F0B8CF218839CE201 /* Sources */,
+				0B6C92306B7FFB87350D1799 /* Frameworks */,
+				937838BE7E6D44A47CCDAA30 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				96C722E3E4447FE052677396 /* PBXTargetDependency */,
+			);
+			name = MistOfEras;
+			productName = MistOfEras;
+			productReference = 3C91DB4B80F908FBDCCF665C /* MistOfEras.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		C3FCF0C3DCB9945AC3C0F672 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					1A84B0ABC425E5599ECCF4FF = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					CA1EF98C6DF7A3302A5C6AEA = {
+						CreatedOnToolsVersion = 16.0;
+					};
+				};
+			};
+			buildConfigurationList = 2EDEE7547E05F1104E6C02B5 /* Build configuration list for PBXProject "MistOfEras" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = zh-Hant;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				zh-Hant,
+				en,
+				Base,
+			);
+			mainGroup = F2AD1BC1D3AC5FA42A6C763B;
+			productRefGroup = 04D638546193B1404C69DBB0 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				1A84B0ABC425E5599ECCF4FF /* MistCore */,
+				CA1EF98C6DF7A3302A5C6AEA /* MistOfEras */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		937838BE7E6D44A47CCDAA30 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9FDAB620A2D6BEF4DC1F9E80 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		E9C6FA4FDD98407FDFD96EA6 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5A6D7A44714ECC8EC2BC7E6C /* AchievementEvaluator.swift in Sources */,
+				3D807CBC210C17A1AA58C3E6 /* FogOfWarEngine.swift in Sources */,
+				153B10A06E4F49B5ACEEEF80 /* ProgressPersistence.swift in Sources */,
+				8B37F32F129A03358E8D96D3 /* BackupManager.swift in Sources */,
+				04C248EA7D6EA987D41C3A1C /* CSVTrackImporter.swift in Sources */,
+				39420E93565E89C8E236CCFA /* GPXCodec.swift in Sources */,
+				912BB5239460F4D22A83A018 /* Certificate.swift in Sources */,
+				5F91F1AA60E8BCC60A58EA06 /* ExplorerProgress.swift in Sources */,
+				64B8F3C4DDFE5BBEF88945AC /* FogTileKey.swift in Sources */,
+				B030C7E2A314DEC9CF95AA32 /* GeoCoordinate.swift in Sources */,
+				53B51C98DB8E41C85FE3F74D /* HistoricalEra.swift in Sources */,
+				B74584D955549461C7BBD7C6 /* HistoricalLandmark.swift in Sources */,
+				75177509F9B35C50D0F2F0BE /* Medal.swift in Sources */,
+				0E1DDBF474333666C4C09FFB /* RegionExplorationSummary.swift in Sources */,
+				04017FB799966AC9E7B085DA /* TrackingPowerProfile.swift in Sources */,
+				C4EA4B91E0EBD5CFC0A8DD7D /* VirtualPlayerEngine.swift in Sources */,
+				F656E652BE8570B3BE3BA935 /* VirtualRoute.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EC53838F0B8CF218839CE201 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4906578EE757DA513BEA6DB9 /* MistOfErasApp.swift in Sources */,
+				D007E42F0E2795B29471DBCE /* CoordinateConverter.swift in Sources */,
+				F25A5FC6891AC23A400E97E0 /* ExplorationMapView.swift in Sources */,
+				09CAE36EAEF01B96A293BB87 /* FogOverlay.swift in Sources */,
+				CF013B9FEAF3DA4094222D3D /* FogOverlayRenderer.swift in Sources */,
+				066EF1E761E0498124E9D746 /* LocationTrackingService.swift in Sources */,
+				BD305B238B40CA8C656DDCD2 /* AnimatedMetricText.swift in Sources */,
+				254ADFAF7734930E345B1841 /* CertificateCanvasView.swift in Sources */,
+				21623C082E4C082843AA902F /* CinnabarSealView.swift in Sources */,
+				D5957DD99BB38A6E378B46BC /* CompassRoseView.swift in Sources */,
+				DEFC29931AA8F0F85D24BC8A /* GoldenParticlesView.swift in Sources */,
+				61AF639F9364A640BA3B0CE8 /* MedalMedallionView.swift in Sources */,
+				3FFB59ED2985FFD00967648A /* MistTheme.swift in Sources */,
+				B73E2A054159D0B554850EFE /* AppViewModel.swift in Sources */,
+				F422446C3A854CA2ACF936A7 /* AchievementsView.swift in Sources */,
+				50C519AE458676680AABD351 /* CertificateDetailView.swift in Sources */,
+				3F902B6A6B2F5D455AE59567 /* DataManagementSheet.swift in Sources */,
+				7E16F7A48BFA32E8D1C80875 /* ExploreView.swift in Sources */,
+				84D556275A60B96F539D9380 /* HeritageAtlasView.swift in Sources */,
+				5A9337940D88C10527F1DA54 /* LandmarkStorySheet.swift in Sources */,
+				1A4AE3B63B98F2537F3DE05A /* LandmarkUnlockOverlay.swift in Sources */,
+				B94BC873F6A680ED36ACEB2A /* MainTabView.swift in Sources */,
+				8A4B70851460A3B5D05C2F48 /* RegionStatsView.swift in Sources */,
+				AA845AB7A473833AD9590635 /* ThemeStudioView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		96C722E3E4447FE052677396 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 1A84B0ABC425E5599ECCF4FF /* MistCore */;
+			targetProxy = C6455E41E6DF9E3A6F790AC3 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		22B2E10B7ED357EF3ACC687E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 6.0;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		3F07BA4F3EE92B341F34503A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 6.0;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		5C8A4E3DE0ECDD132DD417F5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				DEFINES_MODULE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_MODULE_NAME = MistCore;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		1085CF96F48602F433AE09E3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				DEFINES_MODULE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_MODULE_NAME = MistCore;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		33FA9AEDA166C6ED5B2A7399 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = App/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.mistoferas.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		4D367BD69229A21BCB2FAAC7 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = App/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.mistoferas.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		2EDEE7547E05F1104E6C02B5 /* Build configuration list for PBXProject "MistOfEras" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				22B2E10B7ED357EF3ACC687E /* Debug */,
+				3F07BA4F3EE92B341F34503A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		317AEB542A667E929D250BFF /* Build configuration list for PBXNativeTarget "MistCore" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5C8A4E3DE0ECDD132DD417F5 /* Debug */,
+				1085CF96F48602F433AE09E3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		837A7954AB0E31821D566915 /* Build configuration list for PBXNativeTarget "MistOfEras" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				33FA9AEDA166C6ED5B2A7399 /* Debug */,
+				4D367BD69229A21BCB2FAAC7 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = C3FCF0C3DCB9945AC3C0F672 /* Project object */;
+}
