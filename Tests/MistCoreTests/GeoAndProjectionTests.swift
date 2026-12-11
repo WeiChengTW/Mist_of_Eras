@@ -47,15 +47,23 @@ struct GeoAndProjectionTests {
 
     @Test("All built-in landmarks and medals have valid unique metadata")
     func catalogIntegrity() {
-        #expect(LandmarkCatalog.all.count >= 12)
+        #expect(LandmarkCatalog.all.count >= 50)
         let landmarkIDs = Set(LandmarkCatalog.all.map(\.id))
         #expect(landmarkIDs.count == LandmarkCatalog.all.count)
 
+        let featured = LandmarkCatalog.all.filter { $0.contentTier == .featured }
+        #expect(featured.count == 14)
+
         for landmark in LandmarkCatalog.all {
             #expect(!landmark.name.isEmpty)
+            #expect(!landmark.summary.isEmpty)
             #expect(!landmark.fullStory.isEmpty)
-            #expect(!landmark.architecturalHighlights.isEmpty)
+            #expect(!landmark.city.isEmpty)
             #expect(landmark.unlockRadiusMeters >= 30)
+            if landmark.contentTier == .featured {
+                #expect(landmark.hasFullStory)
+                #expect(!landmark.architecturalHighlights.isEmpty)
+            }
         }
 
         let medalIDs = Set(MedalCatalog.all.map(\.id))

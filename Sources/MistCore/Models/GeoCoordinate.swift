@@ -120,19 +120,27 @@ public struct RoutePoint: Sendable, Codable, Hashable, Identifiable {
     public let horizontalAccuracy: Double?
     /// True when this point begins a disconnected track segment (first point, after `markTrackBreak()`, or after a teleport jump).
     public let startsNewSegment: Bool
+    /// Optional elevation above sea level in meters.
+    public let altitudeMeters: Double?
+    /// Optional instantaneous movement speed in meters per second.
+    public let speedMetersPerSecond: Double?
 
     public init(
         id: UUID = UUID(),
         coordinate: GeoCoordinate,
         timestamp: Date = Date(),
         horizontalAccuracy: Double? = nil,
-        startsNewSegment: Bool = false
+        startsNewSegment: Bool = false,
+        altitudeMeters: Double? = nil,
+        speedMetersPerSecond: Double? = nil
     ) {
         self.id = id
         self.coordinate = coordinate
         self.timestamp = timestamp
         self.horizontalAccuracy = horizontalAccuracy
         self.startsNewSegment = startsNewSegment
+        self.altitudeMeters = altitudeMeters
+        self.speedMetersPerSecond = speedMetersPerSecond
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -141,6 +149,8 @@ public struct RoutePoint: Sendable, Codable, Hashable, Identifiable {
         case timestamp
         case horizontalAccuracy
         case startsNewSegment
+        case altitudeMeters
+        case speedMetersPerSecond
     }
 
     public init(from decoder: Decoder) throws {
@@ -150,5 +160,7 @@ public struct RoutePoint: Sendable, Codable, Hashable, Identifiable {
         self.timestamp = try container.decode(Date.self, forKey: .timestamp)
         self.horizontalAccuracy = try container.decodeIfPresent(Double.self, forKey: .horizontalAccuracy)
         self.startsNewSegment = try container.decodeIfPresent(Bool.self, forKey: .startsNewSegment) ?? false
+        self.altitudeMeters = try container.decodeIfPresent(Double.self, forKey: .altitudeMeters)
+        self.speedMetersPerSecond = try container.decodeIfPresent(Double.self, forKey: .speedMetersPerSecond)
     }
 }

@@ -5,6 +5,7 @@ public enum RegionScope: String, Sendable, Codable, Hashable {
     case global
     case continent
     case country
+    case city
 }
 
 /// Exploration coverage and landmark discovery stats for a single geographic region.
@@ -49,20 +50,159 @@ public struct RegionExplorationStat: Sendable, Hashable, Identifiable {
     }
 }
 
-/// Combined global, continental, and national exploration summary.
+/// Combined global, continental, national, and city-level exploration summary.
 public struct RegionExplorationReport: Sendable, Hashable {
     public let global: RegionExplorationStat
     public let continents: [RegionExplorationStat]
     public let countries: [RegionExplorationStat]
+    public let cities: [RegionExplorationStat]
 
     public init(
         global: RegionExplorationStat,
         continents: [RegionExplorationStat],
-        countries: [RegionExplorationStat]
+        countries: [RegionExplorationStat],
+        cities: [RegionExplorationStat] = []
     ) {
         self.global = global
         self.continents = continents
         self.countries = countries
+        self.cities = cities
+    }
+}
+
+/// Era-level discovery coverage item (e.g., "日治時期 3/15").
+public struct EraCoverageItem: Sendable, Hashable, Identifiable {
+    public var id: String { era.rawValue }
+    public let era: HistoricalEra
+    public let visitedCount: Int
+    public let totalCount: Int
+
+    public var coverageRatio: Double {
+        guard totalCount > 0 else { return 0 }
+        return Double(visitedCount) / Double(totalCount)
+    }
+
+    public var percentageText: String {
+        String(format: "%.0f%%", coverageRatio * 100.0)
+    }
+
+    public init(era: HistoricalEra, visitedCount: Int, totalCount: Int) {
+        self.era = era
+        self.visitedCount = visitedCount
+        self.totalCount = totalCount
+    }
+}
+
+/// Complete coverage breakdown across all six historical eras.
+public struct EraCoverageReport: Sendable, Hashable {
+    public let items: [EraCoverageItem]
+    public let totalVisitedCount: Int
+    public let totalLandmarkCount: Int
+
+    public var overallRatio: Double {
+        guard totalLandmarkCount > 0 else { return 0 }
+        return Double(totalVisitedCount) / Double(totalLandmarkCount)
+    }
+
+    public init(items: [EraCoverageItem], totalVisitedCount: Int, totalLandmarkCount: Int) {
+        self.items = items
+        self.totalVisitedCount = totalVisitedCount
+        self.totalLandmarkCount = totalLandmarkCount
+    }
+}
+
+/// A single chronological node on the explorer's personal historical timeline.
+public struct HistoricalTimelineNode: Sendable, Hashable, Identifiable {
+    public var id: String { landmark.id }
+    public let landmark: HistoricalLandmark
+    public let yearNumeric: Int
+    public let unlockedAt: Date
+    public let visitCount: Int
+
+    public init(landmark: HistoricalLandmark, yearNumeric: Int, unlockedAt: Date, visitCount: Int) {
+        self.landmark = landmark
+        self.yearNumeric = yearNumeric
+        self.unlockedAt = unlockedAt
+        self.visitCount = visitCount
+    }
+}
+
+/// Chronological summary of unlocked historical landmarks from earliest to latest era.
+public struct HistoricalTimelineSummary: Sendable, Hashable {
+    public let nodes: [HistoricalTimelineNode]
+    public let earliestYear: Int?
+    public let latestYear: Int?
+    public let spanYears: Int
+    public let spanDescription: String
+
+    public init(
+        nodes: [HistoricalTimelineNode],
+        earliestYear: Int?,
+        latestYear: Int?,
+        spanYears: Int,
+        spanDescription: String
+    ) {
+        self.nodes = nodes
+        self.earliestYear = earliestYear
+        self.latestYear = latestYear
+        self.spanYears = spanYears
+        self.spanDescription = spanDescription
+    }
+
+    public static func build(
+        from progress: ExplorerProgress,
+        landmarks: [HistoricalLandmark] = LandmarkCatalog.all
+    ) -> HistoricalTimelineSummary {
+        var nodes: [HistoricalTimelineNode] = []
+        for landmark in landmarks {
+            guard let record = progress.unlockedLandmarks[landmark.id],
+                  let year = landmark.yearBuiltNumeric else { continue }
+            let visits = progress.landmarkVisitCount(for: landmark.id)
+            nodes.append(
+                HistoricalTimelineNode(
+                    landmark: landmark,
+                    yearNumeric: year,
+                    unlockedAt: record.unlockedAt,
+                    visitCount: max(1, visits)
+                )
+            )
+        }
+
+        nodes.sort {
+            if $0.yearNumeric != $1.yearNumeric {
+                return $0.yearNumeric < $1.yearNumeric
+            }
+            return $0.unlockedAt < $1.unlockedAt
+        }
+
+        guard let earliest = nodes.first?.yearNumeric, let latest = nodes.last?.yearNumeric else {
+            return HistoricalTimelineSummary(
+                nodes: [],
+                earliestYear: nil,
+                latestYear: nil,
+                spanYears: 0,
+                spanDescription: "尚未解鎖帶年份標記的歷史遺跡"
+            )
+        }
+
+        let span = max(0, latest - earliest)
+        let formatYear: (Int) -> String = { year in
+            year < 0 ? "西元前 \(abs(year)) 年" : "\(year)"
+        }
+        let desc: String
+        if earliest == latest {
+            desc = "你走過的古蹟聚焦於 \(formatYear(earliest))"
+        } else {
+            desc = "你走過的古蹟橫跨 \(formatYear(earliest))–\(formatYear(latest))（共 \(span) 年）"
+        }
+
+        return HistoricalTimelineSummary(
+            nodes: nodes,
+            earliestYear: earliest,
+            latestYear: latest,
+            spanYears: span,
+            spanDescription: desc
+        )
     }
 }
 
@@ -106,6 +246,30 @@ public enum RegionExplorationSummary {
             parentContinent: "南美洲",
             bounds: GeoBoundingBox(minLatitude: -18.4, maxLatitude: 0.0, minLongitude: -81.4, maxLongitude: -68.6),
             referenceAreaSquareMeters: 1_285_216_000_000.0
+        ),
+        RegionDescriptor(
+            name: "印度",
+            parentContinent: "亞洲",
+            bounds: GeoBoundingBox(minLatitude: 6.5, maxLatitude: 35.6, minLongitude: 68.1, maxLongitude: 97.4),
+            referenceAreaSquareMeters: 3_287_263_000_000.0
+        ),
+        RegionDescriptor(
+            name: "柬埔寨",
+            parentContinent: "亞洲",
+            bounds: GeoBoundingBox(minLatitude: 10.4, maxLatitude: 14.7, minLongitude: 102.3, maxLongitude: 107.6),
+            referenceAreaSquareMeters: 181_035_000_000.0
+        ),
+        RegionDescriptor(
+            name: "埃及",
+            parentContinent: "非洲",
+            bounds: GeoBoundingBox(minLatitude: 22.0, maxLatitude: 31.7, minLongitude: 24.7, maxLongitude: 36.9),
+            referenceAreaSquareMeters: 1_002_450_000_000.0
+        ),
+        RegionDescriptor(
+            name: "約旦",
+            parentContinent: "亞洲",
+            bounds: GeoBoundingBox(minLatitude: 29.1, maxLatitude: 33.4, minLongitude: 34.9, maxLongitude: 39.3),
+            referenceAreaSquareMeters: 89_342_000_000.0
         )
     ]
 
@@ -219,10 +383,80 @@ public enum RegionExplorationSummary {
             return $0.totalLandmarkCount > $1.totalLandmarkCount
         }
 
+        // Build city-level statistics (e.g., 臺北市, 臺南市, 新北市...) using nearest city landmark cluster within 18 km.
+        var cityCellCounts: [String: Int] = [:]
+        var cityAreas: [String: Double] = [:]
+        for cell in progress.exploredCells.values {
+            let coord = cell.key.centerCoordinate
+            var bestCity: String?
+            var bestDist = 18_000.0
+            for landmark in landmarks where !landmark.city.isEmpty {
+                let d = coord.distance(to: landmark.coordinate)
+                if d <= bestDist {
+                    bestDist = d
+                    bestCity = landmark.city
+                }
+            }
+            if let bestCity {
+                cityCellCounts[bestCity, default: 0] += 1
+                cityAreas[bestCity, default: 0] += cell.key.groundAreaSquareMeters
+            }
+        }
+
+        let uniqueCities = Set(landmarks.map(\.city).filter { !$0.isEmpty })
+        let cities: [RegionExplorationStat] = uniqueCities.map { cityName in
+            let cityLandmarks = landmarks.filter { $0.city == cityName }
+            let unlocked = cityLandmarks.filter { progress.unlockedLandmarks[$0.id] != nil }.count
+            let parentCountry = cityLandmarks.first?.country ?? "臺灣"
+            return RegionExplorationStat(
+                id: "city-\(cityName)",
+                scope: .city,
+                name: cityName,
+                parentName: parentCountry,
+                exploredCellCount: cityCellCounts[cityName, default: 0],
+                exploredAreaSquareMeters: cityAreas[cityName, default: 0],
+                referenceAreaSquareMeters: 271_800_000.0,
+                unlockedLandmarkCount: unlocked,
+                totalLandmarkCount: cityLandmarks.count
+            )
+        }.sorted {
+            if $0.unlockedLandmarkCount != $1.unlockedLandmarkCount {
+                return $0.unlockedLandmarkCount > $1.unlockedLandmarkCount
+            }
+            if $0.exploredCellCount != $1.exploredCellCount {
+                return $0.exploredCellCount > $1.exploredCellCount
+            }
+            return $0.totalLandmarkCount > $1.totalLandmarkCount
+        }
+
         return RegionExplorationReport(
             global: global,
             continents: continents,
-            countries: countries
+            countries: countries,
+            cities: cities
+        )
+    }
+
+    /// Summarizes visited vs total landmarks for each historical era in chronological order.
+    public static func summarizeEraCoverage(
+        progress: ExplorerProgress,
+        landmarks: [HistoricalLandmark] = LandmarkCatalog.all
+    ) -> EraCoverageReport {
+        let orderedEras = HistoricalEra.allCases.sorted { $0.chronologicalOrder < $1.chronologicalOrder }
+        let items: [EraCoverageItem] = orderedEras.map { era in
+            let eraLandmarks = landmarks.filter { $0.era == era }
+            let visited = eraLandmarks.filter { progress.unlockedLandmarks[$0.id] != nil }.count
+            return EraCoverageItem(
+                era: era,
+                visitedCount: visited,
+                totalCount: eraLandmarks.count
+            )
+        }
+        let totalVisited = items.reduce(0) { $0 + $1.visitedCount }
+        return EraCoverageReport(
+            items: items,
+            totalVisitedCount: totalVisited,
+            totalLandmarkCount: landmarks.count
         )
     }
 

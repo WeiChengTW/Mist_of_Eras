@@ -17,7 +17,10 @@ let package = Package(
     targets: [
         .target(
             name: "MistCore",
-            path: "Sources/MistCore"
+            path: "Sources/MistCore",
+            resources: [
+                .process("Resources")
+            ]
         ),
         .testTarget(
             name: "MistCoreTests",

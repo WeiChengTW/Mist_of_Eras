@@ -10,6 +10,7 @@ public struct ImportReport: Sendable, Hashable {
     public let newlyUnlockedLandmarks: [HistoricalLandmark]
     public let newlyEarnedMedals: [Medal]
     public let newlyIssuedCertificates: [Certificate]
+    public let journeyRecord: JourneyRecord?
     public let warnings: [String]
 
     public init(
@@ -21,6 +22,7 @@ public struct ImportReport: Sendable, Hashable {
         newlyUnlockedLandmarks: [HistoricalLandmark],
         newlyEarnedMedals: [Medal],
         newlyIssuedCertificates: [Certificate],
+        journeyRecord: JourneyRecord? = nil,
         warnings: [String] = []
     ) {
         self.importedPointCount = importedPointCount
@@ -31,6 +33,7 @@ public struct ImportReport: Sendable, Hashable {
         self.newlyUnlockedLandmarks = newlyUnlockedLandmarks
         self.newlyEarnedMedals = newlyEarnedMedals
         self.newlyIssuedCertificates = newlyIssuedCertificates
+        self.journeyRecord = journeyRecord
         self.warnings = warnings
     }
 }
@@ -205,7 +208,11 @@ public enum GPXCodec {
 
     // MARK: - Internal Application & Date Helpers
 
-    static func applyDocument(_ document: GPXDocument, into engine: FogOfWarEngine) -> ImportReport {
+    static func applyDocument(
+        _ document: GPXDocument,
+        into engine: FogOfWarEngine,
+        source: JourneySource = .gpxImport
+    ) -> ImportReport {
         // Ensure subsequent live GPS/virtual updates never interpolate from the end of an imported file.
         defer { engine.markTrackBreak() }
 
@@ -215,6 +222,7 @@ public enum GPXCodec {
         var unlockedLandmarks: [HistoricalLandmark] = []
         var earnedMedals: [Medal] = []
         var issuedCertificates: [Certificate] = []
+        var importedRoutePoints: [RoutePoint] = []
 
         var totalPoints = 0
         var segmentCount = 0
@@ -222,12 +230,25 @@ public enum GPXCodec {
         for segment in document.segments where !segment.isEmpty {
             segmentCount += 1
             engine.markTrackBreak()
-            for point in segment {
+            for (idx, point) in segment.enumerated() {
                 totalPoints += 1
+                importedRoutePoints.append(
+                    RoutePoint(
+                        id: point.id,
+                        coordinate: point.coordinate,
+                        timestamp: point.timestamp,
+                        horizontalAccuracy: point.horizontalAccuracy,
+                        startsNewSegment: idx == 0,
+                        altitudeMeters: point.altitudeMeters,
+                        speedMetersPerSecond: point.speedMetersPerSecond
+                    )
+                )
                 let result = engine.processLocation(
                     point.coordinate,
                     timestamp: point.timestamp,
-                    accuracy: point.horizontalAccuracy
+                    accuracy: point.horizontalAccuracy,
+                    altitudeMeters: point.altitudeMeters,
+                    speedMetersPerSecond: point.speedMetersPerSecond
                 )
                 clearedCount += result.newlyClearedCells.count
                 addedDistance += result.addedDistanceMeters
@@ -242,10 +263,23 @@ public enum GPXCodec {
             segmentCount += 1
             totalPoints += 1
             engine.markTrackBreak()
+            importedRoutePoints.append(
+                RoutePoint(
+                    id: waypoint.id,
+                    coordinate: waypoint.coordinate,
+                    timestamp: waypoint.timestamp,
+                    horizontalAccuracy: waypoint.horizontalAccuracy,
+                    startsNewSegment: true,
+                    altitudeMeters: waypoint.altitudeMeters,
+                    speedMetersPerSecond: waypoint.speedMetersPerSecond
+                )
+            )
             let result = engine.processLocation(
                 waypoint.coordinate,
                 timestamp: waypoint.timestamp,
-                accuracy: waypoint.horizontalAccuracy
+                accuracy: waypoint.horizontalAccuracy,
+                altitudeMeters: waypoint.altitudeMeters,
+                speedMetersPerSecond: waypoint.speedMetersPerSecond
             )
             clearedCount += result.newlyClearedCells.count
             addedDistance += result.addedDistanceMeters
@@ -254,6 +288,16 @@ public enum GPXCodec {
             earnedMedals.append(contentsOf: result.newlyEarnedMedals)
             issuedCertificates.append(contentsOf: result.newlyIssuedCertificates)
         }
+
+        let journeyRecord: JourneyRecord? = importedRoutePoints.isEmpty ? nil : JourneyAnalyzer.buildJourneyRecord(
+            title: document.name,
+            source: source,
+            routePoints: importedRoutePoints,
+            newlyClearedCellCount: clearedCount,
+            landmarks: engine.landmarks,
+            interpolationStepMeters: engine.configuration.interpolationStepMeters,
+            maxSegmentJumpMeters: engine.configuration.maxTrackJumpMeters
+        )
 
         return ImportReport(
             importedPointCount: totalPoints,
@@ -264,6 +308,7 @@ public enum GPXCodec {
             newlyUnlockedLandmarks: unlockedLandmarks,
             newlyEarnedMedals: earnedMedals,
             newlyIssuedCertificates: issuedCertificates,
+            journeyRecord: journeyRecord,
             warnings: document.warnings
         )
     }

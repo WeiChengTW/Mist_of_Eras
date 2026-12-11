@@ -26,6 +26,57 @@ public struct EarnedMedalRecord: Sendable, Codable, Hashable, Identifiable {
     }
 }
 
+/// Progressive unlock stage driven by how many separate visits an explorer made to a landmark.
+public enum LandmarkUnlockStage: Int, Sendable, Codable, Hashable, CaseIterable, Comparable {
+    case locked = 0
+    case summaryOnly = 1
+    case storyUnlocked = 2
+    case mastered = 3
+
+    public init(visitCount: Int) {
+        switch visitCount {
+        case ...0: self = .locked
+        case 1: self = .summaryOnly
+        case 2: self = .storyUnlocked
+        default: self = .mastered
+        }
+    }
+
+    public static func < (lhs: LandmarkUnlockStage, rhs: LandmarkUnlockStage) -> Bool {
+        lhs.rawValue < rhs.rawValue
+    }
+
+    public var displayName: String {
+        switch self {
+        case .locked: return "迷霧未解鎖"
+        case .summaryOnly: return "初訪簡介"
+        case .storyUnlocked: return "完整故事"
+        case .mastered: return "古蹟熟客"
+        }
+    }
+}
+
+/// Personal travel journal entry attached to a historical landmark.
+public struct LandmarkNote: Sendable, Codable, Hashable, Identifiable {
+    public var id: String { landmarkID }
+    public let landmarkID: String
+    public var content: String
+    public var mood: String
+    public var updatedAt: Date
+
+    public init(
+        landmarkID: String,
+        content: String,
+        mood: String = "🏛️ 感動巡禮",
+        updatedAt: Date = Date()
+    ) {
+        self.landmarkID = landmarkID
+        self.content = content
+        self.mood = mood
+        self.updatedAt = updatedAt
+    }
+}
+
 /// Complete persistent exploration state for an explorer.
 public struct ExplorerProgress: Sendable, Codable, Hashable {
     /// Reference exploration area (1 km²) used to compute a human-visible city expedition percentage.
@@ -37,6 +88,7 @@ public struct ExplorerProgress: Sendable, Codable, Hashable {
     public var exploredCells: [FogTileKey: ExploredCell]
     public var routeHistory: [RoutePoint]
     public var totalDistanceMeters: Double
+    public var totalElevationGainMeters: Double
     public var currentSessionDistanceMeters: Double
     public var exploredAreaSquareMeters: Double
     public var referenceAreaSquareMeters: Double
@@ -44,6 +96,9 @@ public struct ExplorerProgress: Sendable, Codable, Hashable {
     public var earnedMedals: [String: EarnedMedalRecord]
     public var certificates: [Certificate]
     public var wishlistLandmarkIDs: Set<String>
+    public var landmarkNotes: [String: LandmarkNote]
+    public var landmarkVisitCounts: [String: Int]
+    public var landmarkLastVisitedAt: [String: Date]
     public var nextCertificateSequence: Int
     public var lastUpdatedAt: Date
 
@@ -52,6 +107,7 @@ public struct ExplorerProgress: Sendable, Codable, Hashable {
         exploredCells: [FogTileKey: ExploredCell] = [:],
         routeHistory: [RoutePoint] = [],
         totalDistanceMeters: Double = 0,
+        totalElevationGainMeters: Double = 0,
         currentSessionDistanceMeters: Double = 0,
         exploredAreaSquareMeters: Double = 0,
         referenceAreaSquareMeters: Double = ExplorerProgress.defaultReferenceAreaSquareMeters,
@@ -59,6 +115,9 @@ public struct ExplorerProgress: Sendable, Codable, Hashable {
         earnedMedals: [String: EarnedMedalRecord] = [:],
         certificates: [Certificate] = [],
         wishlistLandmarkIDs: Set<String> = [],
+        landmarkNotes: [String: LandmarkNote] = [:],
+        landmarkVisitCounts: [String: Int] = [:],
+        landmarkLastVisitedAt: [String: Date] = [:],
         nextCertificateSequence: Int = 1,
         lastUpdatedAt: Date = Date()
     ) {
@@ -66,6 +125,7 @@ public struct ExplorerProgress: Sendable, Codable, Hashable {
         self.exploredCells = exploredCells
         self.routeHistory = routeHistory
         self.totalDistanceMeters = totalDistanceMeters
+        self.totalElevationGainMeters = max(0, totalElevationGainMeters)
         self.currentSessionDistanceMeters = currentSessionDistanceMeters
         self.exploredAreaSquareMeters = exploredAreaSquareMeters
         self.referenceAreaSquareMeters = max(1.0, referenceAreaSquareMeters)
@@ -73,6 +133,9 @@ public struct ExplorerProgress: Sendable, Codable, Hashable {
         self.earnedMedals = earnedMedals
         self.certificates = certificates
         self.wishlistLandmarkIDs = wishlistLandmarkIDs
+        self.landmarkNotes = landmarkNotes
+        self.landmarkVisitCounts = landmarkVisitCounts
+        self.landmarkLastVisitedAt = landmarkLastVisitedAt
         self.nextCertificateSequence = max(1, nextCertificateSequence)
         self.lastUpdatedAt = lastUpdatedAt
     }
@@ -107,6 +170,20 @@ public struct ExplorerProgress: Sendable, Codable, Hashable {
         exploredCells[key]?.visitCount ?? 0
     }
 
+    /// Number of distinct visits recorded for `landmarkID` (`0` if never unlocked).
+    public func landmarkVisitCount(for landmarkID: String) -> Int {
+        let recorded = landmarkVisitCounts[landmarkID] ?? 0
+        if recorded > 0 {
+            return recorded
+        }
+        return unlockedLandmarks[landmarkID] != nil ? 1 : 0
+    }
+
+    /// Progressive unlock stage for `landmarkID`.
+    public func unlockStage(for landmarkID: String) -> LandmarkUnlockStage {
+        LandmarkUnlockStage(visitCount: landmarkVisitCount(for: landmarkID))
+    }
+
     // MARK: - Codable (encodes exploredCells as a compact array for deterministic JSON)
 
     private enum CodingKeys: String, CodingKey {
@@ -114,6 +191,7 @@ public struct ExplorerProgress: Sendable, Codable, Hashable {
         case exploredCells
         case routeHistory
         case totalDistanceMeters
+        case totalElevationGainMeters
         case currentSessionDistanceMeters
         case exploredAreaSquareMeters
         case referenceAreaSquareMeters
@@ -121,6 +199,9 @@ public struct ExplorerProgress: Sendable, Codable, Hashable {
         case earnedMedals
         case certificates
         case wishlistLandmarkIDs
+        case landmarkNotes
+        case landmarkVisitCounts
+        case landmarkLastVisitedAt
         case nextCertificateSequence
         case lastUpdatedAt
     }
@@ -137,6 +218,7 @@ public struct ExplorerProgress: Sendable, Codable, Hashable {
         self.exploredCells = cellMap
         self.routeHistory = try container.decode([RoutePoint].self, forKey: .routeHistory)
         self.totalDistanceMeters = try container.decode(Double.self, forKey: .totalDistanceMeters)
+        self.totalElevationGainMeters = max(0, try container.decodeIfPresent(Double.self, forKey: .totalElevationGainMeters) ?? 0)
         self.currentSessionDistanceMeters = try container.decode(Double.self, forKey: .currentSessionDistanceMeters)
         self.exploredAreaSquareMeters = try container.decode(Double.self, forKey: .exploredAreaSquareMeters)
         self.referenceAreaSquareMeters = max(1.0, try container.decodeIfPresent(Double.self, forKey: .referenceAreaSquareMeters) ?? Self.defaultReferenceAreaSquareMeters)
@@ -144,6 +226,9 @@ public struct ExplorerProgress: Sendable, Codable, Hashable {
         self.earnedMedals = try container.decode([String: EarnedMedalRecord].self, forKey: .earnedMedals)
         self.certificates = try container.decode([Certificate].self, forKey: .certificates)
         self.wishlistLandmarkIDs = try container.decodeIfPresent(Set<String>.self, forKey: .wishlistLandmarkIDs) ?? []
+        self.landmarkNotes = try container.decodeIfPresent([String: LandmarkNote].self, forKey: .landmarkNotes) ?? [:]
+        self.landmarkVisitCounts = try container.decodeIfPresent([String: Int].self, forKey: .landmarkVisitCounts) ?? [:]
+        self.landmarkLastVisitedAt = try container.decodeIfPresent([String: Date].self, forKey: .landmarkLastVisitedAt) ?? [:]
         self.nextCertificateSequence = max(1, try container.decode(Int.self, forKey: .nextCertificateSequence))
         self.lastUpdatedAt = try container.decode(Date.self, forKey: .lastUpdatedAt)
     }
@@ -159,6 +244,7 @@ public struct ExplorerProgress: Sendable, Codable, Hashable {
         try container.encode(sortedCells, forKey: .exploredCells)
         try container.encode(routeHistory, forKey: .routeHistory)
         try container.encode(totalDistanceMeters, forKey: .totalDistanceMeters)
+        try container.encode(totalElevationGainMeters, forKey: .totalElevationGainMeters)
         try container.encode(currentSessionDistanceMeters, forKey: .currentSessionDistanceMeters)
         try container.encode(exploredAreaSquareMeters, forKey: .exploredAreaSquareMeters)
         try container.encode(referenceAreaSquareMeters, forKey: .referenceAreaSquareMeters)
@@ -166,6 +252,9 @@ public struct ExplorerProgress: Sendable, Codable, Hashable {
         try container.encode(earnedMedals, forKey: .earnedMedals)
         try container.encode(certificates, forKey: .certificates)
         try container.encode(Array(wishlistLandmarkIDs).sorted(), forKey: .wishlistLandmarkIDs)
+        try container.encode(landmarkNotes, forKey: .landmarkNotes)
+        try container.encode(landmarkVisitCounts, forKey: .landmarkVisitCounts)
+        try container.encode(landmarkLastVisitedAt, forKey: .landmarkLastVisitedAt)
         try container.encode(nextCertificateSequence, forKey: .nextCertificateSequence)
         try container.encode(lastUpdatedAt, forKey: .lastUpdatedAt)
     }

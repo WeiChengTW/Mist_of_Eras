@@ -25,6 +25,7 @@ public struct BackupSummary: Sendable, Codable, Hashable {
     public let earnedMedalCount: Int
     public let certificateCount: Int
     public let wishlistCount: Int
+    public let noteCount: Int
     public let checksum: String
 
     public init(progress: ExplorerProgress) {
@@ -36,7 +37,35 @@ public struct BackupSummary: Sendable, Codable, Hashable {
         self.earnedMedalCount = progress.earnedMedals.count
         self.certificateCount = progress.certificates.count
         self.wishlistCount = progress.wishlistLandmarkIDs.count
+        self.noteCount = progress.landmarkNotes.count
         self.checksum = Self.computeChecksum(for: progress)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case explorerName
+        case exploredCellCount
+        case exploredAreaSquareMeters
+        case totalDistanceMeters
+        case unlockedLandmarkCount
+        case earnedMedalCount
+        case certificateCount
+        case wishlistCount
+        case noteCount
+        case checksum
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.explorerName = try container.decode(String.self, forKey: .explorerName)
+        self.exploredCellCount = try container.decode(Int.self, forKey: .exploredCellCount)
+        self.exploredAreaSquareMeters = try container.decode(Double.self, forKey: .exploredAreaSquareMeters)
+        self.totalDistanceMeters = try container.decode(Double.self, forKey: .totalDistanceMeters)
+        self.unlockedLandmarkCount = try container.decode(Int.self, forKey: .unlockedLandmarkCount)
+        self.earnedMedalCount = try container.decode(Int.self, forKey: .earnedMedalCount)
+        self.certificateCount = try container.decode(Int.self, forKey: .certificateCount)
+        self.wishlistCount = try container.decode(Int.self, forKey: .wishlistCount)
+        self.noteCount = try container.decodeIfPresent(Int.self, forKey: .noteCount) ?? 0
+        self.checksum = try container.decode(String.self, forKey: .checksum)
     }
 
     static func computeChecksum(for progress: ExplorerProgress) -> String {
@@ -59,6 +88,9 @@ public struct BackupSummary: Sendable, Codable, Hashable {
         mix(":\(progress.earnedMedals.count)")
         mix(":\(progress.certificates.count)")
         mix(":\(progress.wishlistLandmarkIDs.count)")
+        if !progress.landmarkNotes.isEmpty {
+            mix(":notes=\(progress.landmarkNotes.count)")
+        }
         return String(format: "%016llx", hash)
     }
 }
@@ -286,6 +318,28 @@ public enum BackupManager {
         mergedCertificates.sort { $0.issuedAt < $1.issuedAt }
 
         let mergedWishlist = current.wishlistLandmarkIDs.union(incoming.wishlistLandmarkIDs)
+        var mergedNotes = current.landmarkNotes
+        for (landmarkID, incomingNote) in incoming.landmarkNotes {
+            if let existing = mergedNotes[landmarkID] {
+                if incomingNote.updatedAt >= existing.updatedAt {
+                    mergedNotes[landmarkID] = incomingNote
+                }
+            } else {
+                mergedNotes[landmarkID] = incomingNote
+            }
+        }
+        var mergedLandmarkVisits = current.landmarkVisitCounts
+        for (landmarkID, count) in incoming.landmarkVisitCounts {
+            mergedLandmarkVisits[landmarkID] = max(mergedLandmarkVisits[landmarkID] ?? 0, count)
+        }
+        var mergedLandmarkLastVisited = current.landmarkLastVisitedAt
+        for (landmarkID, date) in incoming.landmarkLastVisitedAt {
+            if let existing = mergedLandmarkLastVisited[landmarkID] {
+                mergedLandmarkLastVisited[landmarkID] = max(existing, date)
+            } else {
+                mergedLandmarkLastVisited[landmarkID] = date
+            }
+        }
         let nextSeq = max(current.nextCertificateSequence, incoming.nextCertificateSequence, mergedCertificates.count + 1)
 
         return ExplorerProgress(
@@ -293,6 +347,7 @@ public enum BackupManager {
             exploredCells: mergedCells,
             routeHistory: mergedRoute,
             totalDistanceMeters: max(current.totalDistanceMeters, incoming.totalDistanceMeters),
+            totalElevationGainMeters: max(current.totalElevationGainMeters, incoming.totalElevationGainMeters),
             currentSessionDistanceMeters: max(current.currentSessionDistanceMeters, incoming.currentSessionDistanceMeters),
             exploredAreaSquareMeters: recomputedArea,
             referenceAreaSquareMeters: current.referenceAreaSquareMeters,
@@ -300,6 +355,9 @@ public enum BackupManager {
             earnedMedals: mergedMedals,
             certificates: mergedCertificates,
             wishlistLandmarkIDs: mergedWishlist,
+            landmarkNotes: mergedNotes,
+            landmarkVisitCounts: mergedLandmarkVisits,
+            landmarkLastVisitedAt: mergedLandmarkLastVisited,
             nextCertificateSequence: nextSeq,
             lastUpdatedAt: max(current.lastUpdatedAt, incoming.lastUpdatedAt)
         )

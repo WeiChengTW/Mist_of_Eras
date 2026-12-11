@@ -71,6 +71,36 @@ public enum HistoricalEra: String, Sendable, Codable, Hashable, CaseIterable, Id
         }
     }
 
+    /// Chronological sorting index for the Era Time-Scrubber (`1...6`).
+    public var chronologicalOrder: Int {
+        switch self {
+        case .prehistoricAndAncient: return 1
+        case .dutchAndSpanish: return 2
+        case .mingQing: return 3
+        case .japaneseEra: return 4
+        case .modernHeritage: return 5
+        case .worldWonders: return 6
+        }
+    }
+
+    /// Concise historical guide text shown when scrubbing eras on the map timeline.
+    public var eraGuideSummary: String {
+        switch self {
+        case .prehistoricAndAncient:
+            return "人類文明曙光與古典石造聖域，奠定城市與民主的精神基石。"
+        case .dutchAndSpanish:
+            return "十七世紀大航海帆影交會臺灣海峽，紅磚稜堡見證東亞海上貿易起點。"
+        case .mingQing:
+            return "清代築城設府、茶葉商街繁榮興盛，奠定今日古城巷弄與城垣脈絡。"
+        case .japaneseEra:
+            return "市區改正與和洋折衷官廳街屋並立，勾勒近代都市天際線與磚石工藝。"
+        case .modernHeritage:
+            return "戰後公共建築群與民主廣場崛起，承載當代公民記憶與文化展演。"
+        case .worldWonders:
+            return "橫跨歐亞與安地斯山巔的世界遺產瑰寶，見證不同文明的建築極致。"
+        }
+    }
+
     /// Suggested SF Symbol icon representing the era.
     public var symbolName: String {
         switch self {

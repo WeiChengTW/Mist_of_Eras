@@ -8,6 +8,8 @@ public struct VirtualRoute: Sendable, Codable, Hashable, Identifiable {
     public let description: String
     public let region: String
     public let waypoints: [GeoCoordinate]
+    /// Optional elevation (meters above sea level) per waypoint.
+    public let waypointAltitudesMeters: [Double]?
     public let estimatedDurationMinutes: Int
     public let isLoop: Bool
 
@@ -18,6 +20,7 @@ public struct VirtualRoute: Sendable, Codable, Hashable, Identifiable {
         description: String,
         region: String,
         waypoints: [GeoCoordinate],
+        waypointAltitudesMeters: [Double]? = nil,
         estimatedDurationMinutes: Int,
         isLoop: Bool = false
     ) {
@@ -27,6 +30,7 @@ public struct VirtualRoute: Sendable, Codable, Hashable, Identifiable {
         self.description = description
         self.region = region
         self.waypoints = waypoints
+        self.waypointAltitudesMeters = waypointAltitudesMeters
         self.estimatedDurationMinutes = estimatedDurationMinutes
         self.isLoop = isLoop
     }
@@ -67,6 +71,7 @@ public enum VirtualRouteCatalog {
             GeoCoordinate(latitude: 25.03480, longitude: 121.51420), // 愛國西路東行
             GeoCoordinate(latitude: 25.03465, longitude: 121.52180)  // 中正紀念堂暨自由廣場
         ],
+        waypointAltitudesMeters: [11.2, 12.6, 13.0, 12.1, 10.5, 11.8, 14.4, 12.9, 13.5, 10.8, 9.4, 11.0, 13.2, 16.5],
         estimatedDurationMinutes: 45,
         isLoop: false
     )
@@ -86,6 +91,7 @@ public enum VirtualRouteCatalog {
             GeoCoordinate(latitude: 25.05580, longitude: 121.50970), // 大稻埕迪化街歷史街區
             GeoCoordinate(latitude: 25.05730, longitude: 121.50945)  // 歸綏街口延續探索
         ],
+        waypointAltitudesMeters: [12.6, 11.4, 10.2, 9.8, 10.9, 12.3],
         estimatedDurationMinutes: 18,
         isLoop: false
     )
@@ -104,6 +110,7 @@ public enum VirtualRouteCatalog {
             GeoCoordinate(latitude: 23.00050, longitude: 120.17000), // 安平路
             GeoCoordinate(latitude: 23.00155, longitude: 120.16065)  // 安平古堡
         ],
+        waypointAltitudesMeters: [9.5, 7.2, 5.4, 6.8, 14.2],
         estimatedDurationMinutes: 50,
         isLoop: false
     )

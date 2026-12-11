@@ -120,7 +120,7 @@ public enum CSVTrackImporter {
     ) throws -> ImportReport {
         let parsed = try parse(csvString, defaultBaseDate: defaultBaseDate)
         let doc = GPXDocument(segments: parsed.segments, warnings: parsed.warnings)
-        return GPXCodec.applyDocument(doc, into: engine)
+        return GPXCodec.applyDocument(doc, into: engine, source: .csvImport)
     }
 
     /// Parses and imports CSV `Data` into `engine`.

@@ -44,7 +44,12 @@ public final class FogOfWarEngine: @unchecked Sendable {
     private var _progress: ExplorerProgress
     private var _pendingTrackBreak: Bool = false
     private var _activeFootprintTiles: Set<FogTileKey> = []
+    private var _activeLandmarkIDs: Set<String> = []
     private var _powerProfile: TrackingPowerProfile = .balanced
+    private var _eraseUndoStack: [ExplorerProgress] = []
+    private var _journeyStartRouteIndex: Int = 0
+    private var _journeyNewlyClearedCount: Int = 0
+    private static let maxEraseUndoCount: Int = 20
     public let landmarks: [HistoricalLandmark]
     public let medals: [Medal]
     public private(set) var configuration: FogConfiguration
@@ -116,6 +121,7 @@ public final class FogOfWarEngine: @unchecked Sendable {
         lock.lock()
         _pendingTrackBreak = true
         _activeFootprintTiles.removeAll(keepingCapacity: true)
+        _activeLandmarkIDs.removeAll(keepingCapacity: true)
         lock.unlock()
     }
 
@@ -127,6 +133,10 @@ public final class FogOfWarEngine: @unchecked Sendable {
         _progress = normalized
         _pendingTrackBreak = true
         _activeFootprintTiles.removeAll(keepingCapacity: true)
+        _activeLandmarkIDs.removeAll(keepingCapacity: true)
+        _eraseUndoStack.removeAll(keepingCapacity: true)
+        _journeyStartRouteIndex = _progress.routeHistory.count
+        _journeyNewlyClearedCount = 0
         lock.unlock()
     }
 
@@ -140,7 +150,313 @@ public final class FogOfWarEngine: @unchecked Sendable {
         )
         _pendingTrackBreak = false
         _activeFootprintTiles.removeAll(keepingCapacity: true)
+        _activeLandmarkIDs.removeAll(keepingCapacity: true)
+        _eraseUndoStack.removeAll(keepingCapacity: true)
+        _journeyStartRouteIndex = 0
+        _journeyNewlyClearedCount = 0
         lock.unlock()
+    }
+
+    /// Starts tracking a fresh live or virtual journey segment for `finalizeCurrentJourney`.
+    public func beginJourney() {
+        lock.lock()
+        _journeyStartRouteIndex = _progress.routeHistory.count
+        _journeyNewlyClearedCount = 0
+        lock.unlock()
+    }
+
+    /// Builds an automatically annotated `JourneyRecord` for the route points accumulated since the last
+    /// `beginJourney()` / `finalizeCurrentJourney()` call, resetting the live buffer afterward.
+    public func finalizeCurrentJourney(
+        title: String? = nil,
+        source: JourneySource = .liveGPS
+    ) -> JourneyRecord? {
+        lock.lock()
+        let startIdx = min(_journeyStartRouteIndex, _progress.routeHistory.count)
+        let points = Array(_progress.routeHistory[startIdx...])
+        let clearedCount = _journeyNewlyClearedCount
+        _journeyStartRouteIndex = _progress.routeHistory.count
+        _journeyNewlyClearedCount = 0
+        lock.unlock()
+
+        guard !points.isEmpty else { return nil }
+        return JourneyAnalyzer.buildJourneyRecord(
+            title: title,
+            source: source,
+            routePoints: points,
+            newlyClearedCellCount: clearedCount,
+            landmarks: landmarks,
+            interpolationStepMeters: configuration.interpolationStepMeters,
+            maxSegmentJumpMeters: configuration.maxTrackJumpMeters
+        )
+    }
+
+    /// Number of separate visits recorded for `landmarkID` (`0` if never visited).
+    public func visitCount(forLandmark landmarkID: String) -> Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return _progress.landmarkVisitCount(for: landmarkID)
+    }
+
+    /// Progressive unlock stage for `landmarkID`.
+    public func unlockStage(forLandmark landmarkID: String) -> LandmarkUnlockStage {
+        lock.lock()
+        defer { lock.unlock() }
+        return _progress.unlockStage(for: landmarkID)
+    }
+
+    /// Returns landmarks optionally filtered by a specific `HistoricalEra`.
+    public func landmarks(in era: HistoricalEra?) -> [HistoricalLandmark] {
+        guard let era else { return landmarks }
+        return landmarks.filter { $0.era == era }
+    }
+
+    /// Saves or updates a personal travel journal note for `landmarkID`.
+    public func saveNote(
+        for landmarkID: String,
+        content: String,
+        mood: String = "🏛️ 感動巡禮",
+        updatedAt: Date = Date()
+    ) {
+        let trimmed = content.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            deleteNote(for: landmarkID)
+            return
+        }
+        lock.lock()
+        _progress.landmarkNotes[landmarkID] = LandmarkNote(
+            landmarkID: landmarkID,
+            content: trimmed,
+            mood: mood,
+            updatedAt: updatedAt
+        )
+        _progress.lastUpdatedAt = updatedAt
+        lock.unlock()
+    }
+
+    /// Deletes any saved travel journal note for `landmarkID`.
+    public func deleteNote(for landmarkID: String) {
+        lock.lock()
+        if _progress.landmarkNotes.removeValue(forKey: landmarkID) != nil {
+            _progress.lastUpdatedAt = Date()
+        }
+        lock.unlock()
+    }
+
+    /// Returns the travel journal note for `landmarkID`, if one exists.
+    public func note(for landmarkID: String) -> LandmarkNote? {
+        lock.lock()
+        defer { lock.unlock() }
+        return _progress.landmarkNotes[landmarkID]
+    }
+
+    /// Returns true if at least one fog-erase operation can be undone.
+    public var canUndoErase: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return !_eraseUndoStack.isEmpty
+    }
+
+    /// Erases explored fog cells and drifted route points within `radiusMeters` of `center`,
+    /// splitting affected route segments and recording an undo snapshot (up to 20 steps).
+    @discardableResult
+    public func eraseFog(around center: GeoCoordinate, radiusMeters: Double) -> FogEraseResult {
+        let radius = max(10.0, radiusMeters)
+
+        lock.lock()
+        defer { lock.unlock() }
+
+        let keysToRemove = _progress.exploredCells.keys.filter {
+            $0.centerCoordinate.distance(to: center) <= radius
+        }
+        let routeIndicesToRemove = _progress.routeHistory.indices.filter {
+            _progress.routeHistory[$0].coordinate.distance(to: center) <= radius
+        }
+
+        if keysToRemove.isEmpty && routeIndicesToRemove.isEmpty {
+            return FogEraseResult(
+                erasedCellCount: 0,
+                erasedRoutePointCount: 0,
+                remainingExploredAreaSquareMeters: _progress.exploredAreaSquareMeters,
+                remainingDistanceMeters: _progress.totalDistanceMeters,
+                canUndo: !_eraseUndoStack.isEmpty
+            )
+        }
+
+        _eraseUndoStack.append(_progress)
+        if _eraseUndoStack.count > Self.maxEraseUndoCount {
+            _eraseUndoStack.removeFirst(_eraseUndoStack.count - Self.maxEraseUndoCount)
+        }
+
+        for key in keysToRemove {
+            _progress.exploredCells.removeValue(forKey: key)
+            _activeFootprintTiles.remove(key)
+        }
+        _progress.exploredAreaSquareMeters = _progress.exploredCells.keys.reduce(0.0) { partial, key in
+            partial + WebMercatorProjection.cellAreaSquareMeters(for: key)
+        }
+
+        if !routeIndicesToRemove.isEmpty {
+            let oldRoute = _progress.routeHistory
+            let removedSet = Set(routeIndicesToRemove)
+            var removedDistance = 0.0
+            var removedElevationGain = 0.0
+
+            for idx in 1..<oldRoute.count {
+                let curr = oldRoute[idx]
+                let prev = oldRoute[idx - 1]
+                guard !curr.startsNewSegment else { continue }
+                if removedSet.contains(idx - 1) || removedSet.contains(idx) {
+                    let segDist = prev.coordinate.distance(to: curr.coordinate)
+                    if segDist <= configuration.maxTrackJumpMeters {
+                        removedDistance += segDist
+                        if let pAlt = prev.altitudeMeters, let cAlt = curr.altitudeMeters {
+                            let gain = cAlt - pAlt
+                            if gain > 0 && gain <= 300.0 {
+                                removedElevationGain += gain
+                            }
+                        }
+                    }
+                }
+            }
+
+            var newRoute: [RoutePoint] = []
+            newRoute.reserveCapacity(max(0, oldRoute.count - removedSet.count))
+            for idx in oldRoute.indices where !removedSet.contains(idx) {
+                let pt = oldRoute[idx]
+                let needsBreak = newRoute.isEmpty || pt.startsNewSegment || removedSet.contains(idx - 1)
+                newRoute.append(
+                    RoutePoint(
+                        id: pt.id,
+                        coordinate: pt.coordinate,
+                        timestamp: pt.timestamp,
+                        horizontalAccuracy: pt.horizontalAccuracy,
+                        startsNewSegment: needsBreak,
+                        altitudeMeters: pt.altitudeMeters,
+                        speedMetersPerSecond: pt.speedMetersPerSecond
+                    )
+                )
+            }
+
+            _progress.routeHistory = newRoute
+            _progress.totalDistanceMeters = max(0.0, _progress.totalDistanceMeters - removedDistance)
+            _progress.totalElevationGainMeters = max(0.0, _progress.totalElevationGainMeters - removedElevationGain)
+
+            if removedSet.contains(oldRoute.count - 1) {
+                _pendingTrackBreak = true
+            }
+        }
+
+        _progress.lastUpdatedAt = Date()
+
+        return FogEraseResult(
+            erasedCellCount: keysToRemove.count,
+            erasedRoutePointCount: routeIndicesToRemove.count,
+            remainingExploredAreaSquareMeters: _progress.exploredAreaSquareMeters,
+            remainingDistanceMeters: _progress.totalDistanceMeters,
+            canUndo: !_eraseUndoStack.isEmpty
+        )
+    }
+
+    /// Restores the exploration state prior to the most recent `eraseFog` operation.
+    @discardableResult
+    public func undoLastErase() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let snapshot = _eraseUndoStack.popLast() else {
+            return false
+        }
+        _progress = snapshot
+        _pendingTrackBreak = true
+        _activeFootprintTiles.removeAll(keepingCapacity: true)
+        return true
+    }
+
+    /// Ranks the most frequently revisited locations, prioritizing nearby historical landmarks.
+    public func topRevisitedHotspots(limit: Int = 5) -> [RevisitHotspot] {
+        guard limit > 0 else { return [] }
+        lock.lock()
+        let cells = Array(_progress.exploredCells.values)
+        lock.unlock()
+
+        guard !cells.isEmpty else { return [] }
+
+        var results: [RevisitHotspot] = []
+        var claimedCellKeys = Set<FogTileKey>()
+
+        // 1. Aggregate visit depth around known historical landmarks first.
+        for landmark in landmarks {
+            let matchRadius = max(landmark.unlockRadiusMeters, 95.0)
+            var matching: [ExploredCell] = []
+            for cell in cells {
+                if cell.key.centerCoordinate.distance(to: landmark.coordinate) <= matchRadius {
+                    matching.append(cell)
+                }
+            }
+            guard !matching.isEmpty else { continue }
+            let peakVisit = matching.map(\.visitCount).max() ?? 1
+            for cell in matching {
+                claimedCellKeys.insert(cell.key)
+            }
+            results.append(
+                RevisitHotspot(
+                    id: "hotspot-landmark-\(landmark.id)",
+                    title: landmark.name,
+                    subtitle: "\(landmark.region) • \(landmark.era.shortTitle)",
+                    landmarkID: landmark.id,
+                    coordinate: landmark.coordinate,
+                    totalVisitCount: peakVisit,
+                    cellCount: matching.count,
+                    depthLevel: VisitDepthLevel(visitCount: peakVisit)
+                )
+            )
+        }
+
+        // 2. Cluster remaining unclaimed cells by highest visit count (120m radius).
+        let remaining = cells
+            .filter { !claimedCellKeys.contains($0.key) }
+            .sorted { $0.visitCount > $1.visitCount }
+
+        for seed in remaining {
+            guard !claimedCellKeys.contains(seed.key) else { continue }
+            let seedCoord = seed.key.centerCoordinate
+            var clusterCount = 0
+            for candidate in remaining where !claimedCellKeys.contains(candidate.key) {
+                if candidate.key.centerCoordinate.distance(to: seedCoord) <= 120.0 {
+                    claimedCellKeys.insert(candidate.key)
+                    clusterCount += 1
+                }
+            }
+            results.append(
+                RevisitHotspot(
+                    id: "hotspot-cell-\(seed.key.x)-\(seed.key.y)",
+                    title: "深度探索熱區",
+                    subtitle: seedCoord.formattedDecimal,
+                    landmarkID: nil,
+                    coordinate: seedCoord,
+                    totalVisitCount: seed.visitCount,
+                    cellCount: max(1, clusterCount),
+                    depthLevel: seed.depthLevel
+                )
+            )
+            if results.count >= limit * 3 {
+                break
+            }
+        }
+
+        return Array(
+            results
+                .sorted { lhs, rhs in
+                    if lhs.totalVisitCount != rhs.totalVisitCount {
+                        return lhs.totalVisitCount > rhs.totalVisitCount
+                    }
+                    if (lhs.landmarkID != nil) != (rhs.landmarkID != nil) {
+                        return lhs.landmarkID != nil
+                    }
+                    return lhs.cellCount > rhs.cellCount
+                }
+                .prefix(limit)
+        )
     }
 
     /// Returns the number of distinct visits recorded for `key` (`0` if unexplored).
@@ -303,7 +619,9 @@ public final class FogOfWarEngine: @unchecked Sendable {
     public func processLocation(
         _ coordinate: GeoCoordinate,
         timestamp: Date = Date(),
-        accuracy: Double? = nil
+        accuracy: Double? = nil,
+        altitudeMeters: Double? = nil,
+        speedMetersPerSecond: Double? = nil
     ) -> FogRevealResult {
         lock.lock()
         defer { lock.unlock() }
@@ -311,17 +629,25 @@ public final class FogOfWarEngine: @unchecked Sendable {
         let isManualBreak = _pendingTrackBreak
         _pendingTrackBreak = false
 
-        let previousCoordinate = _progress.routeHistory.last?.coordinate
+        let previousPoint = _progress.routeHistory.last
         let samplePoints: [GeoCoordinate]
         var addedDistance: Double = 0
+        var addedElevationGain: Double = 0
         let startsNewSegment: Bool
 
-        if !isManualBreak, let prev = previousCoordinate {
-            let segmentDistance = prev.distance(to: coordinate)
+        if !isManualBreak, let prevPoint = previousPoint {
+            let segmentDistance = prevPoint.coordinate.distance(to: coordinate)
             if segmentDistance > 0 && segmentDistance <= configuration.maxTrackJumpMeters {
                 addedDistance = segmentDistance
-                samplePoints = interpolatedPoints(from: prev, to: coordinate)
+                samplePoints = interpolatedPoints(from: prevPoint.coordinate, to: coordinate)
                 startsNewSegment = false
+
+                if let prevAlt = prevPoint.altitudeMeters, let currAlt = altitudeMeters {
+                    let deltaAlt = currAlt - prevAlt
+                    if deltaAlt > 0 && deltaAlt <= 300.0 {
+                        addedElevationGain = deltaAlt
+                    }
+                }
             } else if segmentDistance == 0 {
                 samplePoints = [coordinate]
                 startsNewSegment = false
@@ -341,7 +667,9 @@ public final class FogOfWarEngine: @unchecked Sendable {
                 coordinate: coordinate,
                 timestamp: timestamp,
                 horizontalAccuracy: accuracy,
-                startsNewSegment: startsNewSegment
+                startsNewSegment: startsNewSegment,
+                altitudeMeters: altitudeMeters,
+                speedMetersPerSecond: speedMetersPerSecond
             )
         )
         // Compact older breadcrumbs if long sessions exceed 5,000 points, preserving start, segment breaks, and latest points.
@@ -352,10 +680,13 @@ public final class FogOfWarEngine: @unchecked Sendable {
             for idx in 0..<splitIndex where idx == 0 || idx.isMultiple(of: 2) || _progress.routeHistory[idx].startsNewSegment {
                 compacted.append(_progress.routeHistory[idx])
             }
+            let removedCount = splitIndex - compacted.count
             compacted.append(contentsOf: _progress.routeHistory[splitIndex...])
             _progress.routeHistory = compacted
+            _journeyStartRouteIndex = max(0, _journeyStartRouteIndex - removedCount)
         }
         _progress.totalDistanceMeters += addedDistance
+        _progress.totalElevationGainMeters += addedElevationGain
         _progress.currentSessionDistanceMeters += addedDistance
 
         var newlyCleared: [FogTileKey] = []
@@ -395,18 +726,24 @@ public final class FogOfWarEngine: @unchecked Sendable {
             }
         }
         _activeFootprintTiles = Set(tileKeysInCircle(center: coordinate, radiusMeters: configuration.clearRadiusMeters))
+        _journeyNewlyClearedCount += newlyCleared.count
 
-        // Check landmark unlocks across every interpolated sample point along the path.
+        // Check landmark unlocks and progressive revisits across every interpolated sample point along the path.
         var unlockedNow: [HistoricalLandmark] = []
         var issuedCertificates: [Certificate] = []
 
-        for landmark in landmarks where _progress.unlockedLandmarks[landmark.id] == nil {
-            if let hitPoint = samplePoints.first(where: { $0.distance(to: landmark.coordinate) <= landmark.unlockRadiusMeters }) {
+        for landmark in landmarks {
+            guard let hitPoint = samplePoints.first(where: { $0.distance(to: landmark.coordinate) <= landmark.unlockRadiusMeters }) else {
+                continue
+            }
+            if _progress.unlockedLandmarks[landmark.id] == nil {
                 _progress.unlockedLandmarks[landmark.id] = UnlockedLandmarkRecord(
                     landmarkID: landmark.id,
                     unlockedAt: timestamp,
                     unlockedCoordinate: hitPoint
                 )
+                _progress.landmarkVisitCounts[landmark.id] = 1
+                _progress.landmarkLastVisitedAt[landmark.id] = timestamp
                 unlockedNow.append(landmark)
 
                 let cert = AchievementEvaluator.issueLandmarkCertificate(
@@ -416,8 +753,21 @@ public final class FogOfWarEngine: @unchecked Sendable {
                     timestamp: timestamp
                 )
                 issuedCertificates.append(cert)
+            } else {
+                let leftAndReturned = !_activeLandmarkIDs.contains(landmark.id)
+                let lastVisited = _progress.landmarkLastVisitedAt[landmark.id] ?? .distantPast
+                let cooldownElapsed = timestamp.timeIntervalSince(lastVisited) >= configuration.revisitCooldownSeconds
+                if leftAndReturned || cooldownElapsed {
+                    _progress.landmarkVisitCounts[landmark.id] = max(1, _progress.landmarkVisitCount(for: landmark.id)) + 1
+                    _progress.landmarkLastVisitedAt[landmark.id] = timestamp
+                }
             }
         }
+        _activeLandmarkIDs = Set(
+            landmarks
+                .filter { coordinate.distance(to: $0.coordinate) <= $0.unlockRadiusMeters }
+                .map(\.id)
+        )
 
         let medalEval = AchievementEvaluator.evaluateMedals(
             into: &_progress,

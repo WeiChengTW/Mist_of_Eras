@@ -29,6 +29,8 @@ public struct VirtualPlayerSnapshot: Sendable, Hashable {
     public let totalRouteDistance: Double
     public let routeProgress: Double
     public let waypointIndex: Int
+    public let currentAltitudeMeters: Double
+    public let currentSpeedMetersPerSecond: Double
 
     public init(
         state: VirtualPlayerState,
@@ -43,7 +45,9 @@ public struct VirtualPlayerSnapshot: Sendable, Hashable {
         distanceWalkedOnRoute: Double,
         totalRouteDistance: Double,
         routeProgress: Double,
-        waypointIndex: Int
+        waypointIndex: Int,
+        currentAltitudeMeters: Double = 12.0,
+        currentSpeedMetersPerSecond: Double = 0.0
     ) {
         self.state = state
         self.mode = mode
@@ -58,6 +62,8 @@ public struct VirtualPlayerSnapshot: Sendable, Hashable {
         self.totalRouteDistance = totalRouteDistance
         self.routeProgress = routeProgress
         self.waypointIndex = waypointIndex
+        self.currentAltitudeMeters = currentAltitudeMeters
+        self.currentSpeedMetersPerSecond = currentSpeedMetersPerSecond
     }
 }
 
@@ -78,6 +84,7 @@ public final class VirtualPlayerEngine: @unchecked Sendable {
     private var _distanceWalkedOnRoute: Double = 0
     private var _totalRouteDistance: Double = 0
     private var _freeRoamElapsedSeconds: Double = 0
+    private var _currentAltitudeMeters: Double = 12.0
 
     public init(
         initialRoute: VirtualRoute = VirtualRouteCatalog.taipeiHeritageExpress,
@@ -89,6 +96,7 @@ public final class VirtualPlayerEngine: @unchecked Sendable {
         self._baseMetersPerSecond = max(0.3, baseMetersPerSecond)
         self._speedMultiplier = min(20.0, max(0.5, speedMultiplier))
         self._totalRouteDistance = initialRoute.totalDistanceMeters
+        self._currentAltitudeMeters = initialRoute.waypointAltitudesMeters?.first ?? 12.0
         if initialRoute.waypoints.count >= 2 {
             self._headingDegrees = initialRoute.waypoints[0].bearing(to: initialRoute.waypoints[1])
         }
@@ -137,6 +145,7 @@ public final class VirtualPlayerEngine: @unchecked Sendable {
         _distanceWalkedOnRoute = 0
         _totalRouteDistance = route.totalDistanceMeters
         _currentCoordinate = route.waypoints.first ?? _currentCoordinate
+        _currentAltitudeMeters = route.waypointAltitudesMeters?.first ?? 12.0
         if route.waypoints.count >= 2 {
             _headingDegrees = route.waypoints[0].bearing(to: route.waypoints[1])
         }
@@ -242,7 +251,8 @@ public final class VirtualPlayerEngine: @unchecked Sendable {
         }
     }
 
-    /// Convenience helper that advances simulation by `deltaTime` and feeds the position to `fogEngine`.
+    /// Convenience helper that advances simulation by `deltaTime` and feeds the position,
+    /// altitude, and speed to `fogEngine`.
     @discardableResult
     public func step(
         deltaTime: TimeInterval,
@@ -252,7 +262,13 @@ public final class VirtualPlayerEngine: @unchecked Sendable {
         guard let coordinate = tick(deltaTime: deltaTime) else {
             return nil
         }
-        return fogEngine.processLocation(coordinate, timestamp: timestamp)
+        let snap = snapshot
+        return fogEngine.processLocation(
+            coordinate,
+            timestamp: timestamp,
+            altitudeMeters: snap.currentAltitudeMeters,
+            speedMetersPerSecond: snap.currentSpeedMetersPerSecond
+        )
     }
 
     /// Pre-generates a finite coordinate stream across the current route for deterministic previews or tests.
@@ -282,6 +298,7 @@ public final class VirtualPlayerEngine: @unchecked Sendable {
         _segmentOffsetMeters = 0
         _distanceWalkedOnRoute = 0
         _currentCoordinate = _selectedRoute.waypoints.first ?? _currentCoordinate
+        _currentAltitudeMeters = _selectedRoute.waypointAltitudesMeters?.first ?? 12.0
         if _selectedRoute.waypoints.count >= 2 {
             _headingDegrees = _selectedRoute.waypoints[0].bearing(to: _selectedRoute.waypoints[1])
         }
@@ -289,6 +306,7 @@ public final class VirtualPlayerEngine: @unchecked Sendable {
 
     private func advanceGuidedRouteLocked(byMeters stepMeters: Double) -> GeoCoordinate? {
         let waypoints = _selectedRoute.waypoints
+        let altitudes = _selectedRoute.waypointAltitudesMeters
         guard waypoints.count >= 2 else {
             _state = .completed
             return _currentCoordinate
@@ -302,6 +320,9 @@ public final class VirtualPlayerEngine: @unchecked Sendable {
                     _segmentOffsetMeters = 0
                 } else {
                     _currentCoordinate = waypoints[waypoints.count - 1]
+                    if let lastAlt = altitudes?.last {
+                        _currentAltitudeMeters = lastAlt
+                    }
                     _distanceWalkedOnRoute = _totalRouteDistance
                     _state = .completed
                     return _currentCoordinate
@@ -319,6 +340,13 @@ public final class VirtualPlayerEngine: @unchecked Sendable {
                 let fraction = _segmentOffsetMeters / segmentLength
                 _currentCoordinate = start.interpolated(to: end, fraction: fraction)
                 _headingDegrees = start.bearing(to: end)
+                if let altitudes, _waypointIndex + 1 < altitudes.count {
+                    let startAlt = altitudes[_waypointIndex]
+                    let endAlt = altitudes[_waypointIndex + 1]
+                    _currentAltitudeMeters = startAlt + (endAlt - startAlt) * fraction
+                } else {
+                    _currentAltitudeMeters = 12.0 + 3.0 * sin(_distanceWalkedOnRoute / 250.0)
+                }
                 remaining = 0
             } else {
                 _distanceWalkedOnRoute = min(_totalRouteDistance, _distanceWalkedOnRoute + leftInSegment)
@@ -327,6 +355,9 @@ public final class VirtualPlayerEngine: @unchecked Sendable {
                 _segmentOffsetMeters = 0
                 _currentCoordinate = end
                 _headingDegrees = start.bearing(to: end)
+                if let altitudes, _waypointIndex < altitudes.count {
+                    _currentAltitudeMeters = altitudes[_waypointIndex]
+                }
             }
         }
 
@@ -341,6 +372,7 @@ public final class VirtualPlayerEngine: @unchecked Sendable {
             .truncatingRemainder(dividingBy: 360.0)
         _currentCoordinate = _currentCoordinate.moved(byMeters: stepMeters, bearingDegrees: _headingDegrees)
         _distanceWalkedOnRoute += stepMeters
+        _currentAltitudeMeters = 12.0 + 4.5 * sin(_distanceWalkedOnRoute / 180.0)
         return _currentCoordinate
     }
 
@@ -351,6 +383,7 @@ public final class VirtualPlayerEngine: @unchecked Sendable {
         } else {
             progress = 0
         }
+        let activeSpeed = (_state == .playing) ? (_baseMetersPerSecond * _speedMultiplier) : 0.0
 
         return VirtualPlayerSnapshot(
             state: _state,
@@ -365,7 +398,9 @@ public final class VirtualPlayerEngine: @unchecked Sendable {
             distanceWalkedOnRoute: _distanceWalkedOnRoute,
             totalRouteDistance: _totalRouteDistance,
             routeProgress: progress,
-            waypointIndex: _waypointIndex
+            waypointIndex: _waypointIndex,
+            currentAltitudeMeters: _currentAltitudeMeters,
+            currentSpeedMetersPerSecond: activeSpeed
         )
     }
 }

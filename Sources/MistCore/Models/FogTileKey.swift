@@ -263,3 +263,58 @@ public struct FogRevealResult: Sendable, Hashable {
         self.newlyIssuedCertificates = newlyIssuedCertificates
     }
 }
+
+/// Summary returned after erasing drifted fog cells and route points with the in-app eraser tool.
+public struct FogEraseResult: Sendable, Hashable {
+    public let erasedCellCount: Int
+    public let erasedRoutePointCount: Int
+    public let remainingExploredAreaSquareMeters: Double
+    public let remainingDistanceMeters: Double
+    public let canUndo: Bool
+
+    public init(
+        erasedCellCount: Int,
+        erasedRoutePointCount: Int,
+        remainingExploredAreaSquareMeters: Double,
+        remainingDistanceMeters: Double,
+        canUndo: Bool
+    ) {
+        self.erasedCellCount = erasedCellCount
+        self.erasedRoutePointCount = erasedRoutePointCount
+        self.remainingExploredAreaSquareMeters = remainingExploredAreaSquareMeters
+        self.remainingDistanceMeters = remainingDistanceMeters
+        self.canUndo = canUndo
+    }
+}
+
+/// Ranked frequently-revisited location cluster or landmark area.
+public struct RevisitHotspot: Sendable, Codable, Hashable, Identifiable {
+    public let id: String
+    public let title: String
+    public let subtitle: String
+    public let landmarkID: String?
+    public let coordinate: GeoCoordinate
+    public let totalVisitCount: Int
+    public let cellCount: Int
+    public let depthLevel: VisitDepthLevel
+
+    public init(
+        id: String,
+        title: String,
+        subtitle: String,
+        landmarkID: String?,
+        coordinate: GeoCoordinate,
+        totalVisitCount: Int,
+        cellCount: Int,
+        depthLevel: VisitDepthLevel
+    ) {
+        self.id = id
+        self.title = title
+        self.subtitle = subtitle
+        self.landmarkID = landmarkID
+        self.coordinate = coordinate
+        self.totalVisitCount = totalVisitCount
+        self.cellCount = cellCount
+        self.depthLevel = depthLevel
+    }
+}
