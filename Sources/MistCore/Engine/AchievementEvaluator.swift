@@ -1,0 +1,298 @@
+import Foundation
+
+/// Snapshot combining a `Medal` with the explorer's live unlock and progress state.
+public struct MedalProgressItem: Sendable, Hashable, Identifiable {
+    public var id: String { medal.id }
+    public let medal: Medal
+    public let isUnlocked: Bool
+    public let progressFraction: Double
+    public let earnedAt: Date?
+    public let currentValueText: String
+
+    public init(
+        medal: Medal,
+        isUnlocked: Bool,
+        progressFraction: Double,
+        earnedAt: Date?,
+        currentValueText: String
+    ) {
+        self.medal = medal
+        self.isUnlocked = isUnlocked
+        self.progressFraction = progressFraction
+        self.earnedAt = earnedAt
+        self.currentValueText = currentValueText
+    }
+}
+
+/// Pure evaluator responsible for issuing landmark certificates, checking medal conditions,
+/// sorting achievements, and computing per-medal unlock progress.
+public enum AchievementEvaluator {
+
+    /// Checks whether `medal` is currently satisfied by `progress` against `landmarks`.
+    public static func isSatisfied(
+        _ medal: Medal,
+        progress: ExplorerProgress,
+        landmarks: [HistoricalLandmark]
+    ) -> Bool {
+        switch medal.condition {
+        case .exploredAreaSquareMeters(let targetArea):
+            return progress.exploredAreaSquareMeters >= targetArea
+        case .totalDistanceMeters(let targetDistance):
+            return progress.totalDistanceMeters >= targetDistance
+        case .unlockedLandmarkCount(let targetCount):
+            return progress.unlockedLandmarks.count >= targetCount
+        case .completedEra(let era):
+            let eraLandmarks = landmarks.filter { $0.era == era }
+            guard !eraLandmarks.isEmpty else { return false }
+            return eraLandmarks.allSatisfy { progress.unlockedLandmarks[$0.id] != nil }
+        case .completedRegion(let regionPrefix):
+            let regionLandmarks = landmarks.filter { $0.region.hasPrefix(regionPrefix) || $0.region == regionPrefix }
+            guard !regionLandmarks.isEmpty else { return false }
+            return regionLandmarks.allSatisfy { progress.unlockedLandmarks[$0.id] != nil }
+        case .singleSessionDistanceMeters(let targetDistance):
+            return progress.currentSessionDistanceMeters >= targetDistance
+        case .maxCellVisitCount(let targetVisits):
+            return progress.maxVisitCount >= targetVisits
+        case .revisitedCellCount(let minVisits, let targetCellCount):
+            let matching = progress.exploredCells.values.filter { $0.visitCount >= minVisits }.count
+            return matching >= targetCellCount
+        }
+    }
+
+    /// Computes normalized progress (`0.0...1.0`) toward unlocking `medal`.
+    public static func progressFraction(
+        for medal: Medal,
+        progress: ExplorerProgress,
+        landmarks: [HistoricalLandmark]
+    ) -> Double {
+        if progress.earnedMedals[medal.id] != nil {
+            return 1.0
+        }
+        let raw: Double
+        switch medal.condition {
+        case .exploredAreaSquareMeters(let targetArea):
+            raw = progress.exploredAreaSquareMeters / max(1.0, targetArea)
+        case .totalDistanceMeters(let targetDistance):
+            raw = progress.totalDistanceMeters / max(1.0, targetDistance)
+        case .unlockedLandmarkCount(let targetCount):
+            raw = Double(progress.unlockedLandmarks.count) / Double(max(1, targetCount))
+        case .completedEra(let era):
+            let eraLandmarks = landmarks.filter { $0.era == era }
+            guard !eraLandmarks.isEmpty else { return 0.0 }
+            let unlocked = eraLandmarks.filter { progress.unlockedLandmarks[$0.id] != nil }.count
+            raw = Double(unlocked) / Double(eraLandmarks.count)
+        case .completedRegion(let regionPrefix):
+            let regionLandmarks = landmarks.filter { $0.region.hasPrefix(regionPrefix) || $0.region == regionPrefix }
+            guard !regionLandmarks.isEmpty else { return 0.0 }
+            let unlocked = regionLandmarks.filter { progress.unlockedLandmarks[$0.id] != nil }.count
+            raw = Double(unlocked) / Double(regionLandmarks.count)
+        case .singleSessionDistanceMeters(let targetDistance):
+            raw = progress.currentSessionDistanceMeters / max(1.0, targetDistance)
+        case .maxCellVisitCount(let targetVisits):
+            raw = Double(progress.maxVisitCount) / Double(max(1, targetVisits))
+        case .revisitedCellCount(let minVisits, let targetCellCount):
+            let matching = progress.exploredCells.values.filter { $0.visitCount >= minVisits }.count
+            raw = Double(matching) / Double(max(1, targetCellCount))
+        }
+        return min(1.0, max(0.0, raw))
+    }
+
+    /// Human-readable progress summary string (e.g., `"2 / 3 座"` or `"65%"`).
+    public static func currentValueText(
+        for medal: Medal,
+        progress: ExplorerProgress,
+        landmarks: [HistoricalLandmark]
+    ) -> String {
+        switch medal.condition {
+        case .exploredAreaSquareMeters(let targetArea):
+            let current = Int(progress.exploredAreaSquareMeters.rounded())
+            let target = Int(targetArea.rounded())
+            return "\(current) / \(target) m²"
+        case .totalDistanceMeters(let targetDistance):
+            return String(format: "%.2f / %.2f km", progress.totalDistanceMeters / 1_000.0, targetDistance / 1_000.0)
+        case .unlockedLandmarkCount(let targetCount):
+            return "\(min(progress.unlockedLandmarks.count, targetCount)) / \(targetCount) 座"
+        case .completedEra(let era):
+            let eraLandmarks = landmarks.filter { $0.era == era }
+            let unlocked = eraLandmarks.filter { progress.unlockedLandmarks[$0.id] != nil }.count
+            return "\(unlocked) / \(eraLandmarks.count) 座"
+        case .completedRegion(let regionPrefix):
+            let regionLandmarks = landmarks.filter { $0.region.hasPrefix(regionPrefix) || $0.region == regionPrefix }
+            let unlocked = regionLandmarks.filter { progress.unlockedLandmarks[$0.id] != nil }.count
+            return "\(unlocked) / \(regionLandmarks.count) 座"
+        case .singleSessionDistanceMeters(let targetDistance):
+            return String(format: "%.2f / %.2f km", progress.currentSessionDistanceMeters / 1_000.0, targetDistance / 1_000.0)
+        case .maxCellVisitCount(let targetVisits):
+            return "\(min(progress.maxVisitCount, targetVisits)) / \(targetVisits) 次"
+        case .revisitedCellCount(let minVisits, let targetCellCount):
+            let matching = progress.exploredCells.values.filter { $0.visitCount >= minVisits }.count
+            return "\(min(matching, targetCellCount)) / \(targetCellCount) 格"
+        }
+    }
+
+    /// Builds `MedalProgressItem` entries sorted according to `option`.
+    public static func sortedMedalItems(
+        _ medals: [Medal] = MedalCatalog.all,
+        by option: MedalSortOption,
+        progress: ExplorerProgress,
+        landmarks: [HistoricalLandmark] = LandmarkCatalog.all
+    ) -> [MedalProgressItem] {
+        let items = medals.map { medal -> MedalProgressItem in
+            let earned = progress.earnedMedals[medal.id]
+            let fraction = progressFraction(for: medal, progress: progress, landmarks: landmarks)
+            let valueText = currentValueText(for: medal, progress: progress, landmarks: landmarks)
+            return MedalProgressItem(
+                medal: medal,
+                isUnlocked: earned != nil,
+                progressFraction: fraction,
+                earnedAt: earned?.earnedAt,
+                currentValueText: valueText
+            )
+        }
+
+        return items.sorted { lhs, rhs in
+            switch option {
+            case .completionDescending:
+                if abs(lhs.progressFraction - rhs.progressFraction) > 0.0001 {
+                    return lhs.progressFraction > rhs.progressFraction
+                }
+                if lhs.isUnlocked != rhs.isUnlocked {
+                    return lhs.isUnlocked
+                }
+                return lhs.medal.tier.rank < rhs.medal.tier.rank
+            case .unlockedFirst:
+                if lhs.isUnlocked != rhs.isUnlocked {
+                    return lhs.isUnlocked
+                }
+                if abs(lhs.progressFraction - rhs.progressFraction) > 0.0001 {
+                    return lhs.progressFraction > rhs.progressFraction
+                }
+                return lhs.medal.tier.rank > rhs.medal.tier.rank
+            case .tierDescending:
+                if lhs.medal.tier.rank != rhs.medal.tier.rank {
+                    return lhs.medal.tier.rank > rhs.medal.tier.rank
+                }
+                if lhs.isUnlocked != rhs.isUnlocked {
+                    return lhs.isUnlocked
+                }
+                return lhs.progressFraction > rhs.progressFraction
+            case .category:
+                if lhs.medal.category.sortRank != rhs.medal.category.sortRank {
+                    return lhs.medal.category.sortRank < rhs.medal.category.sortRank
+                }
+                return lhs.medal.tier.rank < rhs.medal.tier.rank
+            }
+        }
+    }
+
+    /// Convenience wrapper returning sorted `Medal`s.
+    public static func sortedMedals(
+        _ medals: [Medal] = MedalCatalog.all,
+        by option: MedalSortOption,
+        progress: ExplorerProgress,
+        landmarks: [HistoricalLandmark] = LandmarkCatalog.all
+    ) -> [Medal] {
+        sortedMedalItems(medals, by: option, progress: progress, landmarks: landmarks).map(\.medal)
+    }
+
+    /// Returns the top `limit` locked medals closest to completion for the main HUD progress bar.
+    public static func topUpcomingMedals(
+        from medals: [Medal] = MedalCatalog.all,
+        progress: ExplorerProgress,
+        landmarks: [HistoricalLandmark] = LandmarkCatalog.all,
+        limit: Int = 2
+    ) -> [MedalProgressItem] {
+        guard limit > 0 else { return [] }
+        let locked = sortedMedalItems(medals, by: .completionDescending, progress: progress, landmarks: landmarks)
+            .filter { !$0.isUnlocked }
+        return Array(locked.prefix(limit))
+    }
+
+    /// Issues an archival certificate for discovering `landmark`, mutating `progress` sequence counter.
+    public static func issueLandmarkCertificate(
+        for landmark: HistoricalLandmark,
+        into progress: inout ExplorerProgress,
+        at coordinate: GeoCoordinate,
+        timestamp: Date
+    ) -> Certificate {
+        let serial = Certificate.makeSerialNumber(sequence: progress.nextCertificateSequence, date: timestamp)
+        progress.nextCertificateSequence += 1
+
+        let sealStyle: SealStyle
+        switch landmark.era {
+        case .prehistoricAndAncient, .worldWonders:
+            sealStyle = .imperialGold
+        case .dutchAndSpanish:
+            sealStyle = .bronzeCompass
+        case .mingQing:
+            sealStyle = .cinnabarClassic
+        case .japaneseEra, .modernHeritage:
+            sealStyle = .verdantHeritage
+        }
+
+        let certificate = Certificate(
+            certificateNumber: serial,
+            kind: .landmarkDiscovery,
+            explorerName: progress.explorerName,
+            title: landmark.certificateTitle,
+            subjectName: landmark.name,
+            landmarkID: landmark.id,
+            medalID: nil,
+            issuedAt: timestamp,
+            coordinate: coordinate,
+            historicalCommentary: "\(landmark.yearBuilt)．\(landmark.summary)",
+            sealStyle: sealStyle
+        )
+        progress.certificates.append(certificate)
+        return certificate
+    }
+
+    /// Evaluates all unearned medals against `progress` and records newly earned medals + certificates.
+    public static func evaluateMedals(
+        into progress: inout ExplorerProgress,
+        landmarks: [HistoricalLandmark],
+        medals: [Medal],
+        triggerCoordinate: GeoCoordinate,
+        timestamp: Date
+    ) -> (medals: [Medal], certificates: [Certificate]) {
+        var newlyEarned: [Medal] = []
+        var issuedCertificates: [Certificate] = []
+
+        for medal in medals {
+            guard progress.earnedMedals[medal.id] == nil else { continue }
+            guard isSatisfied(medal, progress: progress, landmarks: landmarks) else { continue }
+
+            progress.earnedMedals[medal.id] = EarnedMedalRecord(medalID: medal.id, earnedAt: timestamp)
+            newlyEarned.append(medal)
+
+            let serial = Certificate.makeSerialNumber(sequence: progress.nextCertificateSequence, date: timestamp)
+            progress.nextCertificateSequence += 1
+
+            let sealStyle: SealStyle
+            switch medal.tier {
+            case .bronze: sealStyle = .bronzeCompass
+            case .silver: sealStyle = .verdantHeritage
+            case .gold: sealStyle = .cinnabarClassic
+            case .legendary: sealStyle = .imperialGold
+            }
+
+            let certificate = Certificate(
+                certificateNumber: serial,
+                kind: .medalHonor,
+                explorerName: progress.explorerName,
+                title: medal.issuedCertificateTitle,
+                subjectName: "\(medal.tier.displayName)獎章：\(medal.title)",
+                landmarkID: nil,
+                medalID: medal.id,
+                issuedAt: timestamp,
+                coordinate: triggerCoordinate,
+                historicalCommentary: medal.description,
+                sealStyle: sealStyle
+            )
+            progress.certificates.append(certificate)
+            issuedCertificates.append(certificate)
+        }
+
+        return (newlyEarned, issuedCertificates)
+    }
+}

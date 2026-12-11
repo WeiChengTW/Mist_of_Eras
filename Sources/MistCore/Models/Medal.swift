@@ -1,0 +1,317 @@
+import Foundation
+
+/// Rarity and prestige tier of an exploration medal.
+public enum MedalTier: String, Sendable, Codable, Hashable, CaseIterable, Comparable {
+    case bronze
+    case silver
+    case gold
+    case legendary
+
+    public var rank: Int {
+        switch self {
+        case .bronze: return 1
+        case .silver: return 2
+        case .gold: return 3
+        case .legendary: return 4
+        }
+    }
+
+    public static func < (lhs: MedalTier, rhs: MedalTier) -> Bool {
+        lhs.rank < rhs.rank
+    }
+
+    public var displayName: String {
+        switch self {
+        case .bronze: return "青銅"
+        case .silver: return "白銀"
+        case .gold: return "黃金"
+        case .legendary: return "傳奇"
+        }
+    }
+
+    public var accentHex: String {
+        switch self {
+        case .bronze: return "#B87333"
+        case .silver: return "#C0C7D0"
+        case .gold: return "#E0B341"
+        case .legendary: return "#D4523B"
+        }
+    }
+
+    public var symbolName: String {
+        switch self {
+        case .bronze: return "medal"
+        case .silver: return "medal.fill"
+        case .gold: return "crown.fill"
+        case .legendary: return "sparkles"
+        }
+    }
+}
+
+/// Thematic grouping for filtering and sorting medals.
+public enum MedalCategory: String, Sendable, Codable, Hashable, CaseIterable, Identifiable {
+    case exploration
+    case landmarks
+    case distance
+    case revisit
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .exploration: return "迷霧探索"
+        case .landmarks: return "遺跡巡禮"
+        case .distance: return "行腳里程"
+        case .revisit: return "重訪深耕"
+        }
+    }
+
+    public var sortRank: Int {
+        switch self {
+        case .exploration: return 0
+        case .landmarks: return 1
+        case .distance: return 2
+        case .revisit: return 3
+        }
+    }
+}
+
+/// Sorting strategies for displaying medals in the achievements gallery.
+public enum MedalSortOption: String, Sendable, Codable, Hashable, CaseIterable, Identifiable {
+    case completionDescending
+    case unlockedFirst
+    case tierDescending
+    case category
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .completionDescending: return "完成度高→低"
+        case .unlockedFirst: return "已解鎖優先"
+        case .tierDescending: return "稀有度優先"
+        case .category: return "依分類檢視"
+        }
+    }
+}
+
+/// Deterministic condition required to unlock a `Medal`.
+public enum MedalCondition: Sendable, Codable, Hashable {
+    case exploredAreaSquareMeters(Double)
+    case totalDistanceMeters(Double)
+    case unlockedLandmarkCount(Int)
+    case completedEra(HistoricalEra)
+    case completedRegion(String)
+    case singleSessionDistanceMeters(Double)
+    case maxCellVisitCount(Int)
+    case revisitedCellCount(minVisits: Int, cellCount: Int)
+
+    /// Default category derived from this condition.
+    public var defaultCategory: MedalCategory {
+        switch self {
+        case .exploredAreaSquareMeters: return .exploration
+        case .totalDistanceMeters, .singleSessionDistanceMeters: return .distance
+        case .unlockedLandmarkCount, .completedEra, .completedRegion: return .landmarks
+        case .maxCellVisitCount, .revisitedCellCount: return .revisit
+        }
+    }
+
+    /// Traditional Chinese description of the unlock requirement.
+    public var requirementText: String {
+        switch self {
+        case .exploredAreaSquareMeters(let area):
+            if area >= 1_000_000 {
+                return String(format: "探索面積達 %.2f 平方公里", area / 1_000_000.0)
+            } else {
+                return String(format: "消除迷霧面積達 %.0f 平方公尺", area)
+            }
+        case .totalDistanceMeters(let distance):
+            if distance >= 1_000 {
+                return String(format: "累計探索里程達 %.1f 公里", distance / 1_000.0)
+            } else {
+                return String(format: "累計探索里程達 %.0f 公尺", distance)
+            }
+        case .unlockedLandmarkCount(let count):
+            return "解鎖 \(count) 座歷史遺跡"
+        case .completedEra(let era):
+            return "完成「\(era.displayName)」時代全遺跡巡禮"
+        case .completedRegion(let regionPrefix):
+            return "完成「\(regionPrefix)」地區所有已知古蹟探索"
+        case .singleSessionDistanceMeters(let distance):
+            if distance >= 1_000 {
+                return String(format: "單次出征里程達 %.1f 公里", distance / 1_000.0)
+            } else {
+                return String(format: "單次出征里程達 %.0f 公尺", distance)
+            }
+        case .maxCellVisitCount(let targetVisits):
+            return "任一網格重訪次數達 \(targetVisits) 次"
+        case .revisitedCellCount(let minVisits, let cellCount):
+            return "累計 \(cellCount) 個網格重訪達 \(minVisits) 次以上"
+        }
+    }
+}
+
+/// An honor medal awarded for exploration milestones and thematic heritage collections.
+public struct Medal: Sendable, Codable, Hashable, Identifiable {
+    public let id: String
+    public let title: String
+    public let subtitle: String
+    public let description: String
+    public let tier: MedalTier
+    public let category: MedalCategory
+    public let condition: MedalCondition
+    public let iconName: String
+    public let issuedCertificateTitle: String
+
+    public init(
+        id: String,
+        title: String,
+        subtitle: String,
+        description: String,
+        tier: MedalTier,
+        category: MedalCategory? = nil,
+        condition: MedalCondition,
+        iconName: String,
+        issuedCertificateTitle: String
+    ) {
+        self.id = id
+        self.title = title
+        self.subtitle = subtitle
+        self.description = description
+        self.tier = tier
+        self.category = category ?? condition.defaultCategory
+        self.condition = condition
+        self.iconName = iconName
+        self.issuedCertificateTitle = issuedCertificateTitle
+    }
+}
+
+/// Built-in catalog of exploration medals spanning bronze to legendary tiers.
+public enum MedalCatalog {
+    public static let all: [Medal] = [
+        Medal(
+            id: "medal-first-mist-cleared",
+            title: "初試羅盤",
+            subtitle: "踏出驅散時代迷霧的第一步",
+            description: "首次親身走入未知地圖並消除超過 10,000 平方公尺的歷史迷霧，正式啟程成為時代行者。",
+            tier: .bronze,
+            condition: .exploredAreaSquareMeters(10_000),
+            iconName: "safari.fill",
+            issuedCertificateTitle: "時代行者初階授證"
+        ),
+        Medal(
+            id: "medal-first-landmark",
+            title: "古蹟尋蹤者",
+            subtitle: "首次在迷霧深處喚醒歷史地標",
+            description: "成功進入並解鎖你的第一座歷史遺跡，讓塵封歲月重新顯現於製圖卷軸之上。",
+            tier: .bronze,
+            condition: .unlockedLandmarkCount(1),
+            iconName: "mappin.and.ellipse",
+            issuedCertificateTitle: "初遇古蹟歷史見證書"
+        ),
+        Medal(
+            id: "medal-one-kilometer-stride",
+            title: "街巷行腳人",
+            subtitle: "用雙腳丈量城市歷史紋理",
+            description: "累計探索步行或慢跑里程突破 1 公里，記錄屬於自己的行旅足跡。",
+            tier: .bronze,
+            condition: .totalDistanceMeters(1_000),
+            iconName: "figure.walk",
+            issuedCertificateTitle: "千里行腳起步獎狀"
+        ),
+        Medal(
+            id: "medal-single-expedition-1500",
+            title: "不倦遠征隊",
+            subtitle: "單次長距離巡行不停歇",
+            description: "在單次探索旅程中持續移動達 1.5 公里，保持穩健的踏查節奏。",
+            tier: .silver,
+            condition: .singleSessionDistanceMeters(1_500),
+            iconName: "figure.run",
+            issuedCertificateTitle: "耐力遠征榮譽獎狀"
+        ),
+        Medal(
+            id: "medal-three-landmarks",
+            title: "史冊蒐藏家",
+            subtitle: "串聯多處跨時代的空間記憶",
+            description: "累計解鎖 3 座歷史遺跡，拼湊出城市過往的多重時代切面。",
+            tier: .silver,
+            condition: .unlockedLandmarkCount(3),
+            iconName: "books.vertical.fill",
+            issuedCertificateTitle: "三蹟連珠史冊收藏認證"
+        ),
+        Medal(
+            id: "medal-cartographer-area-100k",
+            title: "白銀製圖師",
+            subtitle: "重繪十萬平方公尺的清晰疆域",
+            description: "累計消除迷霧面積達 100,000 平方公尺，你的製圖羊皮卷已日漸清晰。",
+            tier: .silver,
+            condition: .exploredAreaSquareMeters(100_000),
+            iconName: "map.fill",
+            issuedCertificateTitle: "白銀製圖師授勳證書"
+        ),
+        Medal(
+            id: "medal-five-kilometers",
+            title: "五里長征者",
+            subtitle: "跨越城區與河岸的歷史長旅",
+            description: "累計探索距離突破 5 公里，從古城門到現代廣場皆留下足跡。",
+            tier: .gold,
+            condition: .totalDistanceMeters(5_000),
+            iconName: "road.lanes",
+            issuedCertificateTitle: "五里長征黃金功勳狀"
+        ),
+        Medal(
+            id: "medal-ming-qing-master",
+            title: "明清風華典藏家",
+            subtitle: "走遍全數清代城門與老街商脈",
+            description: "成功解鎖目錄中所有「明清史蹟」時代的歷史遺跡，完整見證府城風華。",
+            tier: .gold,
+            condition: .completedEra(.mingQing),
+            iconName: "building.columns.fill",
+            issuedCertificateTitle: "明清史蹟全覽宗師認證"
+        ),
+        Medal(
+            id: "medal-taipei-guardian",
+            title: "臺北城垣守護者",
+            subtitle: "完整踏查臺北地區全部經典史蹟",
+            description: "解鎖所有位於「臺北市」的歷史遺跡，從北門承恩門到自由廣場無一遺漏。",
+            tier: .gold,
+            condition: .completedRegion("臺北市"),
+            iconName: "shield.checkered",
+            issuedCertificateTitle: "臺北城垣全境踏查金璽狀"
+        ),
+        Medal(
+            id: "medal-era-legend",
+            title: "時代大航海家",
+            subtitle: "跨越八座歷史名勝與廣袤迷霧",
+            description: "解鎖至少 8 座歷史遺跡，成為足以載入時代迷霧編年史的傳奇探索者。",
+            tier: .legendary,
+            condition: .unlockedLandmarkCount(8),
+            iconName: "crown.fill",
+            issuedCertificateTitle: "時代迷霧傳奇大航海家金榜"
+        ),
+        Medal(
+            id: "medal-familiar-paths",
+            title: "街巷熟門熟路",
+            subtitle: "重返記憶裡的古道與老街",
+            description: "重複走訪曾經踏查的街廓，累計有 10 個網格重訪達 3 次以上，為地圖染上熟悉光澤。",
+            tier: .silver,
+            condition: .revisitedCellCount(minVisits: 3, cellCount: 10),
+            iconName: "arrow.triangle.2.circlepath.circle.fill",
+            issuedCertificateTitle: "熟門熟路重訪探索認證"
+        ),
+        Medal(
+            id: "medal-revisit-master",
+            title: "時光重訪達人",
+            subtitle: "在同一歷史地帶留下傳奇常客足跡",
+            description: "於任一歷史地點或日常路徑反覆踏查累積達 8 次，成為名副其實的傳奇常客。",
+            tier: .gold,
+            condition: .maxCellVisitCount(8),
+            iconName: "flame.fill",
+            issuedCertificateTitle: "時光重訪達人榮譽狀"
+        )
+    ]
+
+    public static func medal(id: String) -> Medal? {
+        all.first { $0.id == id }
+    }
+}
