@@ -1,13 +1,22 @@
 import SwiftUI
 import MistCore
 
-/// 獎章與獎狀館（克制博物館風：單層平面卡片、單主題強調色、完整 Dynamic Type）
+/// 獎章、獎狀與足跡護照館（克制博物館風：頂部探索特展入口＋典藏室、三段切換獎章／獎狀／足跡護照、單層平面卡片與 Dynamic Type）
 public struct AchievementsView: View {
     public enum SectionTab: String, CaseIterable, Identifiable {
         case medals = "榮譽獎章"
         case certificates = "典藏獎狀"
+        case passport = "足跡護照"
 
         public var id: String { rawValue }
+
+        var iconName: String {
+            switch self {
+            case .medals: return "medal.fill"
+            case .certificates: return "scroll.fill"
+            case .passport: return "globe.asia.australia.fill"
+            }
+        }
     }
 
     @Environment(\.mistPalette) private var palette
@@ -15,21 +24,34 @@ public struct AchievementsView: View {
     let progress: ExplorerProgress
     let landmarks: [HistoricalLandmark]
     let medals: [Medal]
+    let recapEntries: [RecapPeriodEntry]
+    let hasUnreadRecap: Bool
     let onSelectCertificate: (Certificate) -> Void
+    let onOpenRecap: ((RecapPeriodEntry) -> Void)?
+    let onFlyToCoordinate: ((GeoCoordinate) -> Void)?
 
     @State private var selectedSection: SectionTab = .medals
     @State private var sortOption: MedalSortOption = .completionDescending
+    @State private var isArchiveExpanded: Bool = false
 
     public init(
         progress: ExplorerProgress,
         landmarks: [HistoricalLandmark],
         medals: [Medal],
-        onSelectCertificate: @escaping (Certificate) -> Void
+        recapEntries: [RecapPeriodEntry] = [],
+        hasUnreadRecap: Bool = false,
+        onSelectCertificate: @escaping (Certificate) -> Void,
+        onOpenRecap: ((RecapPeriodEntry) -> Void)? = nil,
+        onFlyToCoordinate: ((GeoCoordinate) -> Void)? = nil
     ) {
         self.progress = progress
         self.landmarks = landmarks
         self.medals = medals
+        self.recapEntries = recapEntries
+        self.hasUnreadRecap = hasUnreadRecap
         self.onSelectCertificate = onSelectCertificate
+        self.onOpenRecap = onOpenRecap
+        self.onFlyToCoordinate = onFlyToCoordinate
     }
 
     private static let shortDateFormatter: DateFormatter = {
@@ -50,6 +72,15 @@ public struct AchievementsView: View {
         }
     }
 
+    private var featuredRecapEntry: RecapPeriodEntry? {
+        recapEntries.first(where: { $0.summary.isEligible }) ?? recapEntries.first
+    }
+
+    private var archiveRecapEntries: [RecapPeriodEntry] {
+        guard let featured = featuredRecapEntry else { return [] }
+        return recapEntries.filter { $0.id != featured.id && $0.summary.isEligible }
+    }
+
     public var body: some View {
         NavigationStack {
             ZStack {
@@ -57,6 +88,10 @@ public struct AchievementsView: View {
 
                 ScrollView {
                     VStack(spacing: Space.l) {
+                        if let featured = featuredRecapEntry {
+                            exhibitionEntranceSection(featured: featured)
+                        }
+
                         explorerHonorsBanner
                         sectionPicker
 
@@ -65,6 +100,11 @@ public struct AchievementsView: View {
                             medalsSection
                         case .certificates:
                             certificatesSection
+                        case .passport:
+                            FootprintPassportView(
+                                progress: progress,
+                                onFlyToCoordinate: onFlyToCoordinate
+                            )
                         }
                     }
                     .padding(.horizontal, Space.l)
@@ -72,9 +112,128 @@ public struct AchievementsView: View {
                     .padding(.bottom, 108)
                 }
             }
-            .navigationTitle("獎章與獎狀館")
+            .navigationTitle("獎章與護照館")
             .navigationBarTitleDisplayMode(.large)
             .toolbarColorScheme(palette.isDark ? .dark : .light, for: .navigationBar)
+        }
+    }
+
+    // MARK: - Exhibition Entrance & Archive Room
+
+    private func exhibitionEntranceSection(featured: RecapPeriodEntry) -> some View {
+        let eligible = featured.summary.isEligible
+        let remaining = max(0, 3 - featured.summary.journeyCount)
+
+        return VStack(alignment: .leading, spacing: Space.m) {
+            Button {
+                if eligible {
+                    onOpenRecap?(featured)
+                }
+            } label: {
+                VStack(alignment: .leading, spacing: Space.m) {
+                    HStack(spacing: Space.s) {
+                        Image(systemName: "building.columns.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(palette.accent)
+                        Text(eligible ? "探索特展 · 已開幕" : "探索特展 · 籌備中")
+                            .font(MistType.caption.weight(.semibold))
+                            .foregroundStyle(palette.accent)
+                        if eligible && hasUnreadRecap {
+                            Circle()
+                                .fill(palette.sealColor)
+                                .frame(width: 7, height: 7)
+                                .accessibilityLabel("有未閱讀的新一期特展")
+                        }
+                        Spacer()
+                        if eligible {
+                            Image(systemName: "chevron.right")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(palette.accent)
+                        }
+                    }
+
+                    Text(featured.summary.periodLabel)
+                        .font(MistType.title)
+                        .foregroundStyle(palette.primaryText)
+
+                    if eligible {
+                        Text("本期共完成 \(featured.summary.journeyCount) 趟真實探索，點此漫步 11 展廳年度／季度特展與 9:16 典藏海報。")
+                            .font(MistType.body)
+                            .foregroundStyle(palette.secondaryText)
+                            .multilineTextAlignment(.leading)
+                    } else {
+                        Text("再完成 \(remaining) 趟真實探索（GPS 或匯入軌跡）即可開展本期特展。")
+                            .font(MistType.body)
+                            .foregroundStyle(palette.secondaryText)
+                            .multilineTextAlignment(.leading)
+                    }
+                }
+                .padding(Space.l)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(palette.surface))
+                .overlay(
+                    RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                        .strokeBorder(eligible ? palette.accent.opacity(0.45) : palette.subtleBorder, lineWidth: eligible ? 1 : 0.5)
+                )
+            }
+            .buttonStyle(.plain)
+            .disabled(!eligible)
+            .accessibilityIdentifier("achievements_recap_entrance_card")
+
+            if !archiveRecapEntries.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    Button {
+                        MistTheme.Haptics.lightTap()
+                        withAnimation(.snappy(duration: 0.24)) {
+                            isArchiveExpanded.toggle()
+                        }
+                    } label: {
+                        HStack {
+                            Text("特展典藏室（過去 \(archiveRecapEntries.count) 期）")
+                                .font(MistType.caption.weight(.semibold))
+                                .foregroundStyle(palette.secondaryText)
+                            Spacer()
+                            Image(systemName: isArchiveExpanded ? "chevron.up" : "chevron.down")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(palette.mutedText)
+                        }
+                        .padding(.vertical, Space.m)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("展開或收合特展典藏室")
+
+                    if isArchiveExpanded {
+                        ForEach(archiveRecapEntries) { entry in
+                            Divider().overlay(palette.subtleBorder)
+                            Button {
+                                onOpenRecap?(entry)
+                            } label: {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(entry.summary.periodLabel)
+                                            .font(MistType.body.weight(.medium))
+                                            .foregroundStyle(palette.primaryText)
+                                        Text("\(entry.summary.journeyCount) 趟旅程 · \(String(format: "%.1f km", entry.summary.totalDistanceMeters / 1_000.0))")
+                                            .font(MistType.caption)
+                                            .foregroundStyle(palette.mutedText)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "chevron.right")
+                                        .font(.caption)
+                                        .foregroundStyle(palette.accent)
+                                }
+                                .padding(.vertical, Space.m)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .padding(.horizontal, Space.l)
+                .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(palette.surface))
+                .overlay(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(palette.subtleBorder, lineWidth: 0.5))
+            }
         }
     }
 
@@ -111,7 +270,7 @@ public struct AchievementsView: View {
                     Circle()
                         .fill(palette.secondaryAccent)
                         .frame(width: 6, height: 6)
-                    Text("\(progress.earnedMedals.count) / \(medals.count) 枚獎章")
+                    Text("\(progress.earnedMedals.count)/\(medals.count) 獎章")
                         .font(MistType.metricCompact)
                         .foregroundStyle(palette.primaryText)
                 }
@@ -120,13 +279,24 @@ public struct AchievementsView: View {
                     Image(systemName: "scroll.fill")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(palette.accent)
-                    Text("\(progress.certificates.count) 張認證獎狀")
+                    Text("\(progress.certificates.count) 獎狀")
+                        .font(MistType.metricCompact)
+                        .foregroundStyle(palette.secondaryText)
+                }
+
+                HStack(spacing: Space.xs) {
+                    Image(systemName: "globe.asia.australia.fill")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(palette.accent)
+                    Text("\(progress.visitedCountryCount) 國")
                         .font(MistType.metricCompact)
                         .foregroundStyle(palette.secondaryText)
                 }
 
                 Spacer(minLength: 0)
             }
+            .lineLimit(1)
+            .minimumScaleFactor(0.85)
         }
         .padding(Space.l)
         .background(
@@ -139,7 +309,7 @@ public struct AchievementsView: View {
         )
     }
 
-    // MARK: - Section Switcher
+    // MARK: - Section Switcher (Medals / Certificates / Footprint Passport)
 
     private var sectionPicker: some View {
         HStack(spacing: Space.xs) {
@@ -152,21 +322,12 @@ public struct AchievementsView: View {
                     }
                 } label: {
                     HStack(spacing: Space.xs) {
-                        Image(systemName: tab == .medals ? "medal.fill" : "scroll.fill")
+                        Image(systemName: tab.iconName)
                             .font(.caption.weight(.semibold))
                         Text(tab.rawValue)
-                            .font(MistType.headline)
+                            .font(MistType.caption.weight(isSelected ? .semibold : .medium))
                             .lineLimit(1)
-                            .minimumScaleFactor(0.85)
-                        Text(tab == .medals ? "\(progress.earnedMedals.count)" : "\(progress.certificates.count)")
-                            .font(MistType.metricCompact)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(
-                                Capsule().fill(
-                                    isSelected ? palette.accent.opacity(0.16) : palette.elevatedSurface
-                                )
-                            )
+                            .minimumScaleFactor(0.8)
                     }
                     .foregroundStyle(isSelected ? palette.accent : palette.secondaryText)
                     .frame(maxWidth: .infinity)
@@ -177,7 +338,7 @@ public struct AchievementsView: View {
                     )
                 }
                 .buttonStyle(.plain)
-                .accessibilityIdentifier(tab == .medals ? "achievements_tab_medals" : "achievements_tab_certificates")
+                .accessibilityIdentifier("achievements_tab_\(tabIdentifier(tab))")
             }
         }
         .padding(Space.xs)
@@ -189,6 +350,14 @@ public struct AchievementsView: View {
             RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
                 .strokeBorder(palette.subtleBorder, lineWidth: 0.5)
         )
+    }
+
+    private func tabIdentifier(_ tab: SectionTab) -> String {
+        switch tab {
+        case .medals: return "medals"
+        case .certificates: return "certificates"
+        case .passport: return "passport"
+        }
     }
 
     // MARK: - Medals Grid

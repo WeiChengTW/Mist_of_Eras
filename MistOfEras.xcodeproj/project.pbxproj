@@ -52,11 +52,13 @@
 		50C519AE458676680AABD351 /* CertificateDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F959A65118E2AA7F8BA49A88 /* CertificateDetailView.swift */; };
 		3F902B6A6B2F5D455AE59567 /* DataManagementSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 622ACF66CE3975DA11736156 /* DataManagementSheet.swift */; };
 		7E16F7A48BFA32E8D1C80875 /* ExploreView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E29B0226E26A1302D54E10E8 /* ExploreView.swift */; };
+		8A1B2C3D4E5F6A7B8C9D0E07 /* FootprintPassportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0E17 /* FootprintPassportView.swift */; };
 		84D556275A60B96F539D9380 /* HeritageAtlasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 070F52B340C9F6A89E122742 /* HeritageAtlasView.swift */; };
 		DAD475D17BB2178E6EA2E952 /* JourneysHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 634BD6B499DB48656E065573 /* JourneysHistoryView.swift */; };
 		5A9337940D88C10527F1DA54 /* LandmarkStorySheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 230B90571DBFDB079A0FAAD7 /* LandmarkStorySheet.swift */; };
 		1A4AE3B63B98F2537F3DE05A /* LandmarkUnlockOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C7A6DD18FD1D8808A722A3A /* LandmarkUnlockOverlay.swift */; };
 		B94BC873F6A680ED36ACEB2A /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD3BD2F7CEC65EF5DFAD80AF /* MainTabView.swift */; };
+		8A1B2C3D4E5F6A7B8C9D0E08 /* RecapExhibitionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0E18 /* RecapExhibitionView.swift */; };
 		8A4B70851460A3B5D05C2F48 /* RegionStatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF7599C42BCEA85AEC3B045F /* RegionStatsView.swift */; };
 		AA845AB7A473833AD9590635 /* ThemeStudioView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7DA6EDFB973E96B7DBBFC23 /* ThemeStudioView.swift */; };
 		9FDAB620A2D6BEF4DC1F9E80 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 27C99B137E486904634496A4 /* Assets.xcassets */; };
@@ -131,11 +133,13 @@
 		F959A65118E2AA7F8BA49A88 /* CertificateDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "CertificateDetailView.swift"; path = "App/UI/Views/CertificateDetailView.swift"; sourceTree = SOURCE_ROOT; };
 		622ACF66CE3975DA11736156 /* DataManagementSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "DataManagementSheet.swift"; path = "App/UI/Views/DataManagementSheet.swift"; sourceTree = SOURCE_ROOT; };
 		E29B0226E26A1302D54E10E8 /* ExploreView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ExploreView.swift"; path = "App/UI/Views/ExploreView.swift"; sourceTree = SOURCE_ROOT; };
+		8A1B2C3D4E5F6A7B8C9D0E17 /* FootprintPassportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "FootprintPassportView.swift"; path = "App/UI/Views/FootprintPassportView.swift"; sourceTree = SOURCE_ROOT; };
 		070F52B340C9F6A89E122742 /* HeritageAtlasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "HeritageAtlasView.swift"; path = "App/UI/Views/HeritageAtlasView.swift"; sourceTree = SOURCE_ROOT; };
 		634BD6B499DB48656E065573 /* JourneysHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "JourneysHistoryView.swift"; path = "App/UI/Views/JourneysHistoryView.swift"; sourceTree = SOURCE_ROOT; };
 		230B90571DBFDB079A0FAAD7 /* LandmarkStorySheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LandmarkStorySheet.swift"; path = "App/UI/Views/LandmarkStorySheet.swift"; sourceTree = SOURCE_ROOT; };
 		6C7A6DD18FD1D8808A722A3A /* LandmarkUnlockOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LandmarkUnlockOverlay.swift"; path = "App/UI/Views/LandmarkUnlockOverlay.swift"; sourceTree = SOURCE_ROOT; };
 		DD3BD2F7CEC65EF5DFAD80AF /* MainTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MainTabView.swift"; path = "App/UI/Views/MainTabView.swift"; sourceTree = SOURCE_ROOT; };
+		8A1B2C3D4E5F6A7B8C9D0E18 /* RecapExhibitionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "RecapExhibitionView.swift"; path = "App/UI/Views/RecapExhibitionView.swift"; sourceTree = SOURCE_ROOT; };
 		DF7599C42BCEA85AEC3B045F /* RegionStatsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "RegionStatsView.swift"; path = "App/UI/Views/RegionStatsView.swift"; sourceTree = SOURCE_ROOT; };
 		A7DA6EDFB973E96B7DBBFC23 /* ThemeStudioView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ThemeStudioView.swift"; path = "App/UI/Views/ThemeStudioView.swift"; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
@@ -358,11 +362,13 @@
 				F959A65118E2AA7F8BA49A88 /* CertificateDetailView.swift */,
 				622ACF66CE3975DA11736156 /* DataManagementSheet.swift */,
 				E29B0226E26A1302D54E10E8 /* ExploreView.swift */,
+				8A1B2C3D4E5F6A7B8C9D0E17 /* FootprintPassportView.swift */,
 				070F52B340C9F6A89E122742 /* HeritageAtlasView.swift */,
 				634BD6B499DB48656E065573 /* JourneysHistoryView.swift */,
 				230B90571DBFDB079A0FAAD7 /* LandmarkStorySheet.swift */,
 				6C7A6DD18FD1D8808A722A3A /* LandmarkUnlockOverlay.swift */,
 				DD3BD2F7CEC65EF5DFAD80AF /* MainTabView.swift */,
+				8A1B2C3D4E5F6A7B8C9D0E18 /* RecapExhibitionView.swift */,
 				DF7599C42BCEA85AEC3B045F /* RegionStatsView.swift */,
 				A7DA6EDFB973E96B7DBBFC23 /* ThemeStudioView.swift */,
 			);
@@ -516,11 +522,13 @@
 				50C519AE458676680AABD351 /* CertificateDetailView.swift in Sources */,
 				3F902B6A6B2F5D455AE59567 /* DataManagementSheet.swift in Sources */,
 				7E16F7A48BFA32E8D1C80875 /* ExploreView.swift in Sources */,
+				8A1B2C3D4E5F6A7B8C9D0E07 /* FootprintPassportView.swift in Sources */,
 				84D556275A60B96F539D9380 /* HeritageAtlasView.swift in Sources */,
 				DAD475D17BB2178E6EA2E952 /* JourneysHistoryView.swift in Sources */,
 				5A9337940D88C10527F1DA54 /* LandmarkStorySheet.swift in Sources */,
 				1A4AE3B63B98F2537F3DE05A /* LandmarkUnlockOverlay.swift in Sources */,
 				B94BC873F6A680ED36ACEB2A /* MainTabView.swift in Sources */,
+				8A1B2C3D4E5F6A7B8C9D0E08 /* RecapExhibitionView.swift in Sources */,
 				8A4B70851460A3B5D05C2F48 /* RegionStatsView.swift in Sources */,
 				AA845AB7A473833AD9590635 /* ThemeStudioView.swift in Sources */,
 			);

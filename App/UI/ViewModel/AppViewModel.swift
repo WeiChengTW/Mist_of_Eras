@@ -3,6 +3,7 @@ import Foundation
 import MistCore
 import os
 import SwiftUI
+import UserNotifications
 #if canImport(UIKit)
 import UIKit
 #endif
@@ -42,6 +43,17 @@ public struct UnlockCelebrationItem: Identifiable, Equatable, Sendable {
         self.id = id
         self.landmark = landmark
         self.certificate = certificate
+    }
+}
+
+/// Cached period exhibition entry computed off-main by `RecapBuilder`.
+public struct RecapPeriodEntry: Identifiable, Hashable, Sendable {
+    public let id: String
+    public let summary: RecapSummary
+
+    public init(id: String, summary: RecapSummary) {
+        self.id = id
+        self.summary = summary
     }
 }
 
@@ -128,6 +140,7 @@ public final class AppViewModel: ObservableObject {
     private static let themePresetDefaultsKey = "mist_of_eras.theme_preset"
     private static let fogEdgeStyleDefaultsKey = "mist_of_eras.fog_edge_style"
     private static let activeFormalJourneyStartDefaultsKey = "mist_of_eras.active_formal_journey_started_at"
+    private static let lastViewedRecapIDDefaultsKey = "mist_of_eras.last_viewed_recap_id"
 
     @Published public var selectedTab: AppTab = .explore
     @Published public var atlasInitialSection: HeritageAtlasView.AtlasSection = .catalog
@@ -157,6 +170,9 @@ public final class AppViewModel: ObservableObject {
 
     @Published public var selectedStoryLandmark: HistoricalLandmark?
     @Published public var selectedCertificate: Certificate?
+    @Published public var presentedRecapEntry: RecapPeriodEntry?
+    @Published public private(set) var recapEntries: [RecapPeriodEntry] = []
+    @Published public private(set) var hasUnreadRecap: Bool = false
     @Published public var isRoutePickerPresented: Bool = false
     @Published public var isDataManagementPresented: Bool = false
     @Published public var isThemeStudioPresented: Bool = false
@@ -166,6 +182,7 @@ public final class AppViewModel: ObservableObject {
     private nonisolated static let logger = Logger(subsystem: "com.mistoferas.app", category: "Persistence")
     private var cancellables: Set<AnyCancellable> = []
     private var pendingSaveTask: Task<Void, Never>?
+    private var recapComputeTask: Task<Void, Never>?
     private var medalToastDismissTask: Task<Void, Never>?
 
     // MARK: - Initialization
@@ -276,6 +293,9 @@ public final class AppViewModel: ObservableObject {
         if !initialProgress.pendingGeocodeTiles.isEmpty {
             placeGeocodingService.enqueuePendingTiles(initialProgress.pendingGeocodeTiles)
         }
+
+        refreshRecapsInBackground()
+        scheduleNextRecapNotificationIfNeeded()
 
         if shouldSaveAfterStartup {
             schedulePersistenceSave()
@@ -966,6 +986,253 @@ public final class AppViewModel: ObservableObject {
         cameraCommand = .focusCoordinate(showcaseCenter, spanMeters: 920, animated: false)
     }
 
+    // MARK: - Recap Exhibition Cache, Local Notification & Showcase
+
+    public func openRecapExhibition(_ entry: RecapPeriodEntry) {
+        MistTheme.Haptics.lightTap()
+        UserDefaults.standard.set(entry.id, forKey: Self.lastViewedRecapIDDefaultsKey)
+        if let latestEligible = recapEntries.first(where: { $0.summary.isEligible }), latestEligible.id == entry.id {
+            hasUnreadRecap = false
+        }
+        presentedRecapEntry = entry
+    }
+
+    /// Computes current quarterly and annual exhibition recaps off-main and caches results per period.
+    public func refreshRecapsInBackground() {
+        recapComputeTask?.cancel()
+        let snapshot = progress
+        let allLandmarks = landmarks
+        let allMedals = medals
+        let allJourneys = (try? journeyStore.fetchAllJourneyRecords()) ?? []
+        let periods = Self.defaultRecapPeriods(referenceDate: Date())
+        let lastViewedID = UserDefaults.standard.string(forKey: Self.lastViewedRecapIDDefaultsKey)
+
+        recapComputeTask = Task.detached(priority: .utility) { [weak self] in
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = .current
+            var computed: [RecapPeriodEntry] = []
+            computed.reserveCapacity(periods.count)
+
+            for period in periods {
+                if Task.isCancelled { return }
+                let summary = RecapBuilder.build(
+                    journeys: allJourneys,
+                    progress: snapshot,
+                    landmarks: allLandmarks,
+                    medals: allMedals,
+                    interval: period.interval,
+                    calendar: calendar
+                )
+                computed.append(RecapPeriodEntry(id: period.id, summary: summary))
+            }
+
+            let unread: Bool = {
+                guard let latestEligible = computed.first(where: { $0.summary.isEligible }) else {
+                    return false
+                }
+                return latestEligible.id != lastViewedID
+            }()
+
+            await MainActor.run { [weak self] in
+                guard let self else { return }
+                self.recapEntries = computed
+                self.hasUnreadRecap = unread
+            }
+        }
+    }
+
+    /// Safely schedules a 09:00 local reminder on the morning after the current quarter ends (no duplicate requests).
+    public func scheduleNextRecapNotificationIfNeeded() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        let now = Date()
+        let year = calendar.component(.year, from: now)
+        let month = calendar.component(.month, from: now)
+        let quarter = ((month - 1) / 3) + 1
+        let nextQuarterStartMonth = (quarter * 3) + 1
+        let targetYear = nextQuarterStartMonth > 12 ? year + 1 : year
+        let targetMonth = nextQuarterStartMonth > 12 ? 1 : nextQuarterStartMonth
+
+        var triggerComponents = DateComponents()
+        triggerComponents.year = targetYear
+        triggerComponents.month = targetMonth
+        triggerComponents.day = 1
+        triggerComponents.hour = 9
+        triggerComponents.minute = 0
+
+        let requestID = "mist_of_eras.recap_opening.\(year)_Q\(quarter)"
+        let seasonLabel = ["春季", "夏季", "秋季", "冬季"][min(max(0, quarter - 1), 3)]
+        let scheduledComponents = triggerComponents
+
+        Task { @MainActor in
+            let center = UNUserNotificationCenter.current()
+            let settings = await center.notificationSettings()
+            guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else {
+                return
+            }
+            let requests = await center.pendingNotificationRequests()
+            guard !requests.contains(where: { $0.identifier == requestID }) else { return }
+
+            let content = UNMutableNotificationContent()
+            content.title = "\(year) \(seasonLabel)探索特展已開幕"
+            content.body = "打開《時代迷霧》獎章獎狀館，漫步你的 11 展廳歷史探索回顧特展。"
+            content.sound = .default
+
+            let trigger = UNCalendarNotificationTrigger(dateMatching: scheduledComponents, repeats: false)
+            let request = UNNotificationRequest(identifier: requestID, content: content, trigger: trigger)
+            do {
+                try await center.add(request)
+            } catch {
+                Self.logger.error("Failed to schedule recap notification: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+    }
+
+    private static func defaultRecapPeriods(referenceDate: Date) -> [(id: String, interval: DateInterval)] {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        let year = calendar.component(.year, from: referenceDate)
+        let month = calendar.component(.month, from: referenceDate)
+        let currentQuarter = ((month - 1) / 3) + 1
+
+        var periods: [(String, DateInterval)] = []
+
+        // Current quarter first, then previous 3 quarters
+        var qYear = year
+        var q = currentQuarter
+        for _ in 0..<4 {
+            let startMonth = (q - 1) * 3 + 1
+            if let start = calendar.date(from: DateComponents(year: qYear, month: startMonth, day: 1)),
+               let end = calendar.date(byAdding: DateComponents(month: 3, second: -1), to: start) {
+                periods.append(("\(qYear)-Q\(q)", DateInterval(start: start, end: end)))
+            }
+            q -= 1
+            if q < 1 {
+                q = 4
+                qYear -= 1
+            }
+        }
+
+        // Annual exhibition for current year
+        if let yearStart = calendar.date(from: DateComponents(year: year, month: 1, day: 1)),
+           let yearEnd = calendar.date(byAdding: DateComponents(year: 1, second: -1), to: yearStart) {
+            periods.append(("\(year)-ANNUAL", DateInterval(start: yearStart, end: yearEnd)))
+        }
+        return periods
+    }
+
+    /// Generates a rich 1-year showcase dataset (multiple countries, cities, eras, landmarks, notes, medals)
+    /// and immediately opens the 11-gallery Annual Recap Exhibition for testing and presentation.
+    public func runRecapShowcase() {
+        exitVirtualSandboxIfNeeded()
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Taipei") ?? .current
+        let year = calendar.component(.year, from: Date())
+
+        let spots: [(month: Int, day: Int, hour: Int, tz: String, title: String, city: String, iso: String, coord: GeoCoordinate, endCoord: GeoCoordinate, altGain: Double)] = [
+            (2, 14, 9, "Asia/Taipei", "臺北府城北門晨間巡禮", "臺北市", "TW",
+             GeoCoordinate(latitude: 25.04775, longitude: 121.51120),
+             GeoCoordinate(latitude: 25.04680, longitude: 121.51050), 28),
+            (3, 21, 15, "Asia/Taipei", "臺南赤崁樓午後漫步", "臺南市", "TW",
+             GeoCoordinate(latitude: 22.99748, longitude: 120.20254),
+             GeoCoordinate(latitude: 22.99990, longitude: 120.16060), 42),
+            (5, 10, 10, "Asia/Tokyo", "京都清水寺古道健行", "京都市", "JP",
+             GeoCoordinate(latitude: 34.99486, longitude: 135.78505),
+             GeoCoordinate(latitude: 35.00200, longitude: 135.77850), 185),
+            (7, 4, 18, "Asia/Taipei", "淡水紅毛城夕陽散步", "新北市", "TW",
+             GeoCoordinate(latitude: 25.17545, longitude: 121.43292),
+             GeoCoordinate(latitude: 25.17120, longitude: 121.43890), 65),
+            (9, 18, 14, "Europe/Paris", "羅浮宮塞納河岸探索", "巴黎", "FR",
+             GeoCoordinate(latitude: 48.86061, longitude: 2.33764),
+             GeoCoordinate(latitude: 48.85300, longitude: 2.34990), 54),
+            (11, 2, 8, "Asia/Taipei", "鹿港龍山寺古城踏查", "彰化縣", "TW",
+             GeoCoordinate(latitude: 24.05320, longitude: 120.43680),
+             GeoCoordinate(latitude: 24.05690, longitude: 120.43240), 19)
+        ]
+
+        var builtJourneys: [JourneyRecord] = []
+        for spot in spots {
+            var localCal = Calendar(identifier: .gregorian)
+            let tz = TimeZone(identifier: spot.tz) ?? .current
+            localCal.timeZone = tz
+            let startDate = localCal.date(from: DateComponents(year: year, month: spot.month, day: spot.day, hour: spot.hour, minute: 15)) ?? Date()
+
+            fogEngine.markTrackBreak()
+            fogEngine.beginJourney()
+            fogEngine.processLocation(spot.coord, timestamp: startDate, altitudeMeters: 15)
+            fogEngine.processLocation(spot.endCoord, timestamp: startDate.addingTimeInterval(1_800), altitudeMeters: 15 + spot.altGain)
+            let tileKey = CoarsePlaceGrid.tileKey(for: spot.coord)
+            fogEngine.recordResolvedCity(
+                tileKey: tileKey,
+                countryCode: spot.iso,
+                adminArea: spot.city,
+                city: spot.city,
+                coordinate: spot.coord,
+                visitedAt: startDate,
+                timeZone: tz
+            )
+
+            if let record = fogEngine.finalizeCurrentJourney(title: spot.title, source: .liveGPS) {
+                let tzRecord = JourneyRecord(
+                    id: record.id,
+                    title: spot.title,
+                    startedAt: record.startedAt,
+                    endedAt: record.endedAt,
+                    source: .liveGPS,
+                    distanceMeters: max(record.distanceMeters, 2_400),
+                    elevationGainMeters: max(record.elevationGainMeters, spot.altGain),
+                    newlyClearedCellCount: max(record.newlyClearedCellCount, 18),
+                    visitedLandmarkIDs: record.visitedLandmarkIDs,
+                    eraCounts: record.eraCounts,
+                    autoSummary: record.autoSummary,
+                    routePoints: record.routePoints,
+                    timeZoneIdentifier: spot.tz,
+                    activeDurationSeconds: 1_800
+                )
+                builtJourneys.append(tzRecord)
+                persistJourneyRecord(tzRecord)
+            }
+        }
+
+        let noteDate1 = calendar.date(from: DateComponents(year: year, month: 2, day: 14, hour: 10)) ?? Date()
+        let noteDate2 = calendar.date(from: DateComponents(year: year, month: 5, day: 10, hour: 12)) ?? Date()
+        fogEngine.saveNote(
+            for: "taipei-north-gate",
+            content: "清晨微霧裡的承恩門紅磚特別溫潤，沿著忠孝西路慢跑撥開第一片迷霧。",
+            mood: "🌅 夕陽時刻",
+            updatedAt: noteDate1
+        )
+        fogEngine.saveNote(
+            for: "world-kiyomizu",
+            content: "站在清水舞台遠望京都盆地，數百年木造工藝令人屏息。",
+            mood: "🏛️ 感動巡禮",
+            updatedAt: noteDate2
+        )
+
+        syncSnapshotFromEngine(requiresFullFogRefresh: true)
+        unlockQueue.removeAll()
+        currentBatchTotal = 0
+        currentBatchCompleted = 0
+        activeMedalToast = nil
+
+        let yearStart = calendar.date(from: DateComponents(year: year, month: 1, day: 1)) ?? Date()
+        let yearEnd = calendar.date(byAdding: DateComponents(year: 1, second: -1), to: yearStart) ?? Date()
+        let annualInterval = DateInterval(start: yearStart, end: yearEnd)
+        let annualSummary = RecapBuilder.build(
+            journeys: builtJourneys,
+            progress: progress,
+            landmarks: landmarks,
+            medals: medals,
+            interval: annualInterval,
+            calendar: calendar
+        )
+        let entry = RecapPeriodEntry(id: "\(year)-ANNUAL", summary: annualSummary)
+        recapEntries = [entry]
+        hasUnreadRecap = false
+        selectedTab = .achievements
+        presentedRecapEntry = entry
+    }
+
     /// Processes optional simulator launch arguments for automated verification and screenshots.
     public func applyLaunchArguments(_ arguments: [String] = ProcessInfo.processInfo.arguments) {
         if arguments.contains("-resetProgress") {
@@ -979,7 +1246,9 @@ public final class AppViewModel: ObservableObject {
         if arguments.contains("-speed10x") {
             locationService.setSpeedMultiplier(10.0)
         }
-        if arguments.contains("-visitDepthShowcase") {
+        if arguments.contains("-recapShowcase") {
+            runRecapShowcase()
+        } else if arguments.contains("-visitDepthShowcase") {
             runVisitDepthShowcase()
         } else if arguments.contains("-importSampleGPX") {
             importSampleTaipeiGPX()
@@ -1248,6 +1517,7 @@ public final class AppViewModel: ObservableObject {
         do {
             try journeyStore.saveJourneyRecord(record)
             refreshStoredJourneys()
+            refreshRecapsInBackground()
         } catch {
             Self.logger.error("Failed to save SwiftData journey record: \(error.localizedDescription, privacy: .public)")
             persistenceErrorMessage = "封存旅程足跡至 SwiftData 失敗：\(error.localizedDescription)"

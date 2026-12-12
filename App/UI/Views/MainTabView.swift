@@ -49,8 +49,16 @@ public struct MainTabView: View {
                         progress: viewModel.progress,
                         landmarks: viewModel.landmarks,
                         medals: viewModel.medals,
+                        recapEntries: viewModel.recapEntries,
+                        hasUnreadRecap: viewModel.hasUnreadRecap,
                         onSelectCertificate: { certificate in
                             viewModel.openCertificate(certificate)
+                        },
+                        onOpenRecap: { entry in
+                            viewModel.openRecapExhibition(entry)
+                        },
+                        onFlyToCoordinate: { coordinate in
+                            viewModel.flyToCoordinate(coordinate)
                         }
                     )
                 }
@@ -155,6 +163,17 @@ public struct MainTabView: View {
                 .environment(\.mistPalette, palette)
                 .preferredColorScheme(viewModel.appearanceMode.colorScheme)
                 .tint(palette.accent)
+        }
+        .fullScreenCover(item: $viewModel.presentedRecapEntry) { entry in
+            RecapExhibitionView(
+                summary: entry.summary,
+                explorerName: viewModel.progress.explorerName,
+                progress: viewModel.progress,
+                landmarksCatalog: viewModel.landmarks
+            )
+            .environment(\.mistPalette, palette)
+            .preferredColorScheme(viewModel.appearanceMode.colorScheme)
+            .tint(palette.accent)
         }
     }
 
