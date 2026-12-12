@@ -2,7 +2,19 @@
 
 走出門，撥開地圖上的迷霧。抵達歷史遺跡時，自動解鎖它的故事、時代地層與專屬認證獎狀。
 
-一款以「古典製圖學 × 克制博物館」美學打造的 iOS 歷史迷霧探索 App：你走過的每一條路都會從地圖迷霧中顯露出來，散落在全臺 22 縣市與世界各地的 **3,550 處歷史遺跡**（2,313 處臺灣文化資產 ＋ 1,237 處聯合國教科文組織世界遺產），搭配百年歷史古地圖疊圖、足跡護照、11 展廳回顧特展與繁中／英文／日文即時切換，記錄你穿梭時空的足跡。
+一款以「古典製圖學 × 克制博物館」美學打造的 iOS 歷史迷霧探索 App：你走過的每一條路都會從地圖迷霧中顯露出來，散落在全臺 22 縣市與世界各地的 **3,550 處歷史遺跡**（2,304 處臺灣文化資產 ＋ 1,246 處世界遺產與經典名勝），搭配百年歷史古地圖疊圖、五階差異化朱砂印章、飛行大圓航線、足跡護照、11 展廳回顧特展與繁中／英文／日文即時切換，記錄你穿梭時空的足跡。
+
+## 專案文件導覽
+
+欲快速接手開發、設計或維運，請直接查閱以下文件庫（全數與現行程式碼同步）：
+
+| 文件 | 說明 |
+|---|---|
+| [美學與設計系統 (`docs/DESIGN_SYSTEM.md`)](docs/DESIGN_SYSTEM.md) | 「克制博物館」原則、6 套主題 × 深淺色 8 色源碼與 WCAG AA 驗算表、`MistType`／`Space`／`Radius`／`cartographyGlass`、五階朱砂印章形制、App Icon 方案 C1 與靜態品質門檻 |
+| [系統架構與演算法 (`docs/ARCHITECTURE.md`)](docs/ARCHITECTURE.md) | 三層模組邊界、Zoom-21 迷霧與 70 m/s 跳點防呆、4 階重訪 Transparency Layer 渲染、≤ 35m 古蹟解鎖雙重檢核、O(1) 空間索引、智慧 LOD、LZFSE＋SwiftData V2 存檔、242 國離線國界與飛行大圓航弧 |
+| [產品功能規格與交接指南 (`docs/PRODUCT_SPEC.md`)](docs/PRODUCT_SPEC.md) | 四分頁資訊架構與完整功能規格、環境建置與 `swift test`／`xcodebuild` 指令、全部模擬器啟動參數清單、上架前人工檢查重點 |
+| [里程碑演進與架構決策 (`docs/CHANGELOG.md`)](docs/CHANGELOG.md) | 依 `git log` 整理之各階段里程碑與核心產品／技術取捨（ADR） |
+| [上架前人工待辦 (`docs/RELEASE_CHECKLIST.md`)](docs/RELEASE_CHECKLIST.md) | Apple Developer Signing、HealthKit／iCloud／App Group Capabilities、中研院古地圖授權與實機檢核清單 |
 
 ## 實機畫面預覽
 
@@ -87,20 +99,22 @@
 ## 核心功能
 
 **探索地圖與百年古地圖疊圖**
-- **迷霧引擎**：依 GPS 軌跡即時撥開迷霧，快速移動時自動插值補點；支援點描 (`stippledDotMatrix`) 與柔邊 (`softFeathered`) 兩種迷霧筆觸
+- **預設自動記錄與四分頁架構**：開啟 App 即自動透過真實 GPS 撥開迷霧（移除底部佔空間大按鈕，地圖露出 ≥ 70%），需暫停記錄或調整設定時直接切至獨立第 4 分頁「設定」一鍵管理
+- **迷霧引擎與緊密解鎖**：依 GPS 軌跡即時撥開迷霧（Zoom-21 網格、70 m/s 跳點防呆與動態插值補點），支援點描 (`stippledDotMatrix`) 與柔邊 (`softFeathered`) 兩種迷霧筆觸；古蹟解鎖半徑嚴格收緊至 `≤ 35m` 且須確認古蹟中心迷霧已撥開，避免隔街誤解鎖
 - **百年古地圖疊圖（C2）**：支援切換現代底圖、1904 臺灣堡圖（明治版）、1921 日治地形圖與 1945 美軍繪製臺灣城市地圖（中研院臺灣百年歷史地圖 WMTS），掛載於迷霧圖層正下方，實現「走到哪、撥開迷霧就露出百年前街廓」的獨特體驗，並支援即時透明度滑桿
-- **重訪熱度與防灌水**：同一區域重複造訪加深熱度，原地停留不灌水；支援四階深度顯示
-- **真實步行主題路線與附近導引**：內建 5 條真實主題步行路線（臺北城古蹟、大稻埕商港、淡水河口、府城古都、鹿港老街）支援 GPS 跟走預覽，以及 8 方位最近未解鎖古蹟導引
-- **GPS 飄移橡皮擦**：單指塗抹擦除漂移迷霧與軌跡，支援復原並同步回寫已封存旅程
-- **虛擬漫步沙盒隔離**：虛擬巡禮與自由漫步於隔離沙盒中運行，絕不污染正式 GPS 探索紀錄
+- **重訪熱度與防灌水**：同一區域重複造訪加深 4 階熱度（累積 Transparency Layer 無斑駁渲染），原地停留不灌水
+- **智慧縮放分級 LOD 與飛行大圓航弧**：14 處精選與已解鎖古蹟常駐不聚合，其餘依遠／中／近景動態裁剪；支援記錄與 CSV 匯入跨國飛行大圓航線（僅點亮起訖國與機場城市，不清除地面迷霧、不灌水步行面積）
+- **真實步行主題路線與附近導引**：內建 5 條真實主題步行路線（臺北府城古蹟、大稻埕老街、淡水河岸、萬華艋舺、府城雙堡）支援 GPS 跟走預覽，以及 8 方位最近未解鎖古蹟導引
+- **GPS 飄移橡皮擦**：單指塗抹擦除漂移迷霧與軌跡，支援最多 20 步復原並同步回寫已封存旅程
+- **虛擬漫步搖桿沙盒隔離**：於設定開啟模擬探索模式後，在隔離沙盒內透過虛擬搖桿與 5 段調速面板（4–120 km/h）試走，絕不污染正式 GPS 探索紀錄
 - **專業定位體驗**：精準跑步／日常平衡／長途省電三種定位檔位、海拔爬升與即時速度記錄、中國大陸自動 GCJ-02 座標轉換、鎖定螢幕背景定位與精確位置關閉提示
 
 **3,550 座雙層歷史遺跡圖鑑與史蹟誌**
-- **雙層文化資產資料庫**：收錄 **3,550 處**歷史遺跡——包含全臺 22 縣市 **2,313 處**文化資產（14 處深度精選故事古蹟 ＋ 2,299 處文化部文資局開放資料古蹟）與全球 **1,237 處** UNESCO 世界遺產，全數補齊真實繁體中文名稱、簡介與歷史年代，搭配 R-tree / 網格空間索引 (`LandmarkSpatialIndex`) 與地圖聚合標記，千筆資料流暢瀏覽與分批載入
+- **雙層文化資產資料庫**：收錄 **3,550 處**歷史遺跡——包含全臺 22 縣市 **2,304 處**文化資產（文化部文資局開放資料 ＋ 精選深度故事）與全球 **1,246 處** UNESCO 世界遺產及名勝（共 14 處 `.featured` 深度典藏 ＋ 3,536 處 `.standard` 史蹟登錄），全數補齊真實繁體中文名稱、簡介與歷史年代，搭配 O(1) 網格空間索引 (`LandmarkSpatialIndex`) 與智慧縮放分級 LOD，千筆資料流暢瀏覽與分批載入
 - **初訪即全解鎖 ＋ 熟客三階印記**：第 1 次親臨現場即完整解鎖歷史故事、建築亮點與冷知識，重訪累積「初訪 1 次 → 熟客 2 次 → 守護者 3+ 次」印記
 - **時代地層剖面（C3）**：精選古蹟故事頁內建垂直「時代地層」時間線，對照同一地點自荷西、明清、日治到戰後的歷史演變
-- **史蹟誌 — 地名由來・歷史人物・歷史上的今天（C4 / C6 / C7）**：
-  - **歷史上的今天**：依今日日期呈現真實史蹟大事並一鍵前往關聯古蹟
+- **史蹟誌 — 地名由來・歷史人物・本地／全球歷史上的今天（C4 / C6 / C7）**：
+  - **本地／全球歷史上的今天**：收錄 38 則涵蓋全 12 個月之臺灣與世界遺產史蹟大事，支援切換「所在／已訪地區」與「全球史蹟」並一鍵前往關聯古蹟
   - **地名由來印記**：走進艋舺、大稻埕、打狗、雞籠、諸羅、竹塹、府城、鹿港、滬尾、大員、蛤仔難、卑南等 12 座古地名範圍，自動解鎖古名典故印記
   - **歷史人物足跡**：追蹤鄭成功、劉銘傳、八田與一、沈葆楨等歷史人物關聯古蹟集齊進度與生平
 - **臺灣與世界對照年表（C8）**：個人歷史時間軸為每座解鎖古蹟自動配上同時期世界大事（如 1624 熱蘭遮城 ↔ 日本江戶幕府與歐洲三十年戰爭、1884 臺北北門 ↔ 自由女神像巴黎竣工）
@@ -109,7 +123,7 @@
 
 **獎章、獎狀、足跡護照與 11 展廳回顧特展**
 - **榮譽獎章與全國古蹟日限定章（C9）**：涵蓋時代、地區、重訪、城市足跡與每年 9/15–9/25「全國古蹟日限定章」
-- **精裝認證獎狀**：每解鎖遺跡自動頒發朱砂落印認證獎狀，支援自訂探索者署名並以 3x 解析度匯出分享
+- **五階差異化朱砂落印認證獎狀**：依文資等級呈現統一朱砂風格的五種印章形制（世界遺產八角御璽、國定重框方印、市定點陣圓印、歷史建築書卷橢圓印、護照雙環郵戳印），搭配熟客／守護者框角朱點飾，支援自訂署名並以 3x 解析度匯出分享
 - **足跡護照（Passport）**：純離線國家多邊形判定 (`CountryResolver`) ＋ 節流背景城市逆地理編碼（含隱私開關），繪製世界足跡畫布、國家朱砂印章牆、臺灣 22 縣市探索熱度網格與城市清單
 - **11 展廳季度／年度回顧特展**：全螢幕互動式博物館特展（點擊左右翻頁、長按暫停、自動略過空展廳、7×4 活動熱度矩陣與 9:16 典藏海報匯出），列出近四季與今年、去年的年度特展，每季第一天 09:00 本地開展提醒
 - **9:16 博物館足跡海報**：隨時一鍵生成含世界足跡畫布與核心數據的 3x 高解析直式海報
@@ -122,7 +136,7 @@
 - **桌面小工具共享快照 (`WidgetSnapshotStore`)**：自動同步最新探索數據與最近未解鎖古蹟至共享容器，供 Widget Extension 即時讀取
 
 **多國語言、克制博物館視覺與無障礙**
-- **即時多國語言切換**：支援「跟隨系統 / 繁體中文 / English / 日本語」，於設定頁即可免重啟即時切換全介面（947 組 UI 詞條）、1,237 處世界遺產與 14 處精選故事古蹟內容、匯出獎狀／海報與語音導覽
+- **即時多國語言切換**：支援「跟隨系統 / 繁體中文 / English / 日本語」，於設定分頁即可免重啟即時切換全介面（1,014 組 UI 詞條）、1,251 處世界遺產與精選故事古蹟內容、匯出獎狀／海報與語音導覽
 - 12 套配色主題（6 組風格 × 深色／淺色，全數符合 WCAG AA ≥ 4.5:1 對比）
 - 標題採用內嵌字型 Noto Serif CJK TC SemiBold，內文全面支援 Dynamic Type
 - 完整支援「減少動態效果 (`Reduce Motion`)」與 VoiceOver 無障礙標籤
@@ -137,18 +151,19 @@ Sources/MistCore/      純 Swift 套件（Swift 6，不依賴 UIKit／MapKit，�
   IO/                  GPX、CSV、文資開放資料匯入、備份合併、LZFSE 二進位迷霧儲存
   Localization/        即時多語系管理（AppLocalization）與地標多語系資料載入（LandmarkLocalizationStore）
   Simulation/          5 條主題步行路線目錄與虛擬玩家引擎
-  Resources/           landmarks.json（3,550 處：臺灣文資 2,313、世界遺產 1,237）、
-                       l10n.json（947 組英／日介面詞條）、landmarks_i18n.json（1,251 處英／日地標譯文）、
-                       countries.geojson（離線國界）
+  Resources/           landmarks.json（3,550 處：臺灣 2,304、全球世界遺產與名勝 1,246）、
+                       l10n.json（1,014 組英／日介面詞條）、landmarks_i18n.json（1,251 處英／日地標譯文）、
+                       countries.geojson（242 國離線國界）
 App/                   iOS App（SwiftUI + MapKit + SwiftData + HealthKit + AVSpeech）
   Map/                 地圖、迷霧渲染、百年古地圖疊圖、定位、地理圍欄、HealthKit 匯入、座標轉換
   UI/                  AppViewModel、主題系統、SwiftData 儲存、iCloud 同步、語音導覽與各功能畫面
   Resources/Fonts/     Noto Serif CJK TC SemiBold 與 SIL OFL 授權檔
-Tests/MistCoreTests/   MistCore 單元測試套件
+Tests/MistCoreTests/   MistCore 單元測試套件（72 項測試 / 16 套件）
 cms/                   精選故事內容後台（Payload CMS，部署於 Vercel + Supabase），見 cms/README.md
 scripts/               build_landmark_packs.py（世界遺產資料建置）、sync_cms_stories.py（後台故事同步）、
                        capture_screenshots.sh（模擬器實機截圖腳本）
-docs/                  RELEASE_CHECKLIST.md（上架前需手動設定的事項）、screenshots/（README 實機畫面截圖）
+docs/                  DESIGN_SYSTEM.md、ARCHITECTURE.md、PRODUCT_SPEC.md、CHANGELOG.md、
+                       RELEASE_CHECKLIST.md、screenshots/（README 實機畫面截圖）
 ```
 
 ## 環境需求
@@ -184,14 +199,20 @@ App 本體：用 Xcode 開啟 `MistOfEras.xcodeproj`，選擇 `MistOfEras` schem
 | `-historicalMap <圖層>` | 啟動時疊加歷史古地圖，如 `taiwan1904FortMap`、`taiwan1921Topographic`、`taiwan1945CityPlan` |
 | `-fogStyle <樣式>` | 指定迷霧邊緣樣式，如 `softFeathered`、`stippledDotMatrix` |
 | `-atlasSection <分頁>` | 指定圖鑑初始分頁，如 `catalog`、`compendium`、`regions`、`journeys` |
-| `-openTab <分頁>` | 指定啟動初始分頁，如 `explore`、`atlas`、`achievements` |
+| `-openTab <分頁>` | 指定啟動初始分頁，如 `explore`、`atlas`、`achievements`、`settings` |
+| `-enableSimulation` | 啟動時開啟模擬探索模式（進入虛擬沙盒並顯示搖桿） |
+| `-landmarkDensity <密度>` | 指定地圖古蹟標記 LOD 密度：`smart`、`featuredAndUnlockedOnly`、`allClustered` |
+| `-importSampleFlights` | 匯入範例飛行大圓航線（`TPE→NRT→CDG→FCO`） |
+| `-openFlightLog` | 直接開啟飛行航線日誌頁 |
 | `-appLanguage <語言>` | 指定介面顯示語言，如 `system`、`zh-Hant`、`en`、`ja` |
 | `-openCertificate` | 直接開啟認證獎狀預覽（搭配 `-demoShowcase`） |
-| `-openDataSheet` | 直接開啟設定與資料管理頁 |
+| `-openDataSheet` | 直接切換至「設定」分頁 |
 | `-openThemeStudio` | 直接開啟外觀與主題工作室 |
 | `-appearance <模式>` | 指定深淺色模式，如 `system`、`light`、`dark` |
-| `-theme <主題>` | 指定主題風格，如 `archivalGold`、`imperialJade`、`maritimeChart`、`kyotoVermilion`、`classicalMarble`、`nordicMist` |
+| `-theme <主題>` | 指定主題風格，如 `archivalGold`、`imperialJade`、`maritimeCartography`、`kyotoVermilion`、`classicalMarble`、`nordicMist` |
 | `-speed10x` | 虛擬模式 10 倍速 |
+
+> 完整 30 項啟動參數與細部說明請參閱 [docs/PRODUCT_SPEC.md](docs/PRODUCT_SPEC.md#4-模擬器啟動測試參數完整清單)。
 
 ## 權限說明
 
