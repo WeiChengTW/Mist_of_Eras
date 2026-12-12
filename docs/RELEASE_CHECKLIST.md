@@ -21,6 +21,8 @@
 
 權限設定檔裡寫的容器是 `iCloud.com.mistoferas.app`。
 
+注意：Debug 設定用的是 `App/MistOfEras-Debug.entitlements`（不含 iCloud，讓免費 Apple ID 也能裝到手機）。加入付費開發者計畫後，要在 Debug 測 iCloud，就把 Debug 的 Code Signing Entitlements 改回 `App/MistOfEras.entitlements`。Release 一直都用完整版。
+
 - [ ] **建立 iCloud 容器**：在 Apple Developer 網站的 Identifiers → iCloud Containers 建立同名容器，或在 Xcode 的 iCloud capability 裡勾選後自動建立。
 - [ ] **勾選 iCloud 服務**：在 Xcode 的 iCloud capability 勾選 **iCloud Documents** 和 **Key-value storage**。
 - [ ] **實機測試**：登入 iCloud，資料管理頁顯示「iCloud 同步就緒」；按「立即同步」後，在另一台裝置還原。

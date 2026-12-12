@@ -1311,10 +1311,12 @@ public final class AppViewModel: ObservableObject {
             }
         }
 
-        // Annual exhibition for current year
-        if let yearStart = calendar.date(from: DateComponents(year: year, month: 1, day: 1)),
-           let yearEnd = calendar.date(byAdding: DateComponents(year: 1, second: -1), to: yearStart) {
-            periods.append(("\(year)-ANNUAL", DateInterval(start: yearStart, end: yearEnd)))
+        // Annual exhibitions: this year, plus last year so it stays viewable after New Year
+        for annualYear in [year, year - 1] {
+            if let yearStart = calendar.date(from: DateComponents(year: annualYear, month: 1, day: 1)),
+               let yearEnd = calendar.date(byAdding: DateComponents(year: 1, second: -1), to: yearStart) {
+                periods.append(("\(annualYear)-ANNUAL", DateInterval(start: yearStart, end: yearEnd)))
+            }
         }
         return periods
     }
