@@ -762,6 +762,7 @@ private struct ExploreDetailSheet: View {
                         }
                     }
 
+                    if HistoricalMapLayer.isAvailable {
                     Divider()
 
                     // C2: Historical Map Overlay Controls
@@ -848,6 +849,7 @@ private struct ExploreDetailSheet: View {
                                 }
                             }
                         }
+                    }
                     }
 
                     Divider()

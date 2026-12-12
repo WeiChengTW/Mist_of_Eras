@@ -10,6 +10,13 @@ public enum HistoricalMapLayer: String, CaseIterable, Identifiable, Sendable, Co
 
     public var id: String { rawValue }
 
+    // ponytail: 中研院圖磚授權確認前只在 DEBUG 開放；拿到書面授權後改成 true
+    #if DEBUG
+    public static let isAvailable = true
+    #else
+    public static let isAvailable = false
+    #endif
+
     public var displayName: String {
         switch self {
         case .modern: return "現代底圖"

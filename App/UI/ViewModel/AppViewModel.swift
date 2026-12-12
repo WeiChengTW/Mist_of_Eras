@@ -230,7 +230,7 @@ public final class AppViewModel: ObservableObject {
         let savedFogEdge = UserDefaults.standard.string(forKey: Self.fogEdgeStyleDefaultsKey)
             .flatMap(FogEdgeStyle.init(rawValue:)) ?? .stippledDotMatrix
         let savedHistoricalLayer = UserDefaults.standard.string(forKey: Self.historicalMapLayerDefaultsKey)
-            .flatMap(HistoricalMapLayer.init(rawValue:)) ?? .modern
+            .flatMap(HistoricalMapLayer.init(rawValue:)).flatMap { HistoricalMapLayer.isAvailable ? $0 : nil } ?? .modern
         let savedHistoricalOpacity: Double = {
             guard UserDefaults.standard.object(forKey: Self.historicalMapOpacityDefaultsKey) != nil else {
                 return 0.85

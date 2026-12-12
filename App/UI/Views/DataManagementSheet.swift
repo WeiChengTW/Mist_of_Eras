@@ -40,6 +40,7 @@ public struct DataManagementSheet: View {
                         trackImportSection
                         backupAndExportSection
                         widgetSnapshotPreviewSection
+                        dataSourcesSection
 
                         if let feedbackError {
                             HStack(spacing: Space.s) {
@@ -362,6 +363,33 @@ public struct DataManagementSheet: View {
                 .tint(palette.accent)
                 .accessibilityIdentifier("settings_auto_speak_toggle")
             }
+            .padding(Space.l)
+            .background(flatCardBackground)
+            .overlay(flatCardBorder)
+        }
+    }
+
+    // MARK: - Data Sources
+
+    private var dataSourcesSection: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            sectionTitle("資料來源與授權", icon: "doc.text")
+
+            VStack(alignment: .leading, spacing: Space.s) {
+                ForEach([
+                    "臺灣文化資產：文化部國家文化資產網開放資料（政府資料開放授權條款第 1 版）",
+                    "世界遺產：Wikidata（CC0）",
+                    "國界：Natural Earth（公有領域）",
+                    "城市名稱：Apple 地圖反查",
+                    "地圖：Apple Maps",
+                ], id: \.self) { line in
+                    Text(line)
+                        .font(MistType.caption)
+                        .foregroundStyle(palette.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(Space.l)
             .background(flatCardBackground)
             .overlay(flatCardBorder)
