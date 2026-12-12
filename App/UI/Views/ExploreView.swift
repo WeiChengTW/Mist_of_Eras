@@ -47,6 +47,9 @@ public struct ExploreView: View {
         if viewModel.isEraserMode {
             return "橡皮擦 · \(Int(viewModel.eraserRadiusMeters))m"
         }
+        if viewModel.selectedHistoricalMapLayer != .modern {
+            return viewModel.selectedHistoricalMapLayer.displayName
+        }
         if viewModel.locationService.trackingMode == .virtual {
             return viewModel.locationService.selectedRoute.region
         }
@@ -73,6 +76,8 @@ public struct ExploreView: View {
                 isFollowingUser: $viewModel.isFollowingUser,
                 cameraCommand: $viewModel.cameraCommand,
                 mapStyle: effectiveMapStyle,
+                historicalMapLayer: viewModel.selectedHistoricalMapLayer,
+                historicalMapOpacity: viewModel.historicalMapOpacity,
                 fogColor: palette.mapFogUIColor,
                 trailColor: palette.mapTrailUIColor,
                 visitHeatTintColor: palette.mapHeatTintUIColor,
@@ -152,7 +157,7 @@ public struct ExploreView: View {
             .environment(\.mistPalette, palette)
             .preferredColorScheme(viewModel.appearanceMode.colorScheme)
             .tint(palette.accent)
-            .presentationDetents([.height(120), .medium])
+            .presentationDetents([.height(120), .medium, .large])
             .presentationBackgroundInteraction(.enabled)
             .presentationDragIndicator(.visible)
         }
@@ -754,6 +759,94 @@ private struct ExploreDetailSheet: View {
                             }
                             .font(MistType.caption.weight(.semibold))
                             .foregroundStyle(palette.accent)
+                        }
+                    }
+
+                    Divider()
+
+                    // C2: Historical Map Overlay Controls
+                    VStack(alignment: .leading, spacing: Space.s) {
+                        HStack {
+                            Text("百年古地圖疊圖")
+                                .font(MistType.body)
+                                .foregroundStyle(palette.secondaryText)
+                            Spacer()
+                            Text(viewModel.selectedHistoricalMapLayer.displayName)
+                                .font(MistType.caption.weight(.semibold))
+                                .foregroundStyle(palette.accent)
+                        }
+
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: Space.s) {
+                                ForEach(HistoricalMapLayer.allCases) { layer in
+                                    let isSelected = viewModel.selectedHistoricalMapLayer == layer
+                                    Button {
+                                        viewModel.setHistoricalMapLayer(layer)
+                                    } label: {
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(layer.yearTag)
+                                                .font(MistType.caption.weight(.semibold))
+                                                .foregroundStyle(isSelected ? palette.accentForeground.opacity(0.85) : palette.accent)
+                                            Text(layer.displayName)
+                                                .font(MistType.caption.weight(isSelected ? .semibold : .regular))
+                                                .foregroundStyle(isSelected ? palette.accentForeground : palette.primaryText)
+                                                .lineLimit(1)
+                                        }
+                                        .padding(.horizontal, Space.m)
+                                        .padding(.vertical, Space.s)
+                                        .background(
+                                            RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                                                .fill(isSelected ? palette.accent : palette.elevatedSurface)
+                                        )
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                                                .strokeBorder(isSelected ? palette.accent : palette.subtleBorder, lineWidth: 0.5)
+                                        )
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("切換古地圖圖層：\(layer.displayName)")
+                                    .accessibilityIdentifier("historical_map_\(layer.rawValue)")
+                                }
+                            }
+                        }
+
+                        if viewModel.selectedHistoricalMapLayer != .modern {
+                            Text(viewModel.selectedHistoricalMapLayer.subtitle)
+                                .font(MistType.caption)
+                                .foregroundStyle(palette.secondaryText)
+                                .fixedSize(horizontal: false, vertical: true)
+
+                            HStack(spacing: Space.s) {
+                                Text("疊圖透明度")
+                                    .font(MistType.caption)
+                                    .foregroundStyle(palette.secondaryText)
+                                Slider(
+                                    value: Binding(
+                                        get: { viewModel.historicalMapOpacity },
+                                        set: { viewModel.setHistoricalMapOpacity($0) }
+                                    ),
+                                    in: 0.25...1.0
+                                )
+                                .tint(palette.accent)
+                                .accessibilityLabel("調整古地圖疊圖透明度")
+                                .accessibilityIdentifier("historical_map_opacity_slider")
+                                Text("\(Int((viewModel.historicalMapOpacity * 100).rounded()))%")
+                                    .font(MistType.caption.monospacedDigit())
+                                    .foregroundStyle(palette.primaryText)
+                                    .frame(width: 40, alignment: .trailing)
+                            }
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("圖資來源：\(viewModel.selectedHistoricalMapLayer.attributionText)")
+                                    .font(MistType.caption)
+                                    .foregroundStyle(palette.mutedText)
+                                if let reminder = viewModel.selectedHistoricalMapLayer.licenseReminder {
+                                    Text(reminder)
+                                        .font(MistType.caption)
+                                        .foregroundStyle(palette.mutedText)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
                         }
                     }
 

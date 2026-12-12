@@ -72,6 +72,14 @@ public struct MainTabView: View {
                 .padding(.horizontal, Space.l)
                 .padding(.bottom, Space.s)
 
+            if let origin = viewModel.activePlaceOriginToast {
+                placeOriginDiscoveredToast(origin)
+                    .padding(.horizontal, Space.l)
+                    .padding(.bottom, placeOriginToastBottomPadding)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .zIndex(19)
+            }
+
             if let medal = viewModel.activeMedalToast {
                 medalEarnedToast(medal)
                     .padding(.horizontal, Space.l)
@@ -268,6 +276,52 @@ public struct MainTabView: View {
         }
         .padding(Space.xs)
         .cartographyGlass(cornerRadius: Radius.card)
+    }
+
+    private var placeOriginToastBottomPadding: CGFloat {
+        var offset: CGFloat = 80
+        if viewModel.persistenceErrorMessage != nil { offset += 68 }
+        if viewModel.activeMedalToast != nil { offset += 68 }
+        return offset
+    }
+
+    private func placeOriginDiscoveredToast(_ origin: PlaceNameOrigin) -> some View {
+        Button {
+            MistTheme.Haptics.lightTap()
+            viewModel.activePlaceOriginToast = nil
+            viewModel.atlasInitialSection = .compendium
+            viewModel.selectedTab = .atlas
+        } label: {
+            HStack(spacing: Space.m) {
+                Image(systemName: "seal.fill")
+                    .font(MistType.title)
+                    .foregroundStyle(palette.sealColor)
+                    .frame(width: 36, height: 36)
+                    .background(Circle().fill(palette.sealColor.opacity(0.12)))
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("解鎖地名由來印記 · \(origin.city)")
+                        .font(MistType.caption)
+                        .foregroundStyle(palette.sealColor)
+                    Text("\(origin.name) · \(origin.oldName)")
+                        .font(MistType.headline)
+                        .foregroundStyle(palette.primaryText)
+                        .lineLimit(1)
+                }
+
+                Spacer()
+
+                Image(systemName: "chevron.right")
+                    .font(MistType.caption)
+                    .foregroundStyle(palette.mutedText)
+            }
+            .padding(.horizontal, Space.l)
+            .padding(.vertical, Space.m)
+            .cartographyGlass(cornerRadius: Radius.card)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("已解鎖地名由來印記 \(origin.name)，點擊前往史蹟誌閱讀")
+        .accessibilityIdentifier("place_origin_toast")
     }
 
     private func medalEarnedToast(_ medal: Medal) -> some View {

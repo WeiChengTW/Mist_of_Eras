@@ -109,13 +109,14 @@ public enum MedalCondition: Sendable, Codable, Hashable {
     case visitedCityCount(Int)
     case taiwanCitiesCompleted(Int)
     case maxSingleCityVisitDays(Int)
+    case heritageDayVisit(month: Int, startDay: Int, endDay: Int)
 
     /// Default category derived from this condition.
     public var defaultCategory: MedalCategory {
         switch self {
         case .exploredAreaSquareMeters, .visitedCountryCount, .visitedCityCount, .taiwanCitiesCompleted: return .exploration
         case .totalDistanceMeters, .singleSessionDistanceMeters: return .distance
-        case .unlockedLandmarkCount, .completedEra, .completedRegion: return .landmarks
+        case .unlockedLandmarkCount, .completedEra, .completedRegion, .heritageDayVisit: return .landmarks
         case .maxCellVisitCount, .revisitedCellCount, .maxSingleCityVisitDays: return .revisit
         }
     }
@@ -159,6 +160,8 @@ public enum MedalCondition: Sendable, Codable, Hashable {
             return "完成臺灣 \(count) 縣市全境足跡"
         case .maxSingleCityVisitDays(let targetDays):
             return "在同一座城市累積造訪達 \(targetDays) 天"
+        case .heritageDayVisit(let month, let startDay, let endDay):
+            return "於每年 \(month)/\(startDay)–\(month)/\(endDay) 全國古蹟日期間解鎖或造訪任一古蹟"
         }
     }
 }
@@ -390,6 +393,16 @@ public enum MedalCatalog {
             condition: .maxSingleCityVisitDays(30),
             iconName: "calendar.badge.clock",
             issuedCertificateTitle: "城市守望三十日榮譽證書"
+        ),
+        Medal(
+            id: "medal-national-heritage-day",
+            title: "全國古蹟日限定章",
+            subtitle: "響應九月臺灣文化資產守護盛典",
+            description: "於每年 9 月 15 日至 9 月 25 日全國古蹟日期間，親自實地解鎖或重訪任一座歷史古蹟即可獲頒限定徽章。",
+            tier: .gold,
+            condition: .heritageDayVisit(month: 9, startDay: 15, endDay: 25),
+            iconName: "building.columns.fill",
+            issuedCertificateTitle: "全國古蹟日踏查限定榮譽證書"
         )
     ]
 

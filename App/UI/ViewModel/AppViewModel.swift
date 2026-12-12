@@ -148,6 +148,8 @@ public final class AppViewModel: ObservableObject {
     private static let appearanceDefaultsKey = "mist_of_eras.appearance_mode"
     private static let themePresetDefaultsKey = "mist_of_eras.theme_preset"
     private static let fogEdgeStyleDefaultsKey = "mist_of_eras.fog_edge_style"
+    private static let historicalMapLayerDefaultsKey = "mist_of_eras.historical_map_layer"
+    private static let historicalMapOpacityDefaultsKey = "mist_of_eras.historical_map_opacity"
     private static let activeFormalJourneyStartDefaultsKey = "mist_of_eras.active_formal_journey_started_at"
     private static let lastViewedRecapIDDefaultsKey = "mist_of_eras.last_viewed_recap_id"
 
@@ -156,6 +158,8 @@ public final class AppViewModel: ObservableObject {
     @Published public var appearanceMode: AppearanceMode
     @Published public var themePreset: AppThemePreset
     @Published public var fogEdgeStyle: FogEdgeStyle
+    @Published public var selectedHistoricalMapLayer: HistoricalMapLayer
+    @Published public var historicalMapOpacity: Double
     @Published public var isFollowingUser: Bool = true
     @Published public var cameraCommand: MapCameraCommand?
     @Published public var mapStyle: MapAppearanceStyle = .darkMuted
@@ -176,6 +180,7 @@ public final class AppViewModel: ObservableObject {
     @Published public private(set) var currentBatchTotal: Int = 0
     @Published public private(set) var currentBatchCompleted: Int = 0
     @Published public var activeMedalToast: Medal?
+    @Published public var activePlaceOriginToast: PlaceNameOrigin?
 
     @Published public var selectedStoryLandmark: HistoricalLandmark?
     @Published public var selectedCertificate: Certificate?
@@ -195,6 +200,7 @@ public final class AppViewModel: ObservableObject {
     private var pendingSaveTask: Task<Void, Never>?
     private var recapComputeTask: Task<Void, Never>?
     private var medalToastDismissTask: Task<Void, Never>?
+    private var placeOriginToastDismissTask: Task<Void, Never>?
 
     // MARK: - Initialization
 
@@ -223,9 +229,19 @@ public final class AppViewModel: ObservableObject {
             .flatMap(AppThemePreset.init(rawValue:)) ?? .archivalGold
         let savedFogEdge = UserDefaults.standard.string(forKey: Self.fogEdgeStyleDefaultsKey)
             .flatMap(FogEdgeStyle.init(rawValue:)) ?? .stippledDotMatrix
+        let savedHistoricalLayer = UserDefaults.standard.string(forKey: Self.historicalMapLayerDefaultsKey)
+            .flatMap(HistoricalMapLayer.init(rawValue:)) ?? .modern
+        let savedHistoricalOpacity: Double = {
+            guard UserDefaults.standard.object(forKey: Self.historicalMapOpacityDefaultsKey) != nil else {
+                return 0.85
+            }
+            return min(1.0, max(0.25, UserDefaults.standard.double(forKey: Self.historicalMapOpacityDefaultsKey)))
+        }()
         self.appearanceMode = savedAppearance
         self.themePreset = savedPreset
         self.fogEdgeStyle = savedFogEdge
+        self.selectedHistoricalMapLayer = savedHistoricalLayer
+        self.historicalMapOpacity = savedHistoricalOpacity
         self.mapStyle = (savedAppearance == .light) ? .lightMuted : .darkMuted
 
         // Load bundled dual-tier JSON landmarks (50+ real Taiwan & world heritage sites)
@@ -456,6 +472,18 @@ public final class AppViewModel: ObservableObject {
         MistTheme.Haptics.lightTap()
         fogEdgeStyle = style
         UserDefaults.standard.set(style.rawValue, forKey: Self.fogEdgeStyleDefaultsKey)
+    }
+
+    public func setHistoricalMapLayer(_ layer: HistoricalMapLayer) {
+        MistTheme.Haptics.lightTap()
+        selectedHistoricalMapLayer = layer
+        UserDefaults.standard.set(layer.rawValue, forKey: Self.historicalMapLayerDefaultsKey)
+    }
+
+    public func setHistoricalMapOpacity(_ opacity: Double) {
+        let clamped = min(1.0, max(0.25, opacity))
+        historicalMapOpacity = clamped
+        UserDefaults.standard.set(clamped, forKey: Self.historicalMapOpacityDefaultsKey)
     }
 
     public func toggleQuickDarkLight() {
@@ -1390,6 +1418,11 @@ public final class AppViewModel: ObservableObject {
            let style = FogEdgeStyle.allCases.first(where: { $0.rawValue.lowercased() == arguments[fogIdx + 1].lowercased() }) {
             setFogEdgeStyle(style)
         }
+        if let histIdx = arguments.firstIndex(of: "-historicalMap"),
+           histIdx + 1 < arguments.count,
+           let layer = HistoricalMapLayer.allCases.first(where: { $0.rawValue.lowercased() == arguments[histIdx + 1].lowercased() }) {
+            setHistoricalMapLayer(layer)
+        }
         if arguments.contains("-speed10x") {
             locationService.setSpeedMultiplier(10.0)
         }
@@ -1476,6 +1509,8 @@ public final class AppViewModel: ObservableObject {
         if let secIdx = arguments.firstIndex(of: "-atlasSection"),
            secIdx + 1 < arguments.count {
             switch arguments[secIdx + 1].lowercased() {
+            case "compendium", "history":
+                atlasInitialSection = .compendium
             case "regions", "stats", "timeline":
                 atlasInitialSection = .regions
             case "journeys":
@@ -1576,11 +1611,18 @@ public final class AppViewModel: ObservableObject {
             showMedalToast(firstMedal)
         }
 
+        if let firstOrigin = result.newlyDiscoveredPlaceOrigins.first {
+            showPlaceOriginToast(firstOrigin)
+        }
+
         if !fogEngine.isInVirtualSandbox {
             if !progress.pendingGeocodeTiles.isEmpty {
                 placeGeocodingService.enqueuePendingTiles(progress.pendingGeocodeTiles)
             }
-            if !result.updatedCells.isEmpty || !result.newlyUnlockedLandmarks.isEmpty || !result.newlyEarnedMedals.isEmpty {
+            if !result.updatedCells.isEmpty
+                || !result.newlyUnlockedLandmarks.isEmpty
+                || !result.newlyEarnedMedals.isEmpty
+                || !result.newlyDiscoveredPlaceOrigins.isEmpty {
                 schedulePersistenceSave()
             }
         }
@@ -1686,6 +1728,21 @@ public final class AppViewModel: ObservableObject {
             guard !Task.isCancelled else { return }
             withAnimation(.easeOut(duration: 0.3)) {
                 self?.activeMedalToast = nil
+            }
+        }
+    }
+
+    private func showPlaceOriginToast(_ origin: PlaceNameOrigin) {
+        placeOriginToastDismissTask?.cancel()
+        MistTheme.Haptics.lightTap()
+        withAnimation(.spring(response: 0.42, dampingFraction: 0.78)) {
+            activePlaceOriginToast = origin
+        }
+        placeOriginToastDismissTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(4.5))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.3)) {
+                self?.activePlaceOriginToast = nil
             }
         }
     }

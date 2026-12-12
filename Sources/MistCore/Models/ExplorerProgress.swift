@@ -116,6 +116,7 @@ public struct ExplorerProgress: Sendable, Codable, Hashable {
     public var visitedPlaces: [String: PlaceVisitRecord]
     public var resolvedGeocodeTiles: Set<String>
     public var pendingGeocodeTiles: [String: GeoCoordinate]
+    public var discoveredPlaceOrigins: [String: Date]
     public var nextCertificateSequence: Int
     public var lastUpdatedAt: Date
 
@@ -138,6 +139,7 @@ public struct ExplorerProgress: Sendable, Codable, Hashable {
         visitedPlaces: [String: PlaceVisitRecord] = [:],
         resolvedGeocodeTiles: Set<String> = [],
         pendingGeocodeTiles: [String: GeoCoordinate] = [:],
+        discoveredPlaceOrigins: [String: Date] = [:],
         nextCertificateSequence: Int = 1,
         lastUpdatedAt: Date = Date()
     ) {
@@ -159,6 +161,7 @@ public struct ExplorerProgress: Sendable, Codable, Hashable {
         self.visitedPlaces = visitedPlaces
         self.resolvedGeocodeTiles = resolvedGeocodeTiles
         self.pendingGeocodeTiles = pendingGeocodeTiles
+        self.discoveredPlaceOrigins = discoveredPlaceOrigins
         self.nextCertificateSequence = max(1, nextCertificateSequence)
         self.lastUpdatedAt = lastUpdatedAt
     }
@@ -272,6 +275,7 @@ public struct ExplorerProgress: Sendable, Codable, Hashable {
         case visitedPlaces
         case resolvedGeocodeTiles
         case pendingGeocodeTiles
+        case discoveredPlaceOrigins
         case nextCertificateSequence
         case lastUpdatedAt
     }
@@ -302,6 +306,7 @@ public struct ExplorerProgress: Sendable, Codable, Hashable {
         self.visitedPlaces = try container.decodeIfPresent([String: PlaceVisitRecord].self, forKey: .visitedPlaces) ?? [:]
         self.resolvedGeocodeTiles = try container.decodeIfPresent(Set<String>.self, forKey: .resolvedGeocodeTiles) ?? []
         self.pendingGeocodeTiles = try container.decodeIfPresent([String: GeoCoordinate].self, forKey: .pendingGeocodeTiles) ?? [:]
+        self.discoveredPlaceOrigins = try container.decodeIfPresent([String: Date].self, forKey: .discoveredPlaceOrigins) ?? [:]
         self.nextCertificateSequence = max(1, try container.decode(Int.self, forKey: .nextCertificateSequence))
         self.lastUpdatedAt = try container.decode(Date.self, forKey: .lastUpdatedAt)
     }
@@ -331,6 +336,7 @@ public struct ExplorerProgress: Sendable, Codable, Hashable {
         try container.encode(visitedPlaces, forKey: .visitedPlaces)
         try container.encode(Array(resolvedGeocodeTiles).sorted(), forKey: .resolvedGeocodeTiles)
         try container.encode(pendingGeocodeTiles, forKey: .pendingGeocodeTiles)
+        try container.encode(discoveredPlaceOrigins, forKey: .discoveredPlaceOrigins)
         try container.encode(nextCertificateSequence, forKey: .nextCertificateSequence)
         try container.encode(lastUpdatedAt, forKey: .lastUpdatedAt)
     }

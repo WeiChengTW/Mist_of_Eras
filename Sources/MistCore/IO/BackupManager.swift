@@ -398,6 +398,14 @@ public enum BackupManager {
         for tileKey in mergedResolvedTiles {
             mergedPendingTiles.removeValue(forKey: tileKey)
         }
+        var mergedPlaceOrigins = current.discoveredPlaceOrigins
+        for (originID, date) in incoming.discoveredPlaceOrigins {
+            if let existing = mergedPlaceOrigins[originID] {
+                mergedPlaceOrigins[originID] = min(existing, date)
+            } else {
+                mergedPlaceOrigins[originID] = date
+            }
+        }
         let nextSeq = max(current.nextCertificateSequence, incoming.nextCertificateSequence, mergedCertificates.count + 1)
 
         return ExplorerProgress(
@@ -419,6 +427,7 @@ public enum BackupManager {
             visitedPlaces: mergedPlaces,
             resolvedGeocodeTiles: mergedResolvedTiles,
             pendingGeocodeTiles: mergedPendingTiles,
+            discoveredPlaceOrigins: mergedPlaceOrigins,
             nextCertificateSequence: nextSeq,
             lastUpdatedAt: max(current.lastUpdatedAt, incoming.lastUpdatedAt)
         )

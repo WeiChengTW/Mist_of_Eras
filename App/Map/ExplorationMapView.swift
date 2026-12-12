@@ -91,6 +91,8 @@ public struct ExplorationMapView: UIViewRepresentable {
     @Binding public var cameraCommand: MapCameraCommand?
 
     public let mapStyle: MapAppearanceStyle
+    public let historicalMapLayer: HistoricalMapLayer
+    public let historicalMapOpacity: Double
     public let themePalette: MapThemePalette
     public let selectedEraFilter: HistoricalEra?
     public let isEraserMode: Bool
@@ -117,6 +119,8 @@ public struct ExplorationMapView: UIViewRepresentable {
         isFollowingUser: Binding<Bool>,
         cameraCommand: Binding<MapCameraCommand?>,
         mapStyle: MapAppearanceStyle = .darkMuted,
+        historicalMapLayer: HistoricalMapLayer = .modern,
+        historicalMapOpacity: Double = 0.85,
         fogColor: UIColor? = nil,
         trailColor: UIColor? = nil,
         visitHeatTintColor: UIColor? = nil,
@@ -146,6 +150,8 @@ public struct ExplorationMapView: UIViewRepresentable {
         self._isFollowingUser = isFollowingUser
         self._cameraCommand = cameraCommand
         self.mapStyle = mapStyle
+        self.historicalMapLayer = historicalMapLayer
+        self.historicalMapOpacity = min(1.0, max(0.0, historicalMapOpacity))
 
         var resolvedPalette = themePalette
         if let fogColor { resolvedPalette.fogColor = fogColor }
@@ -188,6 +194,8 @@ public struct ExplorationMapView: UIViewRepresentable {
         isFollowingUser: Binding<Bool>,
         cameraCommand: Binding<MapCameraCommand?>,
         mapStyle: MapAppearanceStyle = .darkMuted,
+        historicalMapLayer: HistoricalMapLayer = .modern,
+        historicalMapOpacity: Double = 0.85,
         fogColor: UIColor? = nil,
         trailColor: UIColor? = nil,
         visitHeatTintColor: UIColor? = nil,
@@ -220,6 +228,8 @@ public struct ExplorationMapView: UIViewRepresentable {
             isFollowingUser: isFollowingUser,
             cameraCommand: cameraCommand,
             mapStyle: mapStyle,
+            historicalMapLayer: historicalMapLayer,
+            historicalMapOpacity: historicalMapOpacity,
             fogColor: fogColor,
             trailColor: trailColor,
             visitHeatTintColor: visitHeatTintColor,
@@ -294,6 +304,13 @@ public struct ExplorationMapView: UIViewRepresentable {
         context.coordinator.lastEraFilter = selectedEraFilter
         mapView.addOverlay(fogOverlay, level: .aboveLabels)
 
+        // Mount historical map layer strictly below FogOverlay so mist parts reveal history underneath.
+        context.coordinator.syncHistoricalMapLayer(
+            historicalMapLayer,
+            opacity: historicalMapOpacity,
+            on: mapView
+        )
+
         context.coordinator.setupEraserTools(on: mapView, isActive: isEraserMode, radiusMeters: eraserRadiusMeters)
 
         context.coordinator.syncLandmarks(
@@ -347,6 +364,12 @@ public struct ExplorationMapView: UIViewRepresentable {
         effectivePalette.fogColor = Self.eraFilteredFogColor(
             base: themePalette.fogColor,
             era: selectedEraFilter
+        )
+
+        context.coordinator.syncHistoricalMapLayer(
+            historicalMapLayer,
+            opacity: historicalMapOpacity,
+            on: mapView
         )
 
         context.coordinator.syncFog(
@@ -464,6 +487,11 @@ public struct ExplorationMapView: UIViewRepresentable {
         var lastMapStyle: MapAppearanceStyle?
         var lastThemePalette: MapThemePalette = .archivalDark
         var lastEraFilter: HistoricalEra?
+
+        private var historicalOverlay: HistoricalMapTileOverlay?
+        private weak var historicalRenderer: MKTileOverlayRenderer?
+        private var lastHistoricalLayer: HistoricalMapLayer = .modern
+        private var lastHistoricalOpacity: Double = 0.85
 
         private var trailSegmentPolylines: [MKPolyline] = []
         private var activeSegmentPoints: [CLLocationCoordinate2D] = []
@@ -654,6 +682,42 @@ public struct ExplorationMapView: UIViewRepresentable {
                 return false
             }
             return true
+        }
+
+        // MARK: - Historical Map Overlay Sync (Strictly Below FogOverlay)
+
+        func syncHistoricalMapLayer(
+            _ layer: HistoricalMapLayer,
+            opacity: Double,
+            on mapView: MKMapView
+        ) {
+            let clampedOpacity = min(1.0, max(0.0, opacity))
+
+            if layer != lastHistoricalLayer {
+                lastHistoricalLayer = layer
+                lastHistoricalOpacity = clampedOpacity
+
+                if let existing = historicalOverlay {
+                    mapView.removeOverlay(existing)
+                    historicalOverlay = nil
+                    historicalRenderer = nil
+                }
+
+                guard layer != .modern else { return }
+                let tileOverlay = HistoricalMapTileOverlay(layer: layer)
+                historicalOverlay = tileOverlay
+                if let fogOverlay {
+                    mapView.insertOverlay(tileOverlay, below: fogOverlay)
+                } else {
+                    mapView.addOverlay(tileOverlay, level: .aboveLabels)
+                }
+            } else if abs(clampedOpacity - lastHistoricalOpacity) > 0.001 {
+                lastHistoricalOpacity = clampedOpacity
+                if let renderer = historicalRenderer {
+                    renderer.alpha = CGFloat(clampedOpacity)
+                    renderer.setNeedsDisplay()
+                }
+            }
         }
 
         // MARK: - Live Theme Palette Updates
@@ -1069,6 +1133,13 @@ public struct ExplorationMapView: UIViewRepresentable {
         // MARK: - MKMapViewDelegate
 
         public func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
+            if let historical = overlay as? HistoricalMapTileOverlay {
+                let renderer = MKTileOverlayRenderer(tileOverlay: historical)
+                renderer.alpha = CGFloat(min(1.0, max(0.0, lastHistoricalOpacity)))
+                self.historicalRenderer = renderer
+                return renderer
+            }
+
             if let fogOverlay = overlay as? FogOverlay {
                 let renderer = FogOverlayRenderer(overlay: fogOverlay)
                 self.fogRenderer = renderer

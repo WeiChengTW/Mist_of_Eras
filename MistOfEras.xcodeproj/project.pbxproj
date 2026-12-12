@@ -23,9 +23,12 @@
 		64B8F3C4DDFE5BBEF88945AC /* FogTileKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B25ACCAB475ECC8EB27E8EE /* FogTileKey.swift */; };
 		B030C7E2A314DEC9CF95AA32 /* GeoCoordinate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2881165F8397FD4970634E31 /* GeoCoordinate.swift */; };
 		53B51C98DB8E41C85FE3F74D /* HistoricalEra.swift in Sources */ = {isa = PBXBuildFile; fileRef = 972B0204F3EF3946C3175BF0 /* HistoricalEra.swift */; };
+		8A1B2C3D4E5F6A7B8C9D0F01 /* HistoricalDailyEvent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0F11 /* HistoricalDailyEvent.swift */; };
+		8A1B2C3D4E5F6A7B8C9D0F02 /* HistoricalFigure.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0F12 /* HistoricalFigure.swift */; };
 		B74584D955549461C7BBD7C6 /* HistoricalLandmark.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B6BF2161B88A0B4D0FCDF85 /* HistoricalLandmark.swift */; };
 		43AE36C36F58727395A48046 /* JourneyRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDE2C40841E6C3CBD5759415 /* JourneyRecord.swift */; };
 		75177509F9B35C50D0F2F0BE /* Medal.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCF79EC256C58AE0289CED9E /* Medal.swift */; };
+		8A1B2C3D4E5F6A7B8C9D0F03 /* PlaceNameOrigin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0F13 /* PlaceNameOrigin.swift */; };
 		8A1B2C3D4E5F6A7B8C9D0E03 /* PlaceVisitRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0E13 /* PlaceVisitRecord.swift */; };
 		0E1DDBF474333666C4C09FFB /* RegionExplorationSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B99A1D8CFEB9F769A676B65 /* RegionExplorationSummary.swift */; };
 		04017FB799966AC9E7B085DA /* TrackingPowerProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D9D480D8BC45B55C382D428 /* TrackingPowerProfile.swift */; };
@@ -39,6 +42,7 @@
 		CF013B9FEAF3DA4094222D3D /* FogOverlayRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33635C48F4CDA8CB24BD3498 /* FogOverlayRenderer.swift */; };
 		D253D1556068A6F3E38A36E6 /* HeritageGeofenceManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 454D48ED2D9FA514515F6699 /* HeritageGeofenceManager.swift */; };
 		8A1B2C3D4E5F6A7B8C9D0E09 /* HealthKitWorkoutImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0E19 /* HealthKitWorkoutImporter.swift */; };
+		8A1B2C3D4E5F6A7B8C9D0F04 /* HistoricalMapOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0F14 /* HistoricalMapOverlay.swift */; };
 		066EF1E761E0498124E9D746 /* LocationTrackingService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07660ABF02FA57B6C677B98A /* LocationTrackingService.swift */; };
 		8A1B2C3D4E5F6A7B8C9D0E04 /* PlaceGeocodingService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0E14 /* PlaceGeocodingService.swift */; };
 		BD305B238B40CA8C656DDCD2 /* AnimatedMetricText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 429CCA25B57391C747E2D166 /* AnimatedMetricText.swift */; };
@@ -59,6 +63,7 @@
 		8A1B2C3D4E5F6A7B8C9D0E07 /* FootprintPassportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0E17 /* FootprintPassportView.swift */; };
 		8A1B2C3D4E5F6A7B8C9D0E0E /* FootprintPosterSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0E1E /* FootprintPosterSheet.swift */; };
 		84D556275A60B96F539D9380 /* HeritageAtlasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 070F52B340C9F6A89E122742 /* HeritageAtlasView.swift */; };
+		8A1B2C3D4E5F6A7B8C9D0F05 /* HistoryCompendiumView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0F15 /* HistoryCompendiumView.swift */; };
 		DAD475D17BB2178E6EA2E952 /* JourneysHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 634BD6B499DB48656E065573 /* JourneysHistoryView.swift */; };
 		5A9337940D88C10527F1DA54 /* LandmarkStorySheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 230B90571DBFDB079A0FAAD7 /* LandmarkStorySheet.swift */; };
 		1A4AE3B63B98F2537F3DE05A /* LandmarkUnlockOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C7A6DD18FD1D8808A722A3A /* LandmarkUnlockOverlay.swift */; };
@@ -110,9 +115,12 @@
 		9B25ACCAB475ECC8EB27E8EE /* FogTileKey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "FogTileKey.swift"; path = "Sources/MistCore/Models/FogTileKey.swift"; sourceTree = SOURCE_ROOT; };
 		2881165F8397FD4970634E31 /* GeoCoordinate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "GeoCoordinate.swift"; path = "Sources/MistCore/Models/GeoCoordinate.swift"; sourceTree = SOURCE_ROOT; };
 		972B0204F3EF3946C3175BF0 /* HistoricalEra.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "HistoricalEra.swift"; path = "Sources/MistCore/Models/HistoricalEra.swift"; sourceTree = SOURCE_ROOT; };
+		8A1B2C3D4E5F6A7B8C9D0F11 /* HistoricalDailyEvent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "HistoricalDailyEvent.swift"; path = "Sources/MistCore/Models/HistoricalDailyEvent.swift"; sourceTree = SOURCE_ROOT; };
+		8A1B2C3D4E5F6A7B8C9D0F12 /* HistoricalFigure.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "HistoricalFigure.swift"; path = "Sources/MistCore/Models/HistoricalFigure.swift"; sourceTree = SOURCE_ROOT; };
 		1B6BF2161B88A0B4D0FCDF85 /* HistoricalLandmark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "HistoricalLandmark.swift"; path = "Sources/MistCore/Models/HistoricalLandmark.swift"; sourceTree = SOURCE_ROOT; };
 		FDE2C40841E6C3CBD5759415 /* JourneyRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "JourneyRecord.swift"; path = "Sources/MistCore/Models/JourneyRecord.swift"; sourceTree = SOURCE_ROOT; };
 		FCF79EC256C58AE0289CED9E /* Medal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "Medal.swift"; path = "Sources/MistCore/Models/Medal.swift"; sourceTree = SOURCE_ROOT; };
+		8A1B2C3D4E5F6A7B8C9D0F13 /* PlaceNameOrigin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PlaceNameOrigin.swift"; path = "Sources/MistCore/Models/PlaceNameOrigin.swift"; sourceTree = SOURCE_ROOT; };
 		8A1B2C3D4E5F6A7B8C9D0E13 /* PlaceVisitRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PlaceVisitRecord.swift"; path = "Sources/MistCore/Models/PlaceVisitRecord.swift"; sourceTree = SOURCE_ROOT; };
 		1B99A1D8CFEB9F769A676B65 /* RegionExplorationSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "RegionExplorationSummary.swift"; path = "Sources/MistCore/Models/RegionExplorationSummary.swift"; sourceTree = SOURCE_ROOT; };
 		1D9D480D8BC45B55C382D428 /* TrackingPowerProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "TrackingPowerProfile.swift"; path = "Sources/MistCore/Models/TrackingPowerProfile.swift"; sourceTree = SOURCE_ROOT; };
@@ -126,6 +134,7 @@
 		33635C48F4CDA8CB24BD3498 /* FogOverlayRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "FogOverlayRenderer.swift"; path = "App/Map/FogOverlayRenderer.swift"; sourceTree = SOURCE_ROOT; };
 		454D48ED2D9FA514515F6699 /* HeritageGeofenceManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "HeritageGeofenceManager.swift"; path = "App/Map/HeritageGeofenceManager.swift"; sourceTree = SOURCE_ROOT; };
 		8A1B2C3D4E5F6A7B8C9D0E19 /* HealthKitWorkoutImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "HealthKitWorkoutImporter.swift"; path = "App/Map/HealthKitWorkoutImporter.swift"; sourceTree = SOURCE_ROOT; };
+		8A1B2C3D4E5F6A7B8C9D0F14 /* HistoricalMapOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "HistoricalMapOverlay.swift"; path = "App/Map/HistoricalMapOverlay.swift"; sourceTree = SOURCE_ROOT; };
 		07660ABF02FA57B6C677B98A /* LocationTrackingService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LocationTrackingService.swift"; path = "App/Map/LocationTrackingService.swift"; sourceTree = SOURCE_ROOT; };
 		8A1B2C3D4E5F6A7B8C9D0E14 /* PlaceGeocodingService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PlaceGeocodingService.swift"; path = "App/Map/PlaceGeocodingService.swift"; sourceTree = SOURCE_ROOT; };
 		429CCA25B57391C747E2D166 /* AnimatedMetricText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AnimatedMetricText.swift"; path = "App/UI/Components/AnimatedMetricText.swift"; sourceTree = SOURCE_ROOT; };
@@ -146,6 +155,7 @@
 		8A1B2C3D4E5F6A7B8C9D0E17 /* FootprintPassportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "FootprintPassportView.swift"; path = "App/UI/Views/FootprintPassportView.swift"; sourceTree = SOURCE_ROOT; };
 		8A1B2C3D4E5F6A7B8C9D0E1E /* FootprintPosterSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "FootprintPosterSheet.swift"; path = "App/UI/Views/FootprintPosterSheet.swift"; sourceTree = SOURCE_ROOT; };
 		070F52B340C9F6A89E122742 /* HeritageAtlasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "HeritageAtlasView.swift"; path = "App/UI/Views/HeritageAtlasView.swift"; sourceTree = SOURCE_ROOT; };
+		8A1B2C3D4E5F6A7B8C9D0F15 /* HistoryCompendiumView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "HistoryCompendiumView.swift"; path = "App/UI/Views/HistoryCompendiumView.swift"; sourceTree = SOURCE_ROOT; };
 		634BD6B499DB48656E065573 /* JourneysHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "JourneysHistoryView.swift"; path = "App/UI/Views/JourneysHistoryView.swift"; sourceTree = SOURCE_ROOT; };
 		230B90571DBFDB079A0FAAD7 /* LandmarkStorySheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LandmarkStorySheet.swift"; path = "App/UI/Views/LandmarkStorySheet.swift"; sourceTree = SOURCE_ROOT; };
 		6C7A6DD18FD1D8808A722A3A /* LandmarkUnlockOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LandmarkUnlockOverlay.swift"; path = "App/UI/Views/LandmarkUnlockOverlay.swift"; sourceTree = SOURCE_ROOT; };
@@ -246,9 +256,12 @@
 				9B25ACCAB475ECC8EB27E8EE /* FogTileKey.swift */,
 				2881165F8397FD4970634E31 /* GeoCoordinate.swift */,
 				972B0204F3EF3946C3175BF0 /* HistoricalEra.swift */,
+				8A1B2C3D4E5F6A7B8C9D0F11 /* HistoricalDailyEvent.swift */,
+				8A1B2C3D4E5F6A7B8C9D0F12 /* HistoricalFigure.swift */,
 				1B6BF2161B88A0B4D0FCDF85 /* HistoricalLandmark.swift */,
 				FDE2C40841E6C3CBD5759415 /* JourneyRecord.swift */,
 				FCF79EC256C58AE0289CED9E /* Medal.swift */,
+				8A1B2C3D4E5F6A7B8C9D0F13 /* PlaceNameOrigin.swift */,
 				8A1B2C3D4E5F6A7B8C9D0E13 /* PlaceVisitRecord.swift */,
 				1B99A1D8CFEB9F769A676B65 /* RegionExplorationSummary.swift */,
 				1D9D480D8BC45B55C382D428 /* TrackingPowerProfile.swift */,
@@ -314,6 +327,7 @@
 				33635C48F4CDA8CB24BD3498 /* FogOverlayRenderer.swift */,
 				454D48ED2D9FA514515F6699 /* HeritageGeofenceManager.swift */,
 				8A1B2C3D4E5F6A7B8C9D0E19 /* HealthKitWorkoutImporter.swift */,
+				8A1B2C3D4E5F6A7B8C9D0F14 /* HistoricalMapOverlay.swift */,
 				07660ABF02FA57B6C677B98A /* LocationTrackingService.swift */,
 				8A1B2C3D4E5F6A7B8C9D0E14 /* PlaceGeocodingService.swift */,
 			);
@@ -389,6 +403,7 @@
 				8A1B2C3D4E5F6A7B8C9D0E17 /* FootprintPassportView.swift */,
 				8A1B2C3D4E5F6A7B8C9D0E1E /* FootprintPosterSheet.swift */,
 				070F52B340C9F6A89E122742 /* HeritageAtlasView.swift */,
+				8A1B2C3D4E5F6A7B8C9D0F15 /* HistoryCompendiumView.swift */,
 				634BD6B499DB48656E065573 /* JourneysHistoryView.swift */,
 				230B90571DBFDB079A0FAAD7 /* LandmarkStorySheet.swift */,
 				6C7A6DD18FD1D8808A722A3A /* LandmarkUnlockOverlay.swift */,
@@ -513,8 +528,11 @@
 				B030C7E2A314DEC9CF95AA32 /* GeoCoordinate.swift in Sources */,
 				53B51C98DB8E41C85FE3F74D /* HistoricalEra.swift in Sources */,
 				B74584D955549461C7BBD7C6 /* HistoricalLandmark.swift in Sources */,
+				8A1B2C3D4E5F6A7B8C9D0F01 /* HistoricalDailyEvent.swift in Sources */,
+				8A1B2C3D4E5F6A7B8C9D0F02 /* HistoricalFigure.swift in Sources */,
 				43AE36C36F58727395A48046 /* JourneyRecord.swift in Sources */,
 				75177509F9B35C50D0F2F0BE /* Medal.swift in Sources */,
+				8A1B2C3D4E5F6A7B8C9D0F03 /* PlaceNameOrigin.swift in Sources */,
 				8A1B2C3D4E5F6A7B8C9D0E03 /* PlaceVisitRecord.swift in Sources */,
 				0E1DDBF474333666C4C09FFB /* RegionExplorationSummary.swift in Sources */,
 				04017FB799966AC9E7B085DA /* TrackingPowerProfile.swift in Sources */,
@@ -535,6 +553,7 @@
 				CF013B9FEAF3DA4094222D3D /* FogOverlayRenderer.swift in Sources */,
 				D253D1556068A6F3E38A36E6 /* HeritageGeofenceManager.swift in Sources */,
 				8A1B2C3D4E5F6A7B8C9D0E09 /* HealthKitWorkoutImporter.swift in Sources */,
+				8A1B2C3D4E5F6A7B8C9D0F04 /* HistoricalMapOverlay.swift in Sources */,
 				066EF1E761E0498124E9D746 /* LocationTrackingService.swift in Sources */,
 				8A1B2C3D4E5F6A7B8C9D0E04 /* PlaceGeocodingService.swift in Sources */,
 				BD305B238B40CA8C656DDCD2 /* AnimatedMetricText.swift in Sources */,
@@ -555,6 +574,7 @@
 				8A1B2C3D4E5F6A7B8C9D0E07 /* FootprintPassportView.swift in Sources */,
 				8A1B2C3D4E5F6A7B8C9D0E0E /* FootprintPosterSheet.swift in Sources */,
 				84D556275A60B96F539D9380 /* HeritageAtlasView.swift in Sources */,
+				8A1B2C3D4E5F6A7B8C9D0F05 /* HistoryCompendiumView.swift in Sources */,
 				DAD475D17BB2178E6EA2E952 /* JourneysHistoryView.swift in Sources */,
 				5A9337940D88C10527F1DA54 /* LandmarkStorySheet.swift in Sources */,
 				1A4AE3B63B98F2537F3DE05A /* LandmarkUnlockOverlay.swift in Sources */,

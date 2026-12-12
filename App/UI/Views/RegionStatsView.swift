@@ -180,12 +180,14 @@ public struct RegionStatsView: View {
                                         if idx < min(summary.nodes.count, 8) - 1 {
                                             Rectangle()
                                                 .fill(palette.subtleBorder)
-                                                .frame(width: 1, height: 32)
+                                                .frame(width: 1)
+                                                .frame(maxHeight: .infinity)
                                         }
                                     }
+                                    .frame(width: 10)
                                     .padding(.top, 5)
 
-                                    VStack(alignment: .leading, spacing: 2) {
+                                    VStack(alignment: .leading, spacing: 3) {
                                         HStack(spacing: Space.xs) {
                                             Text(node.yearNumeric < 0 ? "西元前 \(String(abs(node.yearNumeric))) 年" : "\(String(node.yearNumeric)) 年")
                                                 .font(MistType.editorialNumber)
@@ -204,8 +206,21 @@ public struct RegionStatsView: View {
                                             .fontWeight(.medium)
                                             .foregroundStyle(palette.primaryText)
                                             .lineLimit(1)
+
+                                        if let worldParallel = node.worldParallel, !worldParallel.isEmpty {
+                                            HStack(alignment: .top, spacing: Space.xs) {
+                                                Image(systemName: "globe.asia.australia")
+                                                    .font(MistType.caption)
+                                                    .foregroundStyle(palette.mutedText)
+                                                Text("同時期世界：\(worldParallel)")
+                                                    .font(MistType.caption)
+                                                    .foregroundStyle(palette.secondaryText)
+                                                    .fixedSize(horizontal: false, vertical: true)
+                                            }
+                                            .padding(.top, 1)
+                                        }
                                     }
-                                    .padding(.bottom, idx < min(summary.nodes.count, 8) - 1 ? Space.s : 0)
+                                    .padding(.bottom, idx < min(summary.nodes.count, 8) - 1 ? Space.m : 0)
                                 }
                             }
                             .buttonStyle(.plain)

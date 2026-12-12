@@ -1,5 +1,31 @@
 import Foundation
 
+/// Historical stratum describing one chronological phase of a multi-era landmark.
+public struct LandmarkEraLayer: Sendable, Codable, Hashable, Identifiable {
+    public let id: String
+    public let periodLabel: String
+    public let title: String
+    public let description: String
+    public let era: HistoricalEra
+    public let yearNumeric: Int?
+
+    public init(
+        id: String,
+        periodLabel: String,
+        title: String,
+        description: String,
+        era: HistoricalEra,
+        yearNumeric: Int? = nil
+    ) {
+        self.id = id
+        self.periodLabel = periodLabel
+        self.title = title
+        self.description = description
+        self.era = era
+        self.yearNumeric = yearNumeric
+    }
+}
+
 /// Distinguishes full museum-grade featured stories from concise open-data standard listings.
 public enum LandmarkContentTier: String, Sendable, Codable, Hashable, CaseIterable {
     case featured
@@ -35,6 +61,7 @@ public struct HistoricalLandmark: Sendable, Codable, Hashable, Identifiable {
     public let fullStoryText: String?
     public let architecturalHighlights: [String]
     public let funFactText: String?
+    public let eraLayers: [LandmarkEraLayer]?
     public let certificateTitle: String
     public let badgeIconName: String
 
@@ -80,6 +107,7 @@ public struct HistoricalLandmark: Sendable, Codable, Hashable, Identifiable {
         fullStory: String? = nil,
         architecturalHighlights: [String] = [],
         funFact: String? = nil,
+        eraLayers: [LandmarkEraLayer]? = nil,
         certificateTitle: String,
         badgeIconName: String
     ) {
@@ -103,6 +131,7 @@ public struct HistoricalLandmark: Sendable, Codable, Hashable, Identifiable {
         self.fullStoryText = fullStory
         self.architecturalHighlights = architecturalHighlights
         self.funFactText = funFact
+        self.eraLayers = eraLayers
         self.certificateTitle = certificateTitle
         self.badgeIconName = badgeIconName
     }
@@ -128,6 +157,7 @@ public struct HistoricalLandmark: Sendable, Codable, Hashable, Identifiable {
         case fullStory
         case architecturalHighlights
         case funFact
+        case eraLayers
         case certificateTitle
         case badgeIconName
     }
@@ -155,6 +185,7 @@ public struct HistoricalLandmark: Sendable, Codable, Hashable, Identifiable {
         self.fullStoryText = try container.decodeIfPresent(String.self, forKey: .fullStory)
         self.architecturalHighlights = try container.decodeIfPresent([String].self, forKey: .architecturalHighlights) ?? []
         self.funFactText = try container.decodeIfPresent(String.self, forKey: .funFact)
+        self.eraLayers = try container.decodeIfPresent([LandmarkEraLayer].self, forKey: .eraLayers)
         self.certificateTitle = try container.decode(String.self, forKey: .certificateTitle)
         self.badgeIconName = try container.decode(String.self, forKey: .badgeIconName)
     }
@@ -181,6 +212,7 @@ public struct HistoricalLandmark: Sendable, Codable, Hashable, Identifiable {
         try container.encodeIfPresent(fullStoryText, forKey: .fullStory)
         try container.encode(architecturalHighlights, forKey: .architecturalHighlights)
         try container.encodeIfPresent(funFactText, forKey: .funFact)
+        try container.encodeIfPresent(eraLayers, forKey: .eraLayers)
         try container.encode(certificateTitle, forKey: .certificateTitle)
         try container.encode(badgeIconName, forKey: .badgeIconName)
     }

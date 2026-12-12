@@ -87,12 +87,14 @@ public final class FogOfWarEngine: @unchecked Sendable {
     public let landmarks: [HistoricalLandmark]
     public let landmarkIndex: LandmarkSpatialIndex
     public let medals: [Medal]
+    public let placeOrigins: [PlaceNameOrigin]
     public private(set) var configuration: FogConfiguration
 
     public init(
         progress: ExplorerProgress = ExplorerProgress(),
         landmarks: [HistoricalLandmark] = LandmarkCatalog.all,
         medals: [Medal] = MedalCatalog.all,
+        placeOrigins: [PlaceNameOrigin] = PlaceNameOriginCatalog.all,
         configuration: FogConfiguration = .default
     ) {
         var normalized = progress
@@ -101,6 +103,7 @@ public final class FogOfWarEngine: @unchecked Sendable {
         self.landmarks = landmarks
         self.landmarkIndex = LandmarkSpatialIndex.resolved(for: landmarks)
         self.medals = medals
+        self.placeOrigins = placeOrigins
         self.configuration = configuration
     }
 
@@ -1161,6 +1164,15 @@ public final class FogOfWarEngine: @unchecked Sendable {
             }
         }
 
+        // Check Taiwan place-name origin seals along samplePoints
+        var newlyDiscoveredOrigins: [PlaceNameOrigin] = []
+        for origin in placeOrigins where _progress.discoveredPlaceOrigins[origin.id] == nil {
+            if samplePoints.contains(where: { $0.distance(to: origin.coordinate) <= origin.radiusMeters }) {
+                _progress.discoveredPlaceOrigins[origin.id] = timestamp
+                newlyDiscoveredOrigins.append(origin)
+            }
+        }
+
         let medalEval = AchievementEvaluator.evaluateMedals(
             into: &_progress,
             landmarks: landmarks,
@@ -1179,7 +1191,8 @@ public final class FogOfWarEngine: @unchecked Sendable {
             addedAreaSquareMeters: addedArea,
             newlyUnlockedLandmarks: unlockedNow,
             newlyEarnedMedals: medalEval.medals,
-            newlyIssuedCertificates: issuedCertificates
+            newlyIssuedCertificates: issuedCertificates,
+            newlyDiscoveredPlaceOrigins: newlyDiscoveredOrigins
         )
     }
 
@@ -1197,6 +1210,7 @@ public final class FogOfWarEngine: @unchecked Sendable {
         var allLandmarks: [HistoricalLandmark] = []
         var allMedals: [Medal] = []
         var allCertificates: [Certificate] = []
+        var allPlaceOrigins: [PlaceNameOrigin] = []
 
         for (index, coord) in coordinates.enumerated() {
             let timestamp = startTime.addingTimeInterval(TimeInterval(index) * stepInterval)
@@ -1210,6 +1224,7 @@ public final class FogOfWarEngine: @unchecked Sendable {
             allLandmarks.append(contentsOf: stepResult.newlyUnlockedLandmarks)
             allMedals.append(contentsOf: stepResult.newlyEarnedMedals)
             allCertificates.append(contentsOf: stepResult.newlyIssuedCertificates)
+            allPlaceOrigins.append(contentsOf: stepResult.newlyDiscoveredPlaceOrigins)
         }
 
         return FogRevealResult(
@@ -1219,7 +1234,8 @@ public final class FogOfWarEngine: @unchecked Sendable {
             addedAreaSquareMeters: totalArea,
             newlyUnlockedLandmarks: allLandmarks,
             newlyEarnedMedals: allMedals,
-            newlyIssuedCertificates: allCertificates
+            newlyIssuedCertificates: allCertificates,
+            newlyDiscoveredPlaceOrigins: allPlaceOrigins
         )
     }
 

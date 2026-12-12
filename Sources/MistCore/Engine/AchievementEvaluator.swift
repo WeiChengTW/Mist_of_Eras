@@ -64,7 +64,23 @@ public enum AchievementEvaluator {
             return progress.taiwanVisitedCityCount >= targetCount
         case .maxSingleCityVisitDays(let targetDays):
             return progress.maxSingleCityVisitDays >= targetDays
+        case .heritageDayVisit(let month, let startDay, let endDay):
+            let unlockedMatch = progress.unlockedLandmarks.values.contains {
+                matchesDateWindow($0.unlockedAt, month: month, startDay: startDay, endDay: endDay)
+            }
+            if unlockedMatch { return true }
+            return progress.landmarkLastVisitedAt.values.contains {
+                matchesDateWindow($0, month: month, startDay: startDay, endDay: endDay)
+            }
         }
+    }
+
+    private static func matchesDateWindow(_ date: Date, month: Int, startDay: Int, endDay: Int) -> Bool {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        let comps = calendar.dateComponents([.month, .day], from: date)
+        guard let m = comps.month, let d = comps.day else { return false }
+        return m == month && (startDay...endDay).contains(d)
     }
 
     /// Computes normalized progress (`0.0...1.0`) toward unlocking `medal`.
@@ -109,6 +125,8 @@ public enum AchievementEvaluator {
             raw = Double(progress.taiwanVisitedCityCount) / Double(max(1, targetCount))
         case .maxSingleCityVisitDays(let targetDays):
             raw = Double(progress.maxSingleCityVisitDays) / Double(max(1, targetDays))
+        case .heritageDayVisit:
+            raw = isSatisfied(medal, progress: progress, landmarks: landmarks) ? 1.0 : 0.0
         }
         return min(1.0, max(0.0, raw))
     }
@@ -151,6 +169,9 @@ public enum AchievementEvaluator {
             return "\(min(progress.taiwanVisitedCityCount, targetCount)) / \(targetCount) 縣市"
         case .maxSingleCityVisitDays(let targetDays):
             return "\(min(progress.maxSingleCityVisitDays, targetDays)) / \(targetDays) 天"
+        case .heritageDayVisit(let month, let startDay, let endDay):
+            let unlocked = progress.earnedMedals[medal.id] != nil
+            return unlocked ? "已完成 \(month)/\(startDay)–\(month)/\(endDay) 古蹟日踏查" : "限期 \(month)/\(startDay)–\(month)/\(endDay)"
         }
     }
 

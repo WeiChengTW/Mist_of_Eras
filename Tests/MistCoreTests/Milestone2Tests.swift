@@ -11,10 +11,11 @@ struct Milestone2Tests {
         let base = GeoCoordinate(latitude: 25.04765, longitude: 121.51115)
         let p2 = base.moved(byMeters: 50, bearingDegrees: 90)
         let p3 = p2.moved(byMeters: 50, bearingDegrees: 90)
+        let t0 = Date(timeIntervalSince1970: 1_770_000_000)
 
-        engine.processLocation(base, altitudeMeters: 10.0, speedMetersPerSecond: 1.5)
-        engine.processLocation(p2, altitudeMeters: 18.5, speedMetersPerSecond: 2.2) // +8.5m climb
-        engine.processLocation(p3, altitudeMeters: 15.0, speedMetersPerSecond: 2.0) // descent, no gain added
+        engine.processLocation(base, timestamp: t0, altitudeMeters: 10.0, speedMetersPerSecond: 1.5)
+        engine.processLocation(p2, timestamp: t0.addingTimeInterval(30), altitudeMeters: 18.5, speedMetersPerSecond: 2.2) // +8.5m climb
+        engine.processLocation(p3, timestamp: t0.addingTimeInterval(60), altitudeMeters: 15.0, speedMetersPerSecond: 2.0) // descent, no gain added
 
         #expect(abs(engine.progress.totalElevationGainMeters - 8.5) < 0.01)
         #expect(engine.progress.routeHistory.last?.altitudeMeters == 15.0)
@@ -37,10 +38,11 @@ struct Milestone2Tests {
         let start = GeoCoordinate(latitude: 25.04000, longitude: 121.51000)
         let drift = start.moved(byMeters: 300, bearingDegrees: 90)
         let resume = drift.moved(byMeters: 300, bearingDegrees: 90)
+        let t0 = Date(timeIntervalSince1970: 1_770_000_000)
 
-        engine.processLocation(start, altitudeMeters: 10)
-        engine.processLocation(drift, altitudeMeters: 25)
-        engine.processLocation(resume, altitudeMeters: 20)
+        engine.processLocation(start, timestamp: t0, altitudeMeters: 10)
+        engine.processLocation(drift, timestamp: t0.addingTimeInterval(60), altitudeMeters: 25)
+        engine.processLocation(resume, timestamp: t0.addingTimeInterval(120), altitudeMeters: 20)
 
         let originalArea = engine.progress.exploredAreaSquareMeters
         let originalDist = engine.progress.totalDistanceMeters

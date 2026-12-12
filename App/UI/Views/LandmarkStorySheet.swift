@@ -290,6 +290,10 @@ public struct LandmarkStorySheet: View {
                 }
             }
 
+            if let eraLayers = landmark.eraLayers, !eraLayers.isEmpty {
+                eraLayersSection(eraLayers)
+            }
+
             if !landmark.architecturalHighlights.isEmpty {
                 highlightsListView
             }
@@ -305,9 +309,69 @@ public struct LandmarkStorySheet: View {
             lockedHintCard(
                 stageBadge: landmark.contentTier == .featured ? "尚未踏足" : "登錄古蹟 · 未踏足",
                 title: landmark.contentTier == .featured ? "迷霧籠罩中的歷史檔案" : "親臨現場即可點亮此文化資產",
-                subtitle: "步行或以虛擬漫步靠近「\(landmark.name)」\(Int(landmark.unlockRadiusMeters)) 公尺內，第 1 次抵達即可完整解鎖歷史故事、建築亮點與冷知識，重訪可累積「初訪 → 熟客 → 守護者」印記。"
+                subtitle: {
+                    let layerHint = (landmark.eraLayers?.isEmpty == false)
+                        ? "（收錄 \(landmark.eraLayers?.count ?? 0) 層時代地層剖面）"
+                        : ""
+                    return "步行或以虛擬漫步靠近「\(landmark.name)」\(Int(landmark.unlockRadiusMeters)) 公尺內，第 1 次抵達即可完整解鎖歷史故事、建築亮點與冷知識\(layerHint)，重訪可累積「初訪 → 熟客 → 守護者」印記。"
+                }()
             )
         }
+    }
+
+    /// C3 時代地層剖面垂直時間線
+    private func eraLayersSection(_ layers: [LandmarkEraLayer]) -> some View {
+        VStack(alignment: .leading, spacing: Space.m) {
+            sectionHeading(title: "時代地層", icon: "square.3.layers.3d")
+
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(layers.enumerated()), id: \.element.id) { index, layer in
+                    HStack(alignment: .top, spacing: Space.m) {
+                        VStack(spacing: 0) {
+                            Circle()
+                                .fill(palette.accent)
+                                .frame(width: 8, height: 8)
+                                .padding(.top, 5)
+                            if index < layers.count - 1 {
+                                Rectangle()
+                                    .fill(palette.subtleBorder)
+                                    .frame(width: 1)
+                                    .frame(maxHeight: .infinity)
+                            }
+                        }
+                        .frame(width: 10)
+
+                        VStack(alignment: .leading, spacing: Space.xs) {
+                            HStack(spacing: Space.xs) {
+                                Text(layer.periodLabel)
+                                    .font(MistType.editorialNumber)
+                                    .fontWeight(.semibold)
+                                    .foregroundStyle(palette.accent)
+                                Text("· \(layer.era.shortTitle)")
+                                    .font(MistType.caption)
+                                    .foregroundStyle(palette.mutedText)
+                            }
+
+                            Text(layer.title)
+                                .font(MistType.headline)
+                                .foregroundStyle(palette.primaryText)
+                                .fixedSize(horizontal: false, vertical: true)
+
+                            Text(layer.description)
+                                .font(MistType.body)
+                                .foregroundStyle(palette.secondaryText)
+                                .lineSpacing(5)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(.bottom, index < layers.count - 1 ? Space.l : 0)
+                    }
+                }
+            }
+            .padding(Space.l)
+            .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(palette.surface))
+            .overlay(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(palette.subtleBorder, lineWidth: 0.5))
+        }
+        .accessibilityIdentifier("story_era_layers_section")
     }
 
     /// 熟客印記三階進度卡（初訪 1 次 → 熟客 2 次 → 守護者 3+ 次）

@@ -118,12 +118,58 @@ public struct HistoricalTimelineNode: Sendable, Hashable, Identifiable {
     public let yearNumeric: Int
     public let unlockedAt: Date
     public let visitCount: Int
+    public let worldParallel: String?
 
-    public init(landmark: HistoricalLandmark, yearNumeric: Int, unlockedAt: Date, visitCount: Int) {
+    public init(
+        landmark: HistoricalLandmark,
+        yearNumeric: Int,
+        unlockedAt: Date,
+        visitCount: Int,
+        worldParallel: String? = nil
+    ) {
         self.landmark = landmark
         self.yearNumeric = yearNumeric
         self.unlockedAt = unlockedAt
         self.visitCount = visitCount
+        self.worldParallel = worldParallel
+    }
+}
+
+/// Maps Taiwan/regional landmark years to contemporaneous world-history milestones.
+public enum WorldChronicleCatalog {
+    public struct WorldAnchor: Sendable, Hashable {
+        public let year: Int
+        public let description: String
+    }
+
+    public static let anchors: [WorldAnchor] = [
+        WorldAnchor(year: -447, description: "同時期世界：雅典黃金時代巴特農神廟動工、希羅多德撰寫《歷史》"),
+        WorldAnchor(year: 80, description: "同時期世界：羅馬帝國弗拉維王朝興建羅馬競技場並落成啟用"),
+        WorldAnchor(year: 778, description: "同時期世界：日本平安京遷都前夕、法蘭克王國查理曼遠征庇里牛斯山"),
+        WorldAnchor(year: 1450, description: "同時期世界：印加帝國於安地斯山構築馬丘比丘，歐洲古騰堡改良活字印刷"),
+        WorldAnchor(year: 1624, description: "同時期世界：日本德川幕府鎖國前夕、歐洲爆發三十年戰爭與荷蘭黃金時代"),
+        WorldAnchor(year: 1653, description: "同時期世界：印度蒙兀兒帝國泰姬瑪哈陵完工、英國克倫威爾出任護國公"),
+        WorldAnchor(year: 1661, description: "同時期世界：法國路易十四開始親政並擴建凡爾賽宮、倫敦皇家學會成立"),
+        WorldAnchor(year: 1684, description: "同時期世界：牛頓撰寫《自然哲學的數學原理》、巴哈與韓德爾誕生前夕"),
+        WorldAnchor(year: 1738, description: "同時期世界：歐洲啟蒙運動盛行、龐貝古城遺址首度展開系統考古發掘"),
+        WorldAnchor(year: 1786, description: "同時期世界：美國起草憲法前夕、莫札特於維也納首演《費加洛的婚禮》"),
+        WorldAnchor(year: 1860, description: "同時期世界：美國南北戰爭前夕、倫敦正籌建世界第一條地下鐵路"),
+        WorldAnchor(year: 1874, description: "同時期世界：法國巴黎舉辦首屆印象派畫展、萬國郵政聯盟於伯恩成立"),
+        WorldAnchor(year: 1884, description: "同時期世界：美國自由女神像於巴黎完成組裝、格林威治子午線定為世界時基準"),
+        WorldAnchor(year: 1895, description: "同時期世界：盧米埃兄弟於巴黎首映電影、侖琴發現 X 光開啟近代物理"),
+        WorldAnchor(year: 1904, description: "同時期世界：美國聖路易世界博覽會登場、紐約首條地下鐵道通車"),
+        WorldAnchor(year: 1919, description: "同時期世界：巴黎和會簽署《凡爾賽條約》、德國包浩斯設計學院創立"),
+        WorldAnchor(year: 1930, description: "同時期世界：第一屆世界盃足球賽於烏拉圭登場、全球經歷經濟大蕭條"),
+        WorldAnchor(year: 1945, description: "同時期世界：第二次世界大戰結束、聯合國憲章正式生效"),
+        WorldAnchor(year: 1950, description: "同時期世界：戰後歐洲統合啟動、現代電子計算機與民航客機迅速普及"),
+        WorldAnchor(year: 1980, description: "同時期世界：全球進入個人電腦與網際網路黎明期，文化遺產保存成為共識")
+    ]
+
+    public static func parallel(for year: Int) -> String {
+        guard let nearest = anchors.min(by: { abs($0.year - year) < abs($1.year - year) }) else {
+            return "同時期世界：人類文明跨越海洋與城市交流發展"
+        }
+        return nearest.description
     }
 }
 
@@ -163,7 +209,8 @@ public struct HistoricalTimelineSummary: Sendable, Hashable {
                     landmark: landmark,
                     yearNumeric: year,
                     unlockedAt: record.unlockedAt,
-                    visitCount: max(1, visits)
+                    visitCount: max(1, visits),
+                    worldParallel: WorldChronicleCatalog.parallel(for: year)
                 )
             )
         }

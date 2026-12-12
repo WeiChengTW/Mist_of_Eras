@@ -8,10 +8,11 @@ struct FogOfWarEngineTests {
     func pathInterpolationNoGaps() {
         let engine = FogOfWarEngine()
         let start = GeoCoordinate(latitude: 25.04800, longitude: 121.51100)
-        let end = start.moved(byMeters: 250, bearingDegrees: 90) // 250 m east in a single jump
+        let end = start.moved(byMeters: 250, bearingDegrees: 90) // 250 m east in 60s
+        let t0 = Date(timeIntervalSince1970: 1_770_000_000)
 
-        let first = engine.processLocation(start)
-        let second = engine.processLocation(end)
+        let first = engine.processLocation(start, timestamp: t0)
+        let second = engine.processLocation(end, timestamp: t0.addingTimeInterval(60))
 
         #expect(first.newlyClearedCells.count > 0)
         #expect(second.newlyClearedCells.count > 0)
@@ -28,15 +29,16 @@ struct FogOfWarEngineTests {
         let engine = FogOfWarEngine()
         let p1 = GeoCoordinate(latitude: 25.04000, longitude: 121.51000)
         let p2 = p1.moved(byMeters: 120, bearingDegrees: 0)
+        let t0 = Date(timeIntervalSince1970: 1_770_000_000)
 
-        _ = engine.processLocation(p1)
-        _ = engine.processLocation(p2)
+        _ = engine.processLocation(p1, timestamp: t0)
+        _ = engine.processLocation(p2, timestamp: t0.addingTimeInterval(30))
         let areaAfterFirstPass = engine.progress.exploredAreaSquareMeters
         let cellsAfterFirstPass = engine.progress.exploredCellCount
 
         // Walk back and forth over exact same segment.
-        let backResult = engine.processLocation(p1)
-        let forthResult = engine.processLocation(p2)
+        let backResult = engine.processLocation(p1, timestamp: t0.addingTimeInterval(60))
+        let forthResult = engine.processLocation(p2, timestamp: t0.addingTimeInterval(90))
 
         #expect(backResult.newlyClearedCells.isEmpty)
         #expect(backResult.addedAreaSquareMeters == 0)
@@ -54,13 +56,14 @@ struct FogOfWarEngineTests {
 
         // Start 150m north (outside 70m radius)
         let outside = northGate.coordinate.moved(byMeters: 150, bearingDegrees: 0)
-        let outsideResult = engine.processLocation(outside)
+        let t0 = Date(timeIntervalSince1970: 1_770_000_000)
+        let outsideResult = engine.processLocation(outside, timestamp: t0)
         #expect(outsideResult.newlyUnlockedLandmarks.isEmpty)
         #expect(!engine.isLandmarkUnlocked(northGate.id))
 
         // Step inside 20m away from landmark
         let inside = northGate.coordinate.moved(byMeters: 20, bearingDegrees: 0)
-        let unlockResult = engine.processLocation(inside)
+        let unlockResult = engine.processLocation(inside, timestamp: t0.addingTimeInterval(60))
         #expect(unlockResult.newlyUnlockedLandmarks.map(\.id) == [northGate.id])
         #expect(engine.isLandmarkUnlocked(northGate.id))
 
@@ -69,8 +72,8 @@ struct FogOfWarEngineTests {
         #expect(landmarkCerts[0].certificateNumber.hasPrefix("MOE-"))
 
         // Leave and re-enter radius -> must NOT re-unlock or issue duplicate certificate
-        _ = engine.processLocation(outside)
-        let reenterResult = engine.processLocation(northGate.coordinate)
+        _ = engine.processLocation(outside, timestamp: t0.addingTimeInterval(120))
+        let reenterResult = engine.processLocation(northGate.coordinate, timestamp: t0.addingTimeInterval(180))
         #expect(reenterResult.newlyUnlockedLandmarks.isEmpty)
         #expect(engine.progress.certificates.filter { $0.landmarkID == northGate.id }.count == 1)
     }
@@ -82,6 +85,7 @@ struct FogOfWarEngineTests {
         #expect(mingQingLandmarks.count >= 4)
 
         for landmark in mingQingLandmarks {
+            engine.markTrackBreak()
             engine.processLocation(landmark.coordinate)
         }
 
@@ -94,6 +98,7 @@ struct FogOfWarEngineTests {
             $0.region.hasPrefix("臺北市") && !engine.isLandmarkUnlocked($0.id)
         }
         for landmark in taipeiRemaining {
+            engine.markTrackBreak()
             engine.processLocation(landmark.coordinate)
         }
         #expect(engine.progress.earnedMedals["medal-taipei-guardian"] != nil)
@@ -120,15 +125,16 @@ struct FogOfWarEngineTests {
         let northGate = LandmarkCatalog.landmark(id: "taipei-north-gate")!
         let presidentialOffice = LandmarkCatalog.landmark(id: "presidential-office")!
 
+        let t0 = Date(timeIntervalSince1970: 1_770_000_000)
         // Start at CKS Memorial (~1.8km from North Gate, with Presidential Office near the line between them)
-        let r1 = engine.processLocation(cksMemorial.coordinate)
+        let r1 = engine.processLocation(cksMemorial.coordinate, timestamp: t0)
         #expect(r1.newlyUnlockedLandmarks.map(\.id) == [cksMemorial.id])
         #expect(engine.progress.routeHistory.last?.startsNewSegment == true)
 
         let distanceBeforeBreak = engine.progress.totalDistanceMeters
         engine.markTrackBreak()
 
-        let r2 = engine.processLocation(northGate.coordinate)
+        let r2 = engine.processLocation(northGate.coordinate, timestamp: t0.addingTimeInterval(30))
         #expect(r2.addedDistanceMeters == 0)
         #expect(engine.progress.totalDistanceMeters == distanceBeforeBreak)
         #expect(engine.progress.routeHistory.last?.startsNewSegment == true)
@@ -142,7 +148,7 @@ struct FogOfWarEngineTests {
 
         // Subsequent normal step continues continuously with startsNewSegment == false
         let nextStep = northGate.coordinate.moved(byMeters: 25, bearingDegrees: 0)
-        let r3 = engine.processLocation(nextStep)
+        let r3 = engine.processLocation(nextStep, timestamp: t0.addingTimeInterval(45))
         #expect(r3.addedDistanceMeters > 20)
         #expect(engine.progress.routeHistory.last?.startsNewSegment == false)
     }

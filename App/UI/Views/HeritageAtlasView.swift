@@ -5,6 +5,7 @@ import MistCore
 public struct HeritageAtlasView: View {
     public enum AtlasSection: String, CaseIterable, Identifiable {
         case catalog = "遺跡圖鑑"
+        case compendium = "史蹟誌"
         case regions = "統計與時間軸"
         case journeys = "旅程足跡"
 
@@ -40,6 +41,7 @@ public struct HeritageAtlasView: View {
     let eraCoverage: EraCoverageReport?
     let timelineSummary: HistoricalTimelineSummary?
     let journeys: [StoredJourneySnapshot]
+    let initialSection: AtlasSection
     let currentCoordinate: GeoCoordinate?
     let onSelectLandmark: (HistoricalLandmark) -> Void
     let onFlyToLandmark: (HistoricalLandmark) -> Void
@@ -83,6 +85,7 @@ public struct HeritageAtlasView: View {
         self.eraCoverage = eraCoverage
         self.timelineSummary = timelineSummary
         self.journeys = journeys
+        self.initialSection = initialSection
         self._activeSection = State(initialValue: initialSection)
         self.currentCoordinate = currentCoordinate
         self.onSelectLandmark = onSelectLandmark
@@ -113,6 +116,7 @@ public struct HeritageAtlasView: View {
     private var navTitle: String {
         switch activeSection {
         case .catalog: return "歷史遺跡圖鑑"
+        case .compendium: return "臺灣史蹟誌"
         case .regions: return "統計與時間軸"
         case .journeys: return "旅程足跡紀錄"
         }
@@ -179,6 +183,15 @@ public struct HeritageAtlasView: View {
                             }
                         }
 
+                    case .compendium:
+                        HistoryCompendiumView(
+                            progress: progress,
+                            landmarks: landmarks,
+                            currentCoordinate: currentCoordinate,
+                            onSelectLandmark: onSelectLandmark,
+                            onFlyToCoordinate: onFlyToCoordinate
+                        )
+
                     case .regions:
                         RegionStatsView(
                             progress: progress,
@@ -226,6 +239,9 @@ public struct HeritageAtlasView: View {
             }
             .onChange(of: filterSignature) { _, _ in
                 rebuildFilteredCatalog(resetPagination: true)
+            }
+            .onChange(of: initialSection) { _, newValue in
+                activeSection = newValue
             }
         }
     }
@@ -372,6 +388,7 @@ public struct HeritageAtlasView: View {
     private func sectionId(_ section: AtlasSection) -> String {
         switch section {
         case .catalog: return "catalog"
+        case .compendium: return "compendium"
         case .regions: return "regions"
         case .journeys: return "journeys"
         }

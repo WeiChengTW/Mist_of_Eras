@@ -240,13 +240,17 @@ public struct FogRevealResult: Sendable, Hashable {
     public let newlyUnlockedLandmarks: [HistoricalLandmark]
     public let newlyEarnedMedals: [Medal]
     public let newlyIssuedCertificates: [Certificate]
+    public let newlyDiscoveredPlaceOrigins: [PlaceNameOrigin]
 
     public var totalClearedInStep: Int {
         newlyClearedCells.count
     }
 
     public var hasNewDiscovery: Bool {
-        !newlyUnlockedLandmarks.isEmpty || !newlyEarnedMedals.isEmpty || !newlyIssuedCertificates.isEmpty
+        !newlyUnlockedLandmarks.isEmpty ||
+        !newlyEarnedMedals.isEmpty ||
+        !newlyIssuedCertificates.isEmpty ||
+        !newlyDiscoveredPlaceOrigins.isEmpty
     }
 
     public init(
@@ -256,7 +260,8 @@ public struct FogRevealResult: Sendable, Hashable {
         addedAreaSquareMeters: Double = 0,
         newlyUnlockedLandmarks: [HistoricalLandmark] = [],
         newlyEarnedMedals: [Medal] = [],
-        newlyIssuedCertificates: [Certificate] = []
+        newlyIssuedCertificates: [Certificate] = [],
+        newlyDiscoveredPlaceOrigins: [PlaceNameOrigin] = []
     ) {
         self.newlyClearedCells = newlyClearedCells
         self.updatedCells = updatedCells
@@ -265,6 +270,7 @@ public struct FogRevealResult: Sendable, Hashable {
         self.newlyUnlockedLandmarks = newlyUnlockedLandmarks
         self.newlyEarnedMedals = newlyEarnedMedals
         self.newlyIssuedCertificates = newlyIssuedCertificates
+        self.newlyDiscoveredPlaceOrigins = newlyDiscoveredPlaceOrigins
     }
 }
 
