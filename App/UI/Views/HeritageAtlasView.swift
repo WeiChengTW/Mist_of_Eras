@@ -1,7 +1,7 @@
 import SwiftUI
 import MistCore
 
-/// 歷史遺跡圖鑑、地區時間軸統計與 SwiftData 旅程足跡（克制博物館：扁平單層卡片、單一強調色、Dynamic Type）
+/// 歷史遺跡圖鑑、地區時間軸統計與 SwiftData 旅程足跡（克制博物館：千筆流暢分批載入、零 body 重算排序、單層卡片、Dynamic Type）
 public struct HeritageAtlasView: View {
     public enum AtlasSection: String, CaseIterable, Identifiable {
         case catalog = "遺跡圖鑑"
@@ -10,6 +10,26 @@ public struct HeritageAtlasView: View {
 
         public var id: String { rawValue }
     }
+
+    public enum QuickFilter: String, CaseIterable, Identifiable {
+        case all = "全部"
+        case featured = "精選故事"
+        case unlocked = "已解鎖"
+        case wishlist = "想去"
+
+        public var id: String { rawValue }
+
+        var iconName: String {
+            switch self {
+            case .all: return "square.grid.2x2"
+            case .featured: return "star"
+            case .unlocked: return "checkmark.seal"
+            case .wishlist: return "heart"
+            }
+        }
+    }
+
+    private static let pageBatchSize: Int = 60
 
     @Environment(\.mistPalette) private var palette
 
@@ -30,10 +50,15 @@ public struct HeritageAtlasView: View {
     @State private var activeSection: AtlasSection
     @State private var selectedEra: HistoricalEra? = nil
     @State private var selectedCountryFilter: String? = nil
-    @State private var showOnlyUnlocked: Bool = false
-    @State private var showOnlyWishlisted: Bool = false
-    @State private var showOnlyFeatured: Bool = false
+    @State private var quickFilter: QuickFilter = .all
     @State private var searchText: String = ""
+
+    // Cached filtered/sorted catalog & era counts so scrolling or redrawing never re-sorts 2,000+ landmarks in `body`.
+    @State private var cachedFilteredLandmarks: [HistoricalLandmark] = []
+    @State private var cachedDistanceByID: [String: Double] = [:]
+    @State private var cachedEraCounts: [HistoricalEra: Int] = [:]
+    @State private var cachedFeaturedCount: Int = 0
+    @State private var displayLimit: Int = HeritageAtlasView.pageBatchSize
 
     public init(
         progress: ExplorerProgress,
@@ -76,39 +101,13 @@ public struct HeritageAtlasView: View {
     }
 
     private var unlockedCount: Int {
-        landmarks.filter { unlockedRecords[$0.id] != nil }.count
+        unlockedRecords.count
     }
 
-    private var filteredLandmarks: [HistoricalLandmark] {
-        landmarks.filter { landmark in
-            if let selectedEra, landmark.era != selectedEra { return false }
-            if let selectedCountryFilter, landmark.country != selectedCountryFilter { return false }
-            if showOnlyUnlocked && unlockedRecords[landmark.id] == nil { return false }
-            if showOnlyWishlisted && !wishlistIDs.contains(landmark.id) { return false }
-            if showOnlyFeatured && landmark.contentTier != .featured { return false }
-            if !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                let query = searchText.lowercased()
-                let matches = landmark.name.lowercased().contains(query)
-                    || landmark.region.lowercased().contains(query)
-                    || landmark.city.lowercased().contains(query)
-                    || landmark.country.lowercased().contains(query)
-                    || landmark.era.displayName.lowercased().contains(query)
-                if !matches { return false }
-            }
-            return true
-        }
-        .sorted { lhs, rhs in
-            let lUnlocked = unlockedRecords[lhs.id] != nil
-            let rUnlocked = unlockedRecords[rhs.id] != nil
-            if lUnlocked != rUnlocked { return lUnlocked }
-            if lhs.contentTier != rhs.contentTier {
-                return lhs.contentTier == .featured
-            }
-            if let currentCoordinate {
-                return currentCoordinate.distance(to: lhs.coordinate) < currentCoordinate.distance(to: rhs.coordinate)
-            }
-            return lhs.name < rhs.name
-        }
+    private var filterSignature: String {
+        let eraKey = selectedEra?.rawValue ?? "all"
+        let countryKey = selectedCountryFilter ?? "all"
+        return "\(landmarks.count)|\(unlockedRecords.count)|\(wishlistIDs.count)|\(eraKey)|\(countryKey)|\(quickFilter.rawValue)|\(searchText)"
     }
 
     private var navTitle: String {
@@ -145,17 +144,18 @@ public struct HeritageAtlasView: View {
                             }
                         }
 
-                        if filteredLandmarks.isEmpty {
+                        if cachedFilteredLandmarks.isEmpty {
                             emptyFilterState
                         } else {
+                            let visibleSlice = cachedFilteredLandmarks.prefix(displayLimit)
                             LazyVStack(spacing: Space.m) {
-                                ForEach(filteredLandmarks) { landmark in
+                                ForEach(visibleSlice) { landmark in
                                     LandmarkAtlasCard(
                                         landmark: landmark,
                                         unlockRecord: unlockedRecords[landmark.id],
                                         visitCount: progress.landmarkVisitCount(for: landmark.id),
                                         isWishlisted: wishlistIDs.contains(landmark.id),
-                                        distanceMeters: currentCoordinate?.distance(to: landmark.coordinate),
+                                        distanceMeters: cachedDistanceByID[landmark.id],
                                         onTapCard: {
                                             MistTheme.Haptics.lightTap()
                                             onSelectLandmark(landmark)
@@ -167,6 +167,13 @@ public struct HeritageAtlasView: View {
                                         onToggleWishlist: {
                                             onToggleWishlist(landmark)
                                         }
+                                    )
+                                }
+
+                                if cachedFilteredLandmarks.count > displayLimit {
+                                    loadMoreButton(
+                                        shown: displayLimit,
+                                        total: cachedFilteredLandmarks.count
                                     )
                                 }
                             }
@@ -183,8 +190,7 @@ public struct HeritageAtlasView: View {
                             onSelectCountry: { country in
                                 selectedCountryFilter = country
                                 selectedEra = nil
-                                showOnlyUnlocked = false
-                                showOnlyWishlisted = false
+                                quickFilter = .all
                                 withAnimation(.snappy) {
                                     activeSection = .catalog
                                 }
@@ -210,8 +216,127 @@ public struct HeritageAtlasView: View {
             .navigationTitle(navTitle)
             .navigationBarTitleDisplayMode(.large)
             .toolbarColorScheme(palette.isDark ? .dark : .light, for: .navigationBar)
+            .onAppear {
+                rebuildStaticCatalogCounts()
+                rebuildFilteredCatalog(resetPagination: true)
+            }
+            .onChange(of: landmarks.count) { _, _ in
+                rebuildStaticCatalogCounts()
+                rebuildFilteredCatalog(resetPagination: true)
+            }
+            .onChange(of: filterSignature) { _, _ in
+                rebuildFilteredCatalog(resetPagination: true)
+            }
         }
     }
+
+    // MARK: - Precomputed Filtering & Schwartzian Sorting (Fast for 2,000+ Landmarks)
+
+    private func rebuildStaticCatalogCounts() {
+        var counts: [HistoricalEra: Int] = [:]
+        var featured = 0
+        for landmark in landmarks {
+            counts[landmark.era, default: 0] += 1
+            if landmark.contentTier == .featured {
+                featured += 1
+            }
+        }
+        cachedEraCounts = counts
+        cachedFeaturedCount = featured
+    }
+
+    private func rebuildFilteredCatalog(resetPagination: Bool) {
+        let trimmedQuery = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let unlocked = unlockedRecords
+        let wishlist = wishlistIDs
+        let refCoord = currentCoordinate
+
+        var filtered: [(landmark: HistoricalLandmark, isUnlocked: Bool, isFeatured: Bool, distance: Double?)] = []
+        filtered.reserveCapacity(min(landmarks.count, 512))
+
+        for landmark in landmarks {
+            if let selectedEra, landmark.era != selectedEra { continue }
+            if let selectedCountryFilter, landmark.country != selectedCountryFilter { continue }
+
+            let isUnlocked = unlocked[landmark.id] != nil
+            let isFeatured = landmark.contentTier == .featured
+            switch quickFilter {
+            case .all:
+                break
+            case .featured:
+                if !isFeatured { continue }
+            case .unlocked:
+                if !isUnlocked { continue }
+            case .wishlist:
+                if !wishlist.contains(landmark.id) { continue }
+            }
+
+            if !trimmedQuery.isEmpty {
+                let matches = landmark.name.lowercased().contains(trimmedQuery)
+                    || landmark.city.lowercased().contains(trimmedQuery)
+                    || landmark.region.lowercased().contains(trimmedQuery)
+                    || landmark.country.lowercased().contains(trimmedQuery)
+                    || landmark.era.displayName.lowercased().contains(trimmedQuery)
+                if !matches { continue }
+            }
+
+            let dist = refCoord?.distance(to: landmark.coordinate)
+            filtered.append((landmark, isUnlocked, isFeatured, dist))
+        }
+
+        filtered.sort { lhs, rhs in
+            if lhs.isUnlocked != rhs.isUnlocked { return lhs.isUnlocked }
+            if lhs.isFeatured != rhs.isFeatured { return lhs.isFeatured }
+            if let ld = lhs.distance, let rd = rhs.distance, ld != rd {
+                return ld < rd
+            }
+            return lhs.landmark.name < rhs.landmark.name
+        }
+
+        var distMap: [String: Double] = [:]
+        distMap.reserveCapacity(filtered.count)
+        for entry in filtered {
+            if let d = entry.distance {
+                distMap[entry.landmark.id] = d
+            }
+        }
+
+        cachedFilteredLandmarks = filtered.map(\.landmark)
+        cachedDistanceByID = distMap
+        if resetPagination {
+            displayLimit = Self.pageBatchSize
+        }
+    }
+
+    private func loadMoreButton(shown: Int, total: Int) -> some View {
+        Button {
+            MistTheme.Haptics.lightTap()
+            displayLimit = min(total, displayLimit + Self.pageBatchSize)
+        } label: {
+            HStack(spacing: Space.s) {
+                Text("載入更多古蹟（已顯示 \(shown) / \(total)）")
+                    .font(MistType.caption.weight(.semibold))
+                    .foregroundStyle(palette.accent)
+                Image(systemName: "chevron.down")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(palette.accent)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, Space.m)
+            .background(
+                RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                    .fill(palette.surface)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                    .strokeBorder(palette.subtleBorder, lineWidth: 0.5)
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("atlas_load_more_button")
+    }
+
+    // MARK: - Section Switcher & Summary
 
     private var sectionSwitcher: some View {
         HStack(spacing: Space.xs) {
@@ -254,8 +379,16 @@ public struct HeritageAtlasView: View {
 
     private var atlasSummaryCard: some View {
         let ratio = landmarks.isEmpty ? 0 : Double(unlockedCount) / Double(landmarks.count)
+        let percentText: String = {
+            let pct = ratio * 100
+            if pct > 0 && pct < 1 {
+                return String(format: "%.1f%%", pct)
+            }
+            return "\(Int(pct.rounded()))%"
+        }()
+
         return VStack(alignment: .leading, spacing: Space.m) {
-            HStack(alignment: .firstTextBaseline) {
+            HStack(alignment: .firstTextBaseline, spacing: Space.m) {
                 VStack(alignment: .leading, spacing: Space.xs) {
                     Text("典藏進度")
                         .font(MistType.caption)
@@ -269,15 +402,20 @@ public struct HeritageAtlasView: View {
                             .font(MistType.body)
                             .foregroundStyle(palette.secondaryText)
                     }
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                 }
-                Spacer()
+                Spacer(minLength: Space.xs)
                 VStack(alignment: .trailing, spacing: Space.xs) {
-                    Text("\(Int((ratio * 100).rounded()))%")
+                    Text(percentText)
                         .font(MistType.metric)
                         .foregroundStyle(palette.accent)
-                    Text("想去清單 \(wishlistIDs.count)")
+                        .lineLimit(1)
+                    Text("精選 \(cachedFeaturedCount) · 想去 \(wishlistIDs.count)")
                         .font(MistType.caption)
                         .foregroundStyle(palette.mutedText)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                 }
             }
 
@@ -286,7 +424,7 @@ public struct HeritageAtlasView: View {
                     Capsule().fill(palette.mistVeil)
                     Capsule()
                         .fill(palette.accent)
-                        .frame(width: max(6, proxy.size.width * ratio))
+                        .frame(width: max(ratio > 0 ? 6 : 0, proxy.size.width * ratio))
                 }
             }
             .frame(height: 5)
@@ -303,7 +441,7 @@ public struct HeritageAtlasView: View {
                     selectedEra = nil
                 }
                 ForEach(HistoricalEra.allCases.sorted(by: { $0.chronologicalOrder < $1.chronologicalOrder })) { era in
-                    let count = landmarks.filter { $0.era == era }.count
+                    let count = cachedEraCounts[era] ?? 0
                     if count > 0 {
                         eraChip(title: era.shortTitle, count: count, isSelected: selectedEra == era) {
                             selectedEra = (selectedEra == era) ? nil : era
@@ -333,6 +471,7 @@ public struct HeritageAtlasView: View {
             .background(Capsule().fill(isSelected ? palette.accent : palette.surface))
             .overlay(Capsule().strokeBorder(isSelected ? Color.clear : palette.subtleBorder, lineWidth: 0.5))
         }
+        .buttonStyle(.plain)
     }
 
     private var searchAndFilterBar: some View {
@@ -362,22 +501,27 @@ public struct HeritageAtlasView: View {
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: Space.s) {
-                    toggleFilterPill(title: "僅已解鎖", icon: "checkmark.seal", isSelected: showOnlyUnlocked) {
-                        showOnlyUnlocked.toggle()
+                    ForEach(QuickFilter.allCases) { filter in
+                        toggleFilterPill(
+                            title: quickFilterTitle(filter),
+                            icon: filter.iconName,
+                            isSelected: quickFilter == filter
+                        ) {
+                            quickFilter = filter
+                        }
+                        .accessibilityIdentifier("atlas_filter_\(filter.rawValue)")
                     }
-                    .accessibilityIdentifier("atlas_filter_unlocked")
-
-                    toggleFilterPill(title: "想去清單 (\(wishlistIDs.count))", icon: "heart", isSelected: showOnlyWishlisted) {
-                        showOnlyWishlisted.toggle()
-                    }
-                    .accessibilityIdentifier("atlas_filter_wishlist")
-
-                    toggleFilterPill(title: "典藏故事", icon: "star", isSelected: showOnlyFeatured) {
-                        showOnlyFeatured.toggle()
-                    }
-                    .accessibilityIdentifier("atlas_filter_featured")
                 }
             }
+        }
+    }
+
+    private func quickFilterTitle(_ filter: QuickFilter) -> String {
+        switch filter {
+        case .all: return "全部"
+        case .featured: return "精選故事 (\(cachedFeaturedCount))"
+        case .unlocked: return "已解鎖 (\(unlockedCount))"
+        case .wishlist: return "想去 (\(wishlistIDs.count))"
         }
     }
 
@@ -410,22 +554,21 @@ public struct HeritageAtlasView: View {
                     .strokeBorder(isSelected ? palette.accent.opacity(0.45) : palette.subtleBorder, lineWidth: 0.5)
             )
         }
+        .buttonStyle(.plain)
     }
 
     private var emptyFilterState: some View {
         VStack(spacing: Space.m) {
-            Image(systemName: showOnlyWishlisted ? "heart.slash" : "map")
+            Image(systemName: quickFilter == .wishlist ? "heart.slash" : "map")
                 .font(MistType.display)
                 .foregroundStyle(palette.mutedText)
-            Text(showOnlyWishlisted ? "想去清單目前是空的" : "此篩選條件下尚無符合的歷史遺跡")
+            Text(quickFilter == .wishlist ? "想去清單目前是空的" : "此篩選條件下尚無符合的歷史遺跡")
                 .font(MistType.body)
                 .foregroundStyle(palette.secondaryText)
             Button("清除全部篩選") {
                 selectedEra = nil
                 selectedCountryFilter = nil
-                showOnlyUnlocked = false
-                showOnlyWishlisted = false
-                showOnlyFeatured = false
+                quickFilter = .all
                 searchText = ""
             }
             .font(MistType.body)

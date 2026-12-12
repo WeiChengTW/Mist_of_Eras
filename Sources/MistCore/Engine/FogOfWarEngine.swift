@@ -55,6 +55,7 @@ public final class FogOfWarEngine: @unchecked Sendable {
     private static let maxEraseUndoCount: Int = 20
     public static let maxPlausibleSpeedMetersPerSecond: Double = 70.0
     public let landmarks: [HistoricalLandmark]
+    public let landmarkIndex: LandmarkSpatialIndex
     public let medals: [Medal]
     public private(set) var configuration: FogConfiguration
 
@@ -68,6 +69,7 @@ public final class FogOfWarEngine: @unchecked Sendable {
         normalized.referenceAreaSquareMeters = configuration.referenceAreaSquareMeters
         self._progress = normalized
         self.landmarks = landmarks
+        self.landmarkIndex = LandmarkSpatialIndex.resolved(for: landmarks)
         self.medals = medals
         self.configuration = configuration
     }
@@ -814,6 +816,17 @@ public final class FogOfWarEngine: @unchecked Sendable {
         let unlocked = _progress.unlockedLandmarks
         lock.unlock()
 
+        let excludedIDs = Set(unlocked.keys)
+        for radius in [25_000.0, 200_000.0] {
+            if let hit = landmarkIndex.nearestLandmark(
+                to: coordinate,
+                maxSearchRadiusMeters: radius,
+                excluding: excludedIDs
+            ) {
+                return hit
+            }
+        }
+
         var best: (HistoricalLandmark, Double)?
         for landmark in landmarks where unlocked[landmark.id] == nil {
             let distance = coordinate.distance(to: landmark.coordinate)
@@ -1017,14 +1030,21 @@ public final class FogOfWarEngine: @unchecked Sendable {
         _activeFootprintTiles = Set(tileKeysInCircle(center: coordinate, radiusMeters: configuration.clearRadiusMeters))
         _journeyNewlyClearedCount += newlyCleared.count
 
-        // Check landmark unlocks and progressive revisits across every interpolated sample point along the path.
+        // Check landmark unlocks and progressive revisits across every interpolated sample point via spatial index.
         var unlockedNow: [HistoricalLandmark] = []
         var issuedCertificates: [Certificate] = []
+        var hitLandmarkMap: [String: (landmark: HistoricalLandmark, hitPoint: GeoCoordinate)] = [:]
+        var hitOrder: [String] = []
 
-        for landmark in landmarks {
-            guard let hitPoint = samplePoints.first(where: { $0.distance(to: landmark.coordinate) <= landmark.unlockRadiusMeters }) else {
-                continue
+        for sample in samplePoints {
+            for landmark in landmarkIndex.landmarksContaining(sample) where hitLandmarkMap[landmark.id] == nil {
+                hitLandmarkMap[landmark.id] = (landmark, sample)
+                hitOrder.append(landmark.id)
             }
+        }
+
+        for landmarkID in hitOrder {
+            guard let (landmark, hitPoint) = hitLandmarkMap[landmarkID] else { continue }
             if _progress.unlockedLandmarks[landmark.id] == nil {
                 _progress.unlockedLandmarks[landmark.id] = UnlockedLandmarkRecord(
                     landmarkID: landmark.id,
@@ -1052,11 +1072,7 @@ public final class FogOfWarEngine: @unchecked Sendable {
                 }
             }
         }
-        _activeLandmarkIDs = Set(
-            landmarks
-                .filter { coordinate.distance(to: $0.coordinate) <= $0.unlockRadiusMeters }
-                .map(\.id)
-        )
+        _activeLandmarkIDs = Set(landmarkIndex.landmarksContaining(coordinate).map(\.id))
 
         if _formalProgressBeforeSandbox == nil {
             if let resolved = CountryResolver.shared.resolve(coordinate) {

@@ -220,10 +220,11 @@ public struct ExploreView: View {
                             Text("·")
                                 .foregroundStyle(palette.mutedText)
                             Text(viewModel.formattedLandmarkRatio)
-                                .font(MistType.caption)
+                                .font(MistType.caption.monospacedDigit())
                                 .foregroundStyle(palette.secondaryText)
                         }
                         .lineLimit(1)
+                        .minimumScaleFactor(0.82)
                     }
                 }
                 .contentShape(Rectangle())

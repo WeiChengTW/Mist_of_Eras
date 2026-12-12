@@ -156,17 +156,13 @@ public final class HeritageGeofenceManager: NSObject, ObservableObject {
             return
         }
 
-        // Prioritize un-mastered landmarks (visitCount < 3), then sort by distance.
-        let prioritized = landmarks.sorted { lhs, rhs in
-            let lhsMastered = (unlockedStages[lhs.id] ?? 0) >= 3
-            let rhsMastered = (unlockedStages[rhs.id] ?? 0) >= 3
-            if lhsMastered != rhsMastered {
-                return !lhsMastered
-            }
-            return currentLocation.distance(to: lhs.coordinate) < currentLocation.distance(to: rhs.coordinate)
-        }
-
-        let selected = Array(prioritized.prefix(Self.maxMonitoredRegions))
+        // Fast O(N) top-20 selection avoiding O(N log N) Haversine sorting across 2,000+ landmarks.
+        let selected = Self.selectNearestLandmarks(
+            from: landmarks,
+            around: currentLocation,
+            unlockedStages: unlockedStages,
+            limit: Self.maxMonitoredRegions
+        )
         let maxSystemRadius = locationManager.maximumRegionMonitoringDistance > 0
             ? locationManager.maximumRegionMonitoringDistance
             : 100_000.0
@@ -291,6 +287,64 @@ public final class HeritageGeofenceManager: NSObject, ObservableObject {
             trigger: nil
         )
         UNUserNotificationCenter.current().add(request) { _ in }
+    }
+
+    /// Selects the nearest `limit` landmarks (prioritizing `visitCount < 3`) in O(N) using a fast
+    /// squared equirectangular filter and exact Haversine tie-breaking on the small candidate set.
+    private static func selectNearestLandmarks(
+        from landmarks: [HistoricalLandmark],
+        around origin: GeoCoordinate,
+        unlockedStages: [String: Int],
+        limit: Int
+    ) -> [HistoricalLandmark] {
+        guard limit > 0, !landmarks.isEmpty else { return [] }
+        let cosLat = max(0.05, cos(origin.latitude * .pi / 180.0))
+        let candidateCap = min(landmarks.count, limit + 8)
+
+        var unmastered: [(landmark: HistoricalLandmark, score: Double)] = []
+        var mastered: [(landmark: HistoricalLandmark, score: Double)] = []
+        unmastered.reserveCapacity(candidateCap + 1)
+        mastered.reserveCapacity(candidateCap + 1)
+
+        func insertCandidate(_ landmark: HistoricalLandmark, score: Double, into list: inout [(landmark: HistoricalLandmark, score: Double)]) {
+            if list.count < candidateCap {
+                list.append((landmark, score))
+                if list.count == candidateCap {
+                    list.sort { $0.score < $1.score }
+                }
+            } else if score < list[candidateCap - 1].score {
+                let idx = list.firstIndex(where: { score < $0.score }) ?? candidateCap
+                list.insert((landmark, score), at: idx)
+                list.removeLast()
+            }
+        }
+
+        for landmark in landmarks {
+            let dLat = landmark.coordinate.latitude - origin.latitude
+            var dLon = landmark.coordinate.longitude - origin.longitude
+            if dLon > 180.0 { dLon -= 360.0 } else if dLon < -180.0 { dLon += 360.0 }
+            let scaledLon = dLon * cosLat
+            let score = dLat * dLat + scaledLon * scaledLon
+
+            if (unlockedStages[landmark.id] ?? 0) >= 3 {
+                insertCandidate(landmark, score: score, into: &mastered)
+            } else {
+                insertCandidate(landmark, score: score, into: &unmastered)
+            }
+        }
+
+        let sortedUnmastered = unmastered
+            .map(\.landmark)
+            .sorted { origin.distance(to: $0.coordinate) < origin.distance(to: $1.coordinate) }
+        if sortedUnmastered.count >= limit {
+            return Array(sortedUnmastered.prefix(limit))
+        }
+
+        let remaining = limit - sortedUnmastered.count
+        let sortedMastered = mastered
+            .map(\.landmark)
+            .sorted { origin.distance(to: $0.coordinate) < origin.distance(to: $1.coordinate) }
+        return sortedUnmastered + Array(sortedMastered.prefix(remaining))
     }
 }
 

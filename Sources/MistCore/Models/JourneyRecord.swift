@@ -125,13 +125,12 @@ public enum JourneyAnalyzer {
         var activeDurationSeconds = 0.0
         var visitedIDs: [String] = []
         var visitedSet = Set<String>()
+        let spatialIndex = LandmarkSpatialIndex.resolved(for: landmarks)
 
         func checkLandmarks(at coord: GeoCoordinate) {
-            for landmark in landmarks where !visitedSet.contains(landmark.id) {
-                if coord.distance(to: landmark.coordinate) <= landmark.unlockRadiusMeters {
-                    visitedSet.insert(landmark.id)
-                    visitedIDs.append(landmark.id)
-                }
+            for landmark in spatialIndex.landmarksContaining(coord) where !visitedSet.contains(landmark.id) {
+                visitedSet.insert(landmark.id)
+                visitedIDs.append(landmark.id)
             }
         }
 
@@ -172,7 +171,7 @@ public enum JourneyAnalyzer {
 
         var eraCounts: [HistoricalEra: Int] = [:]
         for landmarkID in visitedIDs {
-            if let landmark = landmarks.first(where: { $0.id == landmarkID }) {
+            if let landmark = spatialIndex.landmark(id: landmarkID) {
                 eraCounts[landmark.era, default: 0] += 1
             }
         }

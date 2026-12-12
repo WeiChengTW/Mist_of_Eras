@@ -10,6 +10,7 @@
 		5A6D7A44714ECC8EC2BC7E6C /* AchievementEvaluator.swift in Sources */ = {isa = PBXBuildFile; fileRef = B69D01B5A255E4ABA5AF7641 /* AchievementEvaluator.swift */; };
 		8A1B2C3D4E5F6A7B8C9D0E01 /* CountryResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0E11 /* CountryResolver.swift */; };
 		3D807CBC210C17A1AA58C3E6 /* FogOfWarEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84D552DB41918A0FB4259392 /* FogOfWarEngine.swift */; };
+		8A1B2C3D4E5F6A7B8C9D0E06 /* LandmarkSpatialIndex.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0E16 /* LandmarkSpatialIndex.swift */; };
 		153B10A06E4F49B5ACEEEF80 /* ProgressPersistence.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE51359B57E4A1282FF7CE0C /* ProgressPersistence.swift */; };
 		8A1B2C3D4E5F6A7B8C9D0E02 /* RecapBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0E12 /* RecapBuilder.swift */; };
 		8B37F32F129A03358E8D96D3 /* BackupManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F962C419C8299C8636550E08 /* BackupManager.swift */; };
@@ -88,6 +89,7 @@
 		B69D01B5A255E4ABA5AF7641 /* AchievementEvaluator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AchievementEvaluator.swift"; path = "Sources/MistCore/Engine/AchievementEvaluator.swift"; sourceTree = SOURCE_ROOT; };
 		8A1B2C3D4E5F6A7B8C9D0E11 /* CountryResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "CountryResolver.swift"; path = "Sources/MistCore/Engine/CountryResolver.swift"; sourceTree = SOURCE_ROOT; };
 		84D552DB41918A0FB4259392 /* FogOfWarEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "FogOfWarEngine.swift"; path = "Sources/MistCore/Engine/FogOfWarEngine.swift"; sourceTree = SOURCE_ROOT; };
+		8A1B2C3D4E5F6A7B8C9D0E16 /* LandmarkSpatialIndex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LandmarkSpatialIndex.swift"; path = "Sources/MistCore/Engine/LandmarkSpatialIndex.swift"; sourceTree = SOURCE_ROOT; };
 		DE51359B57E4A1282FF7CE0C /* ProgressPersistence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ProgressPersistence.swift"; path = "Sources/MistCore/Engine/ProgressPersistence.swift"; sourceTree = SOURCE_ROOT; };
 		8A1B2C3D4E5F6A7B8C9D0E12 /* RecapBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "RecapBuilder.swift"; path = "Sources/MistCore/Engine/RecapBuilder.swift"; sourceTree = SOURCE_ROOT; };
 		F962C419C8299C8636550E08 /* BackupManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "BackupManager.swift"; path = "Sources/MistCore/IO/BackupManager.swift"; sourceTree = SOURCE_ROOT; };
@@ -201,6 +203,7 @@
 				B69D01B5A255E4ABA5AF7641 /* AchievementEvaluator.swift */,
 				8A1B2C3D4E5F6A7B8C9D0E11 /* CountryResolver.swift */,
 				84D552DB41918A0FB4259392 /* FogOfWarEngine.swift */,
+				8A1B2C3D4E5F6A7B8C9D0E16 /* LandmarkSpatialIndex.swift */,
 				DE51359B57E4A1282FF7CE0C /* ProgressPersistence.swift */,
 				8A1B2C3D4E5F6A7B8C9D0E12 /* RecapBuilder.swift */,
 			);
@@ -464,6 +467,7 @@
 				5A6D7A44714ECC8EC2BC7E6C /* AchievementEvaluator.swift in Sources */,
 				8A1B2C3D4E5F6A7B8C9D0E01 /* CountryResolver.swift in Sources */,
 				3D807CBC210C17A1AA58C3E6 /* FogOfWarEngine.swift in Sources */,
+				8A1B2C3D4E5F6A7B8C9D0E06 /* LandmarkSpatialIndex.swift in Sources */,
 				153B10A06E4F49B5ACEEEF80 /* ProgressPersistence.swift in Sources */,
 				8A1B2C3D4E5F6A7B8C9D0E02 /* RecapBuilder.swift in Sources */,
 				8B37F32F129A03358E8D96D3 /* BackupManager.swift in Sources */,

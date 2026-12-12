@@ -47,8 +47,8 @@ struct GeoAndProjectionTests {
 
     @Test("All built-in landmarks and medals have valid unique metadata")
     func catalogIntegrity() {
-        #expect(LandmarkCatalog.all.count == 56)
-        #expect(LandmarkCatalog.loadBundled().count == 56)
+        #expect(LandmarkCatalog.all.count >= 1_000)
+        #expect(LandmarkCatalog.loadBundled().count == LandmarkCatalog.all.count)
         let landmarkIDs = Set(LandmarkCatalog.all.map(\.id))
         #expect(landmarkIDs.count == LandmarkCatalog.all.count)
 

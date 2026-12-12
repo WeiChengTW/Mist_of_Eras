@@ -21,21 +21,27 @@ public enum OpenDataLandmarkImporter {
         }
     }
 
-    public static func importLandmarks(from jsonString: String) throws -> [HistoricalLandmark] {
+    public static func importLandmarks(
+        from jsonString: String,
+        taiwanBoundsOnly: Bool = false
+    ) throws -> [HistoricalLandmark] {
         guard let data = jsonString.data(using: .utf8) else {
             throw ImportError.invalidEncoding
         }
-        return try importLandmarks(from: data)
+        return try importLandmarks(from: data, taiwanBoundsOnly: taiwanBoundsOnly)
     }
 
-    public static func importLandmarks(from data: Data) throws -> [HistoricalLandmark] {
+    public static func importLandmarks(
+        from data: Data,
+        taiwanBoundsOnly: Bool = false
+    ) throws -> [HistoricalLandmark] {
         let decoder = JSONDecoder()
         // 1. Try direct [HistoricalLandmark] array first.
         if let standard = try? decoder.decode([HistoricalLandmark].self, from: data), !standard.isEmpty {
-            return standard
+            return taiwanBoundsOnly ? standard.filter { isWithinTaiwanBounds($0.coordinate) } : standard
         }
 
-        // 2. Try flexible JSON object array or envelope ({ "data": [...] } / { "records": [...] }).
+        // 2. Try flexible JSON object array or envelope ({ "data": [...] } / { "records": [...] } / { "result": { "records": [...] } }).
         let rawObject = try JSONSerialization.jsonObject(with: data, options: [])
         let records: [[String: Any]]
 
@@ -48,6 +54,9 @@ public enum OpenDataLandmarkImporter {
                 records = nested
             } else if let nested = dict["landmarks"] as? [[String: Any]] {
                 records = nested
+            } else if let resultDict = dict["result"] as? [String: Any],
+                      let nested = resultDict["records"] as? [[String: Any]] {
+                records = nested
             } else {
                 throw ImportError.unsupportedFormat
             }
@@ -57,9 +66,12 @@ public enum OpenDataLandmarkImporter {
 
         var imported: [HistoricalLandmark] = []
         imported.reserveCapacity(records.count)
+        var seenIDs = Set<String>()
 
         for (index, item) in records.enumerated() {
-            guard let landmark = mapRecord(item, index: index) else { continue }
+            guard let landmark = mapRecord(item, index: index, taiwanBoundsOnly: taiwanBoundsOnly) else { continue }
+            guard !seenIDs.contains(landmark.id) else { continue }
+            seenIDs.insert(landmark.id)
             imported.append(landmark)
         }
 
@@ -71,12 +83,18 @@ public enum OpenDataLandmarkImporter {
 
     // MARK: - Open Data Field Mapping
 
-    private static func mapRecord(_ dict: [String: Any], index: Int) -> HistoricalLandmark? {
-        let name = firstString(in: dict, keys: ["caseName", "name", "title", "資產名稱"])
-        guard let name, !name.isEmpty else { return nil }
+    private static func isWithinTaiwanBounds(_ coord: GeoCoordinate) -> Bool {
+        (21.8...26.4).contains(coord.latitude) && (118.0...122.1).contains(coord.longitude)
+    }
 
-        let lat = firstDouble(in: dict, keys: ["latitude", "lat", "Latitude", "緯度"])
-        let lon = firstDouble(in: dict, keys: ["longitude", "lon", "lng", "Longitude", "經度"])
+    private static func mapRecord(_ dict: [String: Any], index: Int, taiwanBoundsOnly: Bool) -> HistoricalLandmark? {
+        let rawName = firstString(in: dict, keys: ["caseName", "name", "title", "資產名稱", "caseTitle"])
+        guard let rawName else { return nil }
+        let name = cleanText(rawName)
+        guard !name.isEmpty else { return nil }
+
+        let lat = firstDouble(in: dict, keys: ["latitude", "lat", "Latitude", "緯度", "wgs84aY"])
+        let lon = firstDouble(in: dict, keys: ["longitude", "lon", "lng", "Longitude", "經度", "wgs84aX"])
         guard let lat, let lon,
               (-90.0...90.0).contains(lat),
               (-180.0...180.0).contains(lon),
@@ -84,18 +102,84 @@ public enum OpenDataLandmarkImporter {
             return nil
         }
 
-        let rawID = firstString(in: dict, keys: ["caseId", "id", "assetsId"]) ?? "opendata-\(index)-\(name.hashValue)"
-        let city = normalizeCityName(firstString(in: dict, keys: ["belongCity", "city", "縣市"]) ?? "臺灣")
-        let address = firstString(in: dict, keys: ["belongAddress", "address", "地址"])
-        let category = firstString(in: dict, keys: ["assetsClassifyName", "category", "資產類別", "等級"]) ?? "文化資產"
-        let yearBuilt = firstString(in: dict, keys: ["buildingCreateYear", "yearBuilt", "創建年代"]) ?? "年代待考"
-        let yearNumeric = extractYear(from: yearBuilt)
-        let summary = firstString(in: dict, keys: ["pastHistory", "summary", "description", "簡介"])
-            ?? "\(city)\(category)，登錄名稱為「\(name)」。"
-        let subtitle = firstString(in: dict, keys: ["subtitle", "assetsClassifyName"]) ?? "\(city)・\(category)"
+        let coordinate = GeoCoordinate(latitude: lat, longitude: lon)
+        if taiwanBoundsOnly && !isWithinTaiwanBounds(coordinate) {
+            return nil
+        }
 
-        let era = inferEra(yearNumeric: yearNumeric, text: "\(yearBuilt) \(category) \(summary)")
-        let region = address ?? city
+        let rawID = firstString(in: dict, keys: ["caseId", "caseID", "id", "assetsId", "assetsCode"])
+            ?? "opendata-\(index)-\(abs(name.hashValue))"
+
+        // Support BOCH v2 `addresses: [{"cityName":..., "distName":..., "address":...}]` as well as flat fields.
+        let addressEntries = dict["addresses"] as? [[String: Any]]
+        let firstAddrEntry = addressEntries?.first
+        let bochCity = firstAddrEntry.flatMap { firstString(in: $0, keys: ["cityName", "city"]) }
+        let bochDist = firstAddrEntry.flatMap { firstString(in: $0, keys: ["distName", "dist"]) }
+        let bochStreet = firstAddrEntry.flatMap { firstString(in: $0, keys: ["address"]) }
+        let flatAddress = firstString(in: dict, keys: ["belongAddress", "address", "地址"])
+
+        let rawCity = firstString(in: dict, keys: ["belongCity", "cityName", "city", "縣市"])
+            ?? bochCity
+            ?? firstString(in: dict, keys: ["govInstitutionName"])
+            ?? flatAddress
+            ?? "臺灣"
+        let city = normalizeCityName(cleanText(rawCity))
+
+        let address: String?
+        if let flatAddress {
+            let cleaned = cleanText(flatAddress)
+            address = cleaned.isEmpty ? nil : cleaned
+        } else if let bochStreet {
+            let cleanedStreet = cleanText(bochStreet)
+            let cleanedDist = bochDist.map(cleanText) ?? ""
+            if cleanedStreet.replacingOccurrences(of: "台", with: "臺").hasPrefix(city) {
+                address = cleanedStreet
+            } else if !cleanedDist.isEmpty && !cleanedStreet.hasPrefix(cleanedDist) {
+                address = "\(city)\(cleanedDist)\(cleanedStreet)"
+            } else {
+                address = "\(city)\(cleanedStreet)"
+            }
+        } else if let bochDist {
+            address = "\(city)\(cleanText(bochDist))"
+        } else {
+            address = nil
+        }
+
+        let category = cleanText(
+            firstString(in: dict, keys: ["assetsClassifyName", "assetsTypeName", "caseTypeName", "category", "資產類別", "等級"])
+            ?? "歷史建築"
+        )
+        let typeNames = (dict["assetsTypes"] as? [[String: Any]])?
+            .compactMap { firstString(in: $0, keys: ["name"]) }
+            .first
+        let rawSummary = firstString(in: dict, keys: ["pastHistory", "registerReason", "buildingBrief", "feature", "summary", "description", "簡介"])
+        let summary: String
+        if let rawSummary {
+            let cleaned = cleanText(rawSummary)
+            summary = cleaned.isEmpty
+                ? "\(city)\(category)，登錄名稱為「\(name)」。"
+                : truncateSummary(cleaned, maxLength: 260)
+        } else {
+            summary = "\(city)\(category)，登錄名稱為「\(name)」。"
+        }
+
+        let explicitYearText = firstString(in: dict, keys: ["buildingCreateYear", "createYear", "buildingYear", "yearBuilt", "創建年代"])
+        let yearNumeric = extractYear(from: explicitYearText ?? "")
+            ?? extractYear(from: String(summary.prefix(160)))
+        let yearBuilt = explicitYearText.map(cleanText)
+            ?? yearNumeric.map { "\($0)年" }
+            ?? "年代待考"
+
+        let defaultSubtitle = typeNames.map { "\(city)・\(category)（\($0)）" } ?? "\(city)・\(category)"
+        let subtitle = cleanText(firstString(in: dict, keys: ["subtitle", "assetsClassifyName"]) ?? defaultSubtitle)
+
+        let era = inferEra(yearNumeric: yearNumeric, text: "\(name) \(yearBuilt) \(category) \(typeNames ?? "") \(summary)")
+        let region: String
+        if let bochDist, !cleanText(bochDist).isEmpty {
+            region = "\(city)\(cleanText(bochDist))"
+        } else {
+            region = address ?? city
+        }
 
         return HistoricalLandmark(
             id: rawID,
@@ -103,7 +187,7 @@ public enum OpenDataLandmarkImporter {
             subtitle: subtitle,
             era: era,
             contentTier: .standard,
-            coordinate: GeoCoordinate(latitude: lat, longitude: lon),
+            coordinate: coordinate,
             unlockRadiusMeters: 80.0,
             region: region,
             city: city,
@@ -148,14 +232,43 @@ public enum OpenDataLandmarkImporter {
     }
 
     private static func normalizeCityName(_ raw: String) -> String {
-        raw.replacingOccurrences(of: "台", with: "臺")
+        let normalized = raw.replacingOccurrences(of: "台", with: "臺")
+        for canonical in ExplorerProgress.taiwan22Cities where normalized.hasPrefix(canonical) || normalized.contains(canonical) {
+            return canonical
+        }
+        return normalized
+    }
+
+    private static func cleanText(_ raw: String) -> String {
+        var text = raw.replacingOccurrences(of: "<[^>]+>", with: " ", options: .regularExpression)
+        text = text.replacingOccurrences(of: "&nbsp;", with: " ")
+            .replacingOccurrences(of: "&amp;", with: "&")
+            .replacingOccurrences(of: "&lt;", with: "<")
+            .replacingOccurrences(of: "&gt;", with: ">")
+            .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+        return text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static func truncateSummary(_ text: String, maxLength: Int) -> String {
+        guard text.count > maxLength else { return text }
+        let idx = text.index(text.startIndex, offsetBy: max(1, maxLength - 1))
+        return String(text[..<idx]).trimmingCharacters(in: .whitespacesAndNewlines) + "…"
     }
 
     private static func extractYear(from text: String) -> Int? {
+        // Parse 4-digit AD years first
         let digits = text.components(separatedBy: CharacterSet.decimalDigits.inverted)
         for token in digits where token.count == 4 {
             if let year = Int(token), (1000...2100).contains(year) {
                 return year
+            }
+        }
+        // Parse ROC years like "民國15年" -> 1926
+        if let rocRange = text.range(of: #"民國\s*(\d{1,3})\s*年?"#, options: .regularExpression) {
+            let sub = String(text[rocRange])
+            let numStr = sub.components(separatedBy: CharacterSet.decimalDigits.inverted).joined()
+            if let rocYear = Int(numStr), (1...130).contains(rocYear) {
+                return 1911 + rocYear
             }
         }
         return nil

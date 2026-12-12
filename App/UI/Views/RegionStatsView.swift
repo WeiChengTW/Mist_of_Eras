@@ -138,6 +138,8 @@ public struct RegionStatsView: View {
                     Text("\(global.unlockedLandmarkCount) / \(global.totalLandmarkCount)")
                         .font(MistType.metricCompact)
                         .foregroundStyle(palette.accent)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
                 }
             }
         }
@@ -228,6 +230,8 @@ public struct RegionStatsView: View {
                 Text("\(coverage.totalVisitedCount) / \(coverage.totalLandmarkCount)")
                     .font(MistType.metricCompact)
                     .foregroundStyle(palette.accent)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
             }
 
             VStack(spacing: Space.m) {
@@ -239,8 +243,10 @@ public struct RegionStatsView: View {
                                 .foregroundStyle(palette.primaryText)
                             Spacer()
                             Text("\(item.visitedCount) / \(item.totalCount)（\(item.percentageText)）")
-                                .font(MistType.caption)
+                                .font(MistType.caption.monospacedDigit())
                                 .foregroundStyle(item.visitedCount > 0 ? palette.accent : palette.mutedText)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
                         }
 
                         GeometryReader { proxy in
@@ -356,6 +362,8 @@ public struct RegionStatsView: View {
                             Text("\(stat.unlockedLandmarkCount) / \(stat.totalLandmarkCount)")
                                 .font(MistType.metricCompact)
                                 .foregroundStyle(stat.unlockedLandmarkCount > 0 ? palette.accent : palette.mutedText)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
 
                             if interactive {
                                 Image(systemName: "chevron.right")

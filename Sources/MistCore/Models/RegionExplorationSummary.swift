@@ -307,14 +307,27 @@ public enum RegionExplorationSummary {
             }
         }
 
+        // Pre-group landmarks once in O(L) so continent/country/city aggregation never scans 2,000+ landmarks repeatedly.
+        let spatialIndex = LandmarkSpatialIndex.resolved(for: landmarks)
+        var landmarksByContinent: [String: [HistoricalLandmark]] = [:]
+        var landmarksByCountry: [String: [HistoricalLandmark]] = [:]
+        var landmarksByCity: [String: [HistoricalLandmark]] = [:]
+        for landmark in landmarks {
+            landmarksByContinent[landmark.continent, default: []].append(landmark)
+            let countryKey = canonicalCountryName(landmark.country, isoCode: nil)
+            landmarksByCountry[countryKey, default: []].append(landmark)
+            if !landmark.city.isEmpty {
+                landmarksByCity[landmark.city, default: []].append(landmark)
+            }
+        }
+
         // Build continent list covering all continents represented in landmarks or explored cells.
-        let landmarkContinents = Set(landmarks.map(\.continent))
         let activeContinents = Set(continentCellCounts.keys)
             .filter { $0 != "海域與未分類" || (continentCellCounts[$0] ?? 0) > 0 }
-            .union(landmarkContinents)
+            .union(landmarksByContinent.keys)
 
         let continents: [RegionExplorationStat] = activeContinents.map { continentName in
-            let continentLandmarks = landmarks.filter { $0.continent == continentName }
+            let continentLandmarks = landmarksByContinent[continentName] ?? []
             let unlocked = continentLandmarks.filter { progress.unlockedLandmarks[$0.id] != nil }.count
             let refArea = continentReferenceAreas[continentName] ?? 20_000_000_000_000.0
 
@@ -337,11 +350,10 @@ public enum RegionExplorationSummary {
         }
 
         // Build country list covering all countries in catalog or visited/explored cells.
-        let landmarkCountries = Set(landmarks.map { canonicalCountryName($0.country, isoCode: nil) })
-        let activeCountries = Set(countryCellCounts.keys).union(landmarkCountries)
+        let activeCountries = Set(countryCellCounts.keys).union(landmarksByCountry.keys)
 
         let countries: [RegionExplorationStat] = activeCountries.map { countryName in
-            let countryLandmarks = landmarks.filter { canonicalCountryName($0.country, isoCode: nil) == countryName }
+            let countryLandmarks = landmarksByCountry[countryName] ?? []
             let unlocked = countryLandmarks.filter { progress.unlockedLandmarks[$0.id] != nil }.count
             let parent = countryContinents[countryName] ?? countryLandmarks.first?.continent ?? "全球"
             let refArea = countryReferenceAreas[countryName] ?? 300_000_000_000.0
@@ -367,19 +379,25 @@ public enum RegionExplorationSummary {
             return $0.totalLandmarkCount > $1.totalLandmarkCount
         }
 
-        // Build city-level statistics combining landmark cities and visited cities from PlaceVisitRecord.
+        // Build city-level statistics combining landmark cities and visited cities via coarse grid + spatial index.
         var cityCellCounts: [String: Int] = [:]
         var cityAreas: [String: Double] = [:]
+        var coarseCityCache: [String: String?] = [:]
         for cell in progress.exploredCells.values {
             let coord = cell.key.centerCoordinate
-            var bestCity: String?
-            var bestDist = 18_000.0
-            for landmark in landmarks where !landmark.city.isEmpty {
-                let d = coord.distance(to: landmark.coordinate)
-                if d <= bestDist {
-                    bestDist = d
-                    bestCity = landmark.city
-                }
+            let coarseKey = CoarsePlaceGrid.tileKey(for: coord)
+            let bestCity: String?
+            if let cached = coarseCityCache[coarseKey] {
+                bestCity = cached
+            } else {
+                let hit = spatialIndex.nearestLandmark(
+                    to: coord,
+                    maxSearchRadiusMeters: 18_000.0,
+                    matching: { !$0.city.isEmpty }
+                )
+                let resolvedCity = hit?.landmark.city
+                coarseCityCache[coarseKey] = resolvedCity
+                bestCity = resolvedCity
             }
             if let bestCity {
                 cityCellCounts[bestCity, default: 0] += 1
@@ -387,12 +405,11 @@ public enum RegionExplorationSummary {
             }
         }
 
-        let landmarkCities = Set(landmarks.map(\.city).filter { !$0.isEmpty })
         let visitedCityNames = Set(progress.visitedCities.map { $0.name.replacingOccurrences(of: "台", with: "臺") })
-        let uniqueCities = landmarkCities.union(visitedCityNames)
+        let uniqueCities = Set(landmarksByCity.keys).union(visitedCityNames)
 
         let cities: [RegionExplorationStat] = uniqueCities.map { cityName in
-            let cityLandmarks = landmarks.filter { $0.city == cityName }
+            let cityLandmarks = landmarksByCity[cityName] ?? []
             let unlocked = cityLandmarks.filter { progress.unlockedLandmarks[$0.id] != nil }.count
             let visitedPlace = progress.visitedCities.first {
                 $0.name.replacingOccurrences(of: "台", with: "臺") == cityName
@@ -440,9 +457,13 @@ public enum RegionExplorationSummary {
         progress: ExplorerProgress,
         landmarks: [HistoricalLandmark] = LandmarkCatalog.all
     ) -> EraCoverageReport {
+        var groupedByEra: [HistoricalEra: [HistoricalLandmark]] = [:]
+        for landmark in landmarks {
+            groupedByEra[landmark.era, default: []].append(landmark)
+        }
         let orderedEras = HistoricalEra.allCases.sorted { $0.chronologicalOrder < $1.chronologicalOrder }
         let items: [EraCoverageItem] = orderedEras.map { era in
-            let eraLandmarks = landmarks.filter { $0.era == era }
+            let eraLandmarks = groupedByEra[era] ?? []
             let visited = eraLandmarks.filter { progress.unlockedLandmarks[$0.id] != nil }.count
             return EraCoverageItem(
                 era: era,

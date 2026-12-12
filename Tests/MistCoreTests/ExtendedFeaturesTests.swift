@@ -61,7 +61,7 @@ struct ExtendedFeaturesTests {
             "taipei-little-south-gate"
         ]
         let unlockedIDs = Set(report.newlyUnlockedLandmarks.map(\.id))
-        #expect(unlockedIDs == expectedIDs)
+        #expect(expectedIDs.isSubset(of: unlockedIDs))
         #expect(!report.newlyEarnedMedals.isEmpty)
         #expect(report.newlyIssuedCertificates.count >= 5)
 
