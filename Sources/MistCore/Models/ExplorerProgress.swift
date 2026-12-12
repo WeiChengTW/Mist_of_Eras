@@ -49,10 +49,24 @@ public enum LandmarkUnlockStage: Int, Sendable, Codable, Hashable, CaseIterable,
     public var displayName: String {
         switch self {
         case .locked: return "迷霧未解鎖"
-        case .summaryOnly: return "初訪簡介"
-        case .storyUnlocked: return "完整故事"
-        case .mastered: return "古蹟熟客"
+        case .summaryOnly: return "初訪印記"
+        case .storyUnlocked: return "熟客印記"
+        case .mastered: return "古蹟守護者"
         }
+    }
+
+    public var sealTitle: String {
+        switch self {
+        case .locked: return "未解鎖"
+        case .summaryOnly: return "初訪"
+        case .storyUnlocked: return "熟客"
+        case .mastered: return "守護者"
+        }
+    }
+
+    /// True once the explorer has visited the landmark at least once, unlocking full stories and fun facts immediately.
+    public var unlocksFullContent: Bool {
+        self >= .summaryOnly
     }
 }
 

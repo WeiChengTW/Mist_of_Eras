@@ -128,10 +128,15 @@ struct Milestone2Tests {
         let t0 = Date(timeIntervalSince1970: 1_765_600_000)
 
         #expect(engine.unlockStage(forLandmark: northGate.id) == .locked)
+        #expect(LandmarkUnlockStage.locked.unlocksFullContent == false)
+        #expect(LandmarkUnlockStage.locked.sealTitle == "未解鎖")
 
-        // 1st visit -> .summaryOnly
+        // 1st visit -> .summaryOnly ("初訪印記" / full story unlocked immediately)
         engine.processLocation(northGate.coordinate, timestamp: t0)
         #expect(engine.unlockStage(forLandmark: northGate.id) == .summaryOnly)
+        #expect(LandmarkUnlockStage.summaryOnly.displayName == "初訪印記")
+        #expect(LandmarkUnlockStage.summaryOnly.sealTitle == "初訪")
+        #expect(LandmarkUnlockStage.summaryOnly.unlocksFullContent == true)
         #expect(engine.visitCount(forLandmark: northGate.id) == 1)
 
         // Stationary ticks inside radius within 60s must NOT increment
@@ -139,16 +144,22 @@ struct Milestone2Tests {
         engine.processLocation(northGate.coordinate, timestamp: t0.addingTimeInterval(10))
         #expect(engine.visitCount(forLandmark: northGate.id) == 1)
 
-        // Leave & return -> 2nd visit (.storyUnlocked)
+        // Leave & return -> 2nd visit (.storyUnlocked / "熟客印記")
         engine.processLocation(outside, timestamp: t0.addingTimeInterval(20))
         engine.processLocation(northGate.coordinate, timestamp: t0.addingTimeInterval(30))
         #expect(engine.visitCount(forLandmark: northGate.id) == 2)
         #expect(engine.unlockStage(forLandmark: northGate.id) == .storyUnlocked)
+        #expect(LandmarkUnlockStage.storyUnlocked.displayName == "熟客印記")
+        #expect(LandmarkUnlockStage.storyUnlocked.sealTitle == "熟客")
+        #expect(LandmarkUnlockStage.storyUnlocked.unlocksFullContent == true)
 
-        // Wait >= 60s cooldown -> 3rd visit (.mastered)
+        // Wait >= 60s cooldown -> 3rd visit (.mastered / "古蹟守護者")
         engine.processLocation(northGate.coordinate, timestamp: t0.addingTimeInterval(100))
         #expect(engine.visitCount(forLandmark: northGate.id) == 3)
         #expect(engine.unlockStage(forLandmark: northGate.id) == .mastered)
+        #expect(LandmarkUnlockStage.mastered.displayName == "古蹟守護者")
+        #expect(LandmarkUnlockStage.mastered.sealTitle == "守護者")
+        #expect(LandmarkUnlockStage.mastered.unlocksFullContent == true)
     }
 
     @Test("OpenDataLandmarkImporter parses MOC open-data JSON and standard arrays")
