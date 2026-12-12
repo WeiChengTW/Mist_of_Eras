@@ -7,6 +7,7 @@ public struct CinnabarSealView: View {
         case circular
     }
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var titleTop: String
     var titleBottom: String
     var shape: ShapeKind
@@ -47,11 +48,11 @@ public struct CinnabarSealView: View {
             sealBody
                 .frame(width: size, height: size)
                 .rotationEffect(.degrees(shape == .square ? -6 : -3))
-                .scaleEffect(stamped ? 1.0 : 2.1)
+                .scaleEffect(stamped || reduceMotion ? 1.0 : 2.1)
                 .opacity(stamped ? 0.94 : 0.0)
         }
         .task {
-            if animateDrop {
+            if animateDrop && !reduceMotion {
                 stamped = false
                 ringBurst = false
                 try? await Task.sleep(for: .seconds(dropDelay))
@@ -64,7 +65,9 @@ public struct CinnabarSealView: View {
                     ringBurst = true
                 }
             } else {
-                stamped = true
+                withAnimation(.easeOut(duration: reduceMotion ? 0.15 : 0.0)) {
+                    stamped = true
+                }
             }
         }
     }

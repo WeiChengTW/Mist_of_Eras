@@ -16,6 +16,9 @@ public struct HeritageAtlasView: View {
     let progress: ExplorerProgress
     let landmarks: [HistoricalLandmark]
     let hotspots: [RevisitHotspot]
+    let regionReport: RegionExplorationReport?
+    let eraCoverage: EraCoverageReport?
+    let timelineSummary: HistoricalTimelineSummary?
     let journeys: [StoredJourneySnapshot]
     let currentCoordinate: GeoCoordinate?
     let onSelectLandmark: (HistoricalLandmark) -> Void
@@ -36,6 +39,9 @@ public struct HeritageAtlasView: View {
         progress: ExplorerProgress,
         landmarks: [HistoricalLandmark],
         hotspots: [RevisitHotspot] = [],
+        regionReport: RegionExplorationReport? = nil,
+        eraCoverage: EraCoverageReport? = nil,
+        timelineSummary: HistoricalTimelineSummary? = nil,
         journeys: [StoredJourneySnapshot] = [],
         initialSection: AtlasSection = .catalog,
         currentCoordinate: GeoCoordinate?,
@@ -48,6 +54,9 @@ public struct HeritageAtlasView: View {
         self.progress = progress
         self.landmarks = landmarks
         self.hotspots = hotspots
+        self.regionReport = regionReport
+        self.eraCoverage = eraCoverage
+        self.timelineSummary = timelineSummary
         self.journeys = journeys
         self._activeSection = State(initialValue: initialSection)
         self.currentCoordinate = currentCoordinate
@@ -168,6 +177,9 @@ public struct HeritageAtlasView: View {
                             progress: progress,
                             landmarks: landmarks,
                             hotspots: hotspots,
+                            regionReport: regionReport,
+                            eraCoverage: eraCoverage,
+                            timeline: timelineSummary,
                             onSelectCountry: { country in
                                 selectedCountryFilter = country
                                 selectedEra = nil

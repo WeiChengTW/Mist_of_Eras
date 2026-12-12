@@ -8,6 +8,9 @@ public struct RegionStatsView: View {
     let progress: ExplorerProgress
     let landmarks: [HistoricalLandmark]
     let hotspots: [RevisitHotspot]
+    let cachedRegionReport: RegionExplorationReport?
+    let cachedEraCoverage: EraCoverageReport?
+    let cachedTimeline: HistoricalTimelineSummary?
     let onSelectCountry: ((String) -> Void)?
     let onSelectLandmark: ((HistoricalLandmark) -> Void)?
     let onFlyToCoordinate: ((GeoCoordinate) -> Void)?
@@ -16,6 +19,9 @@ public struct RegionStatsView: View {
         progress: ExplorerProgress,
         landmarks: [HistoricalLandmark],
         hotspots: [RevisitHotspot] = [],
+        regionReport: RegionExplorationReport? = nil,
+        eraCoverage: EraCoverageReport? = nil,
+        timeline: HistoricalTimelineSummary? = nil,
         onSelectCountry: ((String) -> Void)? = nil,
         onSelectLandmark: ((HistoricalLandmark) -> Void)? = nil,
         onFlyToCoordinate: ((GeoCoordinate) -> Void)? = nil
@@ -23,21 +29,24 @@ public struct RegionStatsView: View {
         self.progress = progress
         self.landmarks = landmarks
         self.hotspots = hotspots
+        self.cachedRegionReport = regionReport
+        self.cachedEraCoverage = eraCoverage
+        self.cachedTimeline = timeline
         self.onSelectCountry = onSelectCountry
         self.onSelectLandmark = onSelectLandmark
         self.onFlyToCoordinate = onFlyToCoordinate
     }
 
     private var report: RegionExplorationReport {
-        RegionExplorationSummary.summarize(progress: progress, landmarks: landmarks)
+        cachedRegionReport ?? RegionExplorationSummary.summarize(progress: progress, landmarks: landmarks)
     }
 
     private var eraCoverage: EraCoverageReport {
-        RegionExplorationSummary.summarizeEraCoverage(progress: progress, landmarks: landmarks)
+        cachedEraCoverage ?? RegionExplorationSummary.summarizeEraCoverage(progress: progress, landmarks: landmarks)
     }
 
     private var timeline: HistoricalTimelineSummary {
-        HistoricalTimelineSummary.build(from: progress, landmarks: landmarks)
+        cachedTimeline ?? HistoricalTimelineSummary.build(from: progress, landmarks: landmarks)
     }
 
     private var maxVisitDepth: VisitDepthLevel {

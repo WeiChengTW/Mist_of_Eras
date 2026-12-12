@@ -21,7 +21,10 @@ public struct MainTabView: View {
                     HeritageAtlasView(
                         progress: viewModel.progress,
                         landmarks: viewModel.landmarks,
-                        hotspots: viewModel.topRevisitedHotspots,
+                        hotspots: viewModel.cachedTopRevisitedHotspots,
+                        regionReport: viewModel.cachedRegionReport,
+                        eraCoverage: viewModel.cachedEraCoverage,
+                        timelineSummary: viewModel.cachedTimelineSummary,
                         journeys: viewModel.storedJourneys,
                         initialSection: viewModel.atlasInitialSection,
                         currentCoordinate: viewModel.locationService.currentCoordinate,

@@ -4,6 +4,7 @@ import MistCore
 /// 歷史遺跡解鎖慶祝動畫覆蓋層（保留 GoldenParticlesView 慶祝時刻與朱砂落印，採用單一強調色與 Dynamic Type）
 public struct LandmarkUnlockOverlay: View {
     @Environment(\.mistPalette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let landmark: HistoricalLandmark
     let certificate: Certificate?
@@ -47,14 +48,16 @@ public struct LandmarkUnlockOverlay: View {
                     primaryColor: palette.accent,
                     secondaryColor: palette.accentDeep,
                     showsCardinalLabels: false,
-                    isAnimated: true,
+                    isAnimated: !reduceMotion,
                     opacity: fogParted ? 0.16 : 0.0
                 )
                 .frame(width: 300, height: 300)
-                .scaleEffect(fogParted ? 1.0 : 0.6)
+                .scaleEffect(fogParted || reduceMotion ? 1.0 : 0.6)
 
-                GoldenParticlesView(accentColor: palette.accentBright, particleCount: 30)
-                    .frame(width: 340, height: 340)
+                if !reduceMotion {
+                    GoldenParticlesView(accentColor: palette.accentBright, particleCount: 30)
+                        .frame(width: 340, height: 340)
+                }
             }
             .allowsHitTesting(false)
 
@@ -85,7 +88,7 @@ public struct LandmarkUnlockOverlay: View {
                     Image(systemName: landmark.badgeIconName)
                         .font(MistType.display)
                         .foregroundStyle(palette.accent)
-                        .scaleEffect(emblemScaled ? 1.0 : 0.5)
+                        .scaleEffect(emblemScaled || reduceMotion ? 1.0 : 0.5)
 
                     CinnabarSealView(
                         titleTop: "史蹟解鎖",
@@ -197,14 +200,22 @@ public struct LandmarkUnlockOverlay: View {
             .padding(Space.xl)
             .cartographyGlass(cornerRadius: Radius.card)
             .padding(.horizontal, Space.xl)
-            .scaleEffect(cardVisible ? 1.0 : 0.90)
+            .scaleEffect(cardVisible || reduceMotion ? 1.0 : 0.90)
             .opacity(cardVisible ? 1.0 : 0.0)
         }
         .onAppear {
             MistTheme.Haptics.celebration()
-            withAnimation(.easeOut(duration: 0.55)) { fogParted = true }
-            withAnimation(.spring(response: 0.45, dampingFraction: 0.80).delay(0.06)) { cardVisible = true }
-            withAnimation(.spring(response: 0.42, dampingFraction: 0.68).delay(0.14)) { emblemScaled = true }
+            if reduceMotion {
+                withAnimation(.easeOut(duration: 0.2)) {
+                    fogParted = true
+                    cardVisible = true
+                    emblemScaled = true
+                }
+            } else {
+                withAnimation(.easeOut(duration: 0.55)) { fogParted = true }
+                withAnimation(.spring(response: 0.45, dampingFraction: 0.80).delay(0.06)) { cardVisible = true }
+                withAnimation(.spring(response: 0.42, dampingFraction: 0.68).delay(0.14)) { emblemScaled = true }
+            }
         }
     }
 }

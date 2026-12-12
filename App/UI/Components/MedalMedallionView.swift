@@ -3,6 +3,7 @@ import SwiftUI
 /// 克制博物館風格典藏獎章（扁平金屬質感、單一強調色、3D 翻轉查看條件、零漸層與零外發光）
 public struct MedalMedallionView: View {
     @Environment(\.mistPalette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public enum MetallicStyle: String, Sendable {
         case bronze
@@ -63,18 +64,24 @@ public struct MedalMedallionView: View {
     public var body: some View {
         Button {
             MistTheme.Haptics.lightTap()
-            withAnimation(.spring(response: 0.45, dampingFraction: 0.78)) {
-                isFlipped.toggle()
+            if reduceMotion {
+                withAnimation(.easeOut(duration: 0.18)) {
+                    isFlipped.toggle()
+                }
+            } else {
+                withAnimation(.spring(response: 0.45, dampingFraction: 0.78)) {
+                    isFlipped.toggle()
+                }
             }
         } label: {
             ZStack {
                 frontFace
                     .opacity(isFlipped ? 0 : 1)
-                    .rotation3DEffect(.degrees(isFlipped ? 180 : 0), axis: (x: 0, y: 1, z: 0))
+                    .rotation3DEffect(.degrees(reduceMotion ? 0 : (isFlipped ? 180 : 0)), axis: (x: 0, y: 1, z: 0))
 
                 backFace
                     .opacity(isFlipped ? 1 : 0)
-                    .rotation3DEffect(.degrees(isFlipped ? 0 : -180), axis: (x: 0, y: 1, z: 0))
+                    .rotation3DEffect(.degrees(reduceMotion ? 0 : (isFlipped ? 0 : -180)), axis: (x: 0, y: 1, z: 0))
             }
         }
         .buttonStyle(.plain)

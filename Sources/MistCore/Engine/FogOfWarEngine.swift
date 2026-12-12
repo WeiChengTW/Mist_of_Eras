@@ -729,6 +729,7 @@ public final class FogOfWarEngine: @unchecked Sendable {
         _progress.currentSessionDistanceMeters += addedDistance
 
         var newlyCleared: [FogTileKey] = []
+        var updatedCells: [ExploredCell] = []
         var addedArea: Double = 0
         var visitedExistingKeysThisStep = Set<FogTileKey>()
 
@@ -736,16 +737,18 @@ public final class FogOfWarEngine: @unchecked Sendable {
             let circleKeys = tileKeysInCircle(center: sample, radiusMeters: configuration.clearRadiusMeters)
             for key in circleKeys {
                 if _progress.exploredCells[key] == nil {
-                    _progress.exploredCells[key] = ExploredCell(
+                    let newCell = ExploredCell(
                         key: key,
                         firstExploredAt: timestamp,
                         visitCount: 1,
                         lastVisitedAt: timestamp
                     )
+                    _progress.exploredCells[key] = newCell
                     let cellArea = WebMercatorProjection.cellAreaSquareMeters(for: key)
                     _progress.exploredAreaSquareMeters += cellArea
                     addedArea += cellArea
                     newlyCleared.append(key)
+                    updatedCells.append(newCell)
                 } else {
                     visitedExistingKeysThisStep.insert(key)
                 }
@@ -763,6 +766,7 @@ public final class FogOfWarEngine: @unchecked Sendable {
                     existing.visitCount += 1
                     existing.lastVisitedAt = timestamp
                     _progress.exploredCells[key] = existing
+                    updatedCells.append(existing)
                 }
             }
         }
@@ -823,6 +827,7 @@ public final class FogOfWarEngine: @unchecked Sendable {
 
         return FogRevealResult(
             newlyClearedCells: newlyCleared,
+            updatedCells: updatedCells,
             addedDistanceMeters: addedDistance,
             addedAreaSquareMeters: addedArea,
             newlyUnlockedLandmarks: unlockedNow,
@@ -839,6 +844,7 @@ public final class FogOfWarEngine: @unchecked Sendable {
         stepInterval: TimeInterval = 1.0
     ) -> FogRevealResult {
         var allCleared: [FogTileKey] = []
+        var updatedCellMap: [FogTileKey: ExploredCell] = [:]
         var totalDistance: Double = 0
         var totalArea: Double = 0
         var allLandmarks: [HistoricalLandmark] = []
@@ -849,6 +855,9 @@ public final class FogOfWarEngine: @unchecked Sendable {
             let timestamp = startTime.addingTimeInterval(TimeInterval(index) * stepInterval)
             let stepResult = processLocation(coord, timestamp: timestamp)
             allCleared.append(contentsOf: stepResult.newlyClearedCells)
+            for cell in stepResult.updatedCells {
+                updatedCellMap[cell.key] = cell
+            }
             totalDistance += stepResult.addedDistanceMeters
             totalArea += stepResult.addedAreaSquareMeters
             allLandmarks.append(contentsOf: stepResult.newlyUnlockedLandmarks)
@@ -858,6 +867,7 @@ public final class FogOfWarEngine: @unchecked Sendable {
 
         return FogRevealResult(
             newlyClearedCells: allCleared,
+            updatedCells: Array(updatedCellMap.values),
             addedDistanceMeters: totalDistance,
             addedAreaSquareMeters: totalArea,
             newlyUnlockedLandmarks: allLandmarks,

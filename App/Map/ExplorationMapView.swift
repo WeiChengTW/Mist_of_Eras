@@ -75,6 +75,9 @@ public struct ExplorationMapView: UIViewRepresentable {
 
     public let exploredTiles: Set<FogTileKey>
     public let exploredCells: [FogTileKey: ExploredCell]?
+    public let fogIncrementalRevision: Int
+    public let fogIncrementalCells: [ExploredCell]
+    public let fogFullRefreshRevision: Int
     public let showsVisitDepthHeat: Bool
     public let fogEdgeStyle: FogEdgeStyle
     public let routePoints: [RoutePoint]
@@ -100,6 +103,9 @@ public struct ExplorationMapView: UIViewRepresentable {
     public init(
         exploredTiles: Set<FogTileKey>,
         exploredCells: [FogTileKey: ExploredCell]? = nil,
+        fogIncrementalRevision: Int = 0,
+        fogIncrementalCells: [ExploredCell] = [],
+        fogFullRefreshRevision: Int = 0,
         showsVisitDepthHeat: Bool = true,
         fogEdgeStyle: FogEdgeStyle = .stippledDotMatrix,
         routePoints: [RoutePoint],
@@ -126,6 +132,9 @@ public struct ExplorationMapView: UIViewRepresentable {
     ) {
         self.exploredTiles = exploredTiles
         self.exploredCells = exploredCells
+        self.fogIncrementalRevision = fogIncrementalRevision
+        self.fogIncrementalCells = fogIncrementalCells
+        self.fogFullRefreshRevision = fogFullRefreshRevision
         self.showsVisitDepthHeat = showsVisitDepthHeat
         self.fogEdgeStyle = fogEdgeStyle
         self.routePoints = routePoints
@@ -165,6 +174,9 @@ public struct ExplorationMapView: UIViewRepresentable {
     public init(
         exploredTiles: Set<FogTileKey>,
         exploredCells: [FogTileKey: ExploredCell]? = nil,
+        fogIncrementalRevision: Int = 0,
+        fogIncrementalCells: [ExploredCell] = [],
+        fogFullRefreshRevision: Int = 0,
         showsVisitDepthHeat: Bool = true,
         fogEdgeStyle: FogEdgeStyle = .stippledDotMatrix,
         routeCoordinates: [GeoCoordinate],
@@ -192,6 +204,9 @@ public struct ExplorationMapView: UIViewRepresentable {
         self.init(
             exploredTiles: exploredTiles,
             exploredCells: exploredCells,
+            fogIncrementalRevision: fogIncrementalRevision,
+            fogIncrementalCells: fogIncrementalCells,
+            fogFullRefreshRevision: fogFullRefreshRevision,
             showsVisitDepthHeat: showsVisitDepthHeat,
             fogEdgeStyle: fogEdgeStyle,
             routePoints: routeCoordinates.enumerated().map { index, coord in
@@ -272,6 +287,8 @@ public struct ExplorationMapView: UIViewRepresentable {
             context.coordinator.lastExploredTiles = exploredTiles
         }
         context.coordinator.fogOverlay = fogOverlay
+        context.coordinator.lastFogFullRefreshRevision = fogFullRefreshRevision
+        context.coordinator.lastFogIncrementalRevision = fogIncrementalRevision
         context.coordinator.lastMapStyle = mapStyle
         context.coordinator.lastThemePalette = themePalette
         context.coordinator.lastEraFilter = selectedEraFilter
@@ -335,6 +352,9 @@ public struct ExplorationMapView: UIViewRepresentable {
         context.coordinator.syncFog(
             cells: exploredCells,
             fallbackTiles: exploredTiles,
+            incrementalRevision: fogIncrementalRevision,
+            incrementalCells: fogIncrementalCells,
+            fullRefreshRevision: fogFullRefreshRevision,
             palette: effectivePalette,
             showsVisitDepthHeat: showsVisitDepthHeat,
             edgeStyle: fogEdgeStyle
@@ -439,6 +459,8 @@ public struct ExplorationMapView: UIViewRepresentable {
         weak var fogRenderer: FogOverlayRenderer?
         var lastExploredTiles: Set<FogTileKey> = []
         var lastExploredCells: [FogTileKey: ExploredCell] = [:]
+        var lastFogFullRefreshRevision: Int = 0
+        var lastFogIncrementalRevision: Int = 0
         var lastMapStyle: MapAppearanceStyle?
         var lastThemePalette: MapThemePalette = .archivalDark
         var lastEraFilter: HistoricalEra?
@@ -647,11 +669,14 @@ public struct ExplorationMapView: UIViewRepresentable {
             }
         }
 
-        // MARK: - Fog Sync (Incremental Redraw)
+        // MARK: - Fog Sync (O(delta) Revision-Driven Incremental Redraw)
 
         func syncFog(
             cells: [FogTileKey: ExploredCell]?,
             fallbackTiles: Set<FogTileKey>,
+            incrementalRevision: Int,
+            incrementalCells: [ExploredCell],
+            fullRefreshRevision: Int,
             palette: MapThemePalette,
             showsVisitDepthHeat: Bool,
             edgeStyle: FogEdgeStyle
@@ -680,6 +705,38 @@ public struct ExplorationMapView: UIViewRepresentable {
                 styleChanged = true
             }
 
+            let usesRevisionSync = (fullRefreshRevision != 0 || incrementalRevision != 0)
+
+            if usesRevisionSync {
+                if fullRefreshRevision != lastFogFullRefreshRevision {
+                    lastFogFullRefreshRevision = fullRefreshRevision
+                    lastFogIncrementalRevision = incrementalRevision
+                    if let cells {
+                        fogOverlay.refreshCells(cells, on: fogRenderer)
+                    } else {
+                        let mapped = Dictionary(uniqueKeysWithValues: fallbackTiles.map { ($0, ExploredCell(key: $0)) })
+                        fogOverlay.refreshCells(mapped, on: fogRenderer)
+                    }
+                    if styleChanged {
+                        fogRenderer?.refreshAll()
+                    }
+                    return
+                }
+
+                if incrementalRevision != lastFogIncrementalRevision {
+                    lastFogIncrementalRevision = incrementalRevision
+                    if !incrementalCells.isEmpty {
+                        fogOverlay.upsertExploredCells(incrementalCells, on: fogRenderer)
+                    }
+                }
+
+                if styleChanged {
+                    fogRenderer?.refreshAll()
+                }
+                return
+            }
+
+            // Legacy fallback when caller does not provide revision tokens.
             if let cells {
                 if styleChanged {
                     fogOverlay.replaceExploredCells(cells)
@@ -693,7 +750,6 @@ public struct ExplorationMapView: UIViewRepresentable {
                     return
                 }
 
-                // Use symmetric-difference refresh so both erasing and undo-restoring repaint immediately.
                 fogOverlay.refreshCells(cells, on: fogRenderer)
                 lastExploredCells = cells
                 lastExploredTiles = []

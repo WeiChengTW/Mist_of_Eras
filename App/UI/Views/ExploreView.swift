@@ -52,8 +52,11 @@ public struct ExploreView: View {
         ZStack {
             // Full-screen interactive Fog of War Map
             ExplorationMapView(
-                exploredTiles: viewModel.exploredTiles,
+                exploredTiles: [],
                 exploredCells: viewModel.progress.exploredCells,
+                fogIncrementalRevision: viewModel.fogIncrementalRevision,
+                fogIncrementalCells: viewModel.fogIncrementalCells,
+                fogFullRefreshRevision: viewModel.fogFullRefreshRevision,
                 showsVisitDepthHeat: viewModel.showsVisitDepthHeat,
                 fogEdgeStyle: viewModel.fogEdgeStyle,
                 routePoints: viewModel.progress.routeHistory,

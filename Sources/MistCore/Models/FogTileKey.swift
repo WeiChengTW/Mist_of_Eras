@@ -233,6 +233,8 @@ public struct ExploredCell: Sendable, Codable, Hashable {
 /// Summary of changes produced by processing one coordinate or path segment through `FogOfWarEngine`.
 public struct FogRevealResult: Sendable, Hashable {
     public let newlyClearedCells: [FogTileKey]
+    /// All cells created or whose `visitCount` increased during this step (for O(delta) map updates).
+    public let updatedCells: [ExploredCell]
     public let addedDistanceMeters: Double
     public let addedAreaSquareMeters: Double
     public let newlyUnlockedLandmarks: [HistoricalLandmark]
@@ -249,6 +251,7 @@ public struct FogRevealResult: Sendable, Hashable {
 
     public init(
         newlyClearedCells: [FogTileKey] = [],
+        updatedCells: [ExploredCell] = [],
         addedDistanceMeters: Double = 0,
         addedAreaSquareMeters: Double = 0,
         newlyUnlockedLandmarks: [HistoricalLandmark] = [],
@@ -256,6 +259,7 @@ public struct FogRevealResult: Sendable, Hashable {
         newlyIssuedCertificates: [Certificate] = []
     ) {
         self.newlyClearedCells = newlyClearedCells
+        self.updatedCells = updatedCells
         self.addedDistanceMeters = addedDistanceMeters
         self.addedAreaSquareMeters = addedAreaSquareMeters
         self.newlyUnlockedLandmarks = newlyUnlockedLandmarks

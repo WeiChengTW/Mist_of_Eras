@@ -457,6 +457,9 @@ public final class LocationTrackingService: NSObject, ObservableObject {
         locationManager.desiredAccuracy = kCLLocationAccuracyBest
         locationManager.activityType = .fitness
         locationManager.distanceFilter = 4.0
+        #if os(iOS)
+        locationManager.headingFilter = 5.0
+        #endif
 
         if hasLocationBackgroundMode {
             locationManager.allowsBackgroundLocationUpdates = true

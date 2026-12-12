@@ -9,7 +9,7 @@ import Foundation
 /// - Per cell (29 bytes little-endian): `zoom (UInt8)` + `x (Int32)` + `y (Int32)` + `visitCount (UInt32)`
 ///   + `firstExploredAt (Float64)` + `lastVisitedAt (Float64)`
 /// Compressed using `NSData.compressed(using: .lzfse)` from pure `Foundation`.
-public enum FogBinaryStore {
+public final class FogBinaryStore: Sendable {
     public enum StoreError: Error, Sendable, LocalizedError, Equatable {
         case invalidHeader
         case unsupportedVersion(UInt16)
@@ -25,6 +25,27 @@ public enum FogBinaryStore {
                 return "迷霧二進位資料不完整或已損毀。"
             }
         }
+    }
+
+    public let fileURL: URL
+
+    public init(fileURL: URL = FogBinaryStore.defaultFileURL) {
+        self.fileURL = fileURL
+    }
+
+    public func save(_ cells: [FogTileKey: ExploredCell]) throws {
+        try Self.save(cells, to: fileURL)
+    }
+
+    public func load() throws -> [FogTileKey: ExploredCell]? {
+        try Self.load(from: fileURL)
+    }
+
+    public func delete() throws {
+        guard FileManager.default.fileExists(atPath: fileURL.path) else {
+            return
+        }
+        try FileManager.default.removeItem(at: fileURL)
     }
 
     private static let magic: [UInt8] = [0x4D, 0x46, 0x4F, 0x47] // "MFOG"

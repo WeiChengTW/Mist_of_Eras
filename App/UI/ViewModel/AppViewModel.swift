@@ -3,6 +3,9 @@ import Foundation
 import MistCore
 import os
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// Primary application navigation tabs.
 public enum AppTab: String, CaseIterable, Identifiable, Sendable {
@@ -42,6 +45,38 @@ public struct UnlockCelebrationItem: Identifiable, Equatable, Sendable {
     }
 }
 
+/// Serialized off-main persistence actor that writes compact stripped JSON metadata
+/// plus LZFSE-compressed binary fog cells without blocking the UI thread.
+private actor PersistenceWriter {
+    private let persistence: ProgressPersistence
+    private let binaryStore: FogBinaryStore
+
+    init(persistence: ProgressPersistence, binaryStore: FogBinaryStore) {
+        self.persistence = persistence
+        self.binaryStore = binaryStore
+    }
+
+    func write(snapshot: ExplorerProgress) throws -> Int {
+        try persistence.save(snapshot, stripExploredCells: true)
+        try binaryStore.save(snapshot.exploredCells)
+        return binaryFileSizeBytes()
+    }
+
+    func deleteAll() throws {
+        try persistence.delete()
+        try binaryStore.delete()
+    }
+
+    func binaryFileSizeBytes() -> Int {
+        let path = binaryStore.fileURL.path
+        if let attrs = try? FileManager.default.attributesOfItem(atPath: path),
+           let size = attrs[.size] as? Int {
+            return size
+        }
+        return 0
+    }
+}
+
 /// Central `@MainActor` state coordinator connecting `MistCore` (50+ bundled JSON landmarks,
 /// `FogOfWarEngine`, `FogBinaryStore` LZFSE binary persistence, `GPXCodec`, `CSVTrackImporter`,
 /// `BackupManager`, `JourneyAnalyzer`), `JourneySwiftDataStore` (SwiftData), and `App/Map`
@@ -53,18 +88,38 @@ public final class AppViewModel: ObservableObject {
 
     public let fogEngine: FogOfWarEngine
     public let persistence: ProgressPersistence
+    public let binaryStore: FogBinaryStore
     public let journeyStore: JourneySwiftDataStore
     public let geofenceManager: HeritageGeofenceManager
     public let locationService: LocationTrackingService
 
-    // MARK: - Published Exploration Snapshot
+    private let persistenceWriter: PersistenceWriter
+
+    // MARK: - Published Exploration Snapshot & Incremental Fog Sync
 
     @Published public private(set) var progress: ExplorerProgress
-    @Published public private(set) var exploredTiles: Set<FogTileKey>
-    @Published public private(set) var routeCoordinates: [GeoCoordinate]
     @Published public private(set) var unlockedLandmarkIDs: Set<String>
     @Published public private(set) var storedJourneys: [StoredJourneySnapshot] = []
     @Published public private(set) var binaryFogFileSizeBytes: Int = 0
+
+    @Published public private(set) var fogIncrementalRevision: Int = 0
+    @Published public private(set) var fogIncrementalCells: [ExploredCell] = []
+    @Published public private(set) var fogFullRefreshRevision: Int = 1
+
+    // MARK: - Cached Derived Statistics (Avoids Recomputing in SwiftUI `body`)
+
+    @Published public private(set) var cachedRegionReport: RegionExplorationReport
+    @Published public private(set) var cachedEraCoverage: EraCoverageReport
+    @Published public private(set) var cachedTimelineSummary: HistoricalTimelineSummary
+    @Published public private(set) var cachedTopRevisitedHotspots: [RevisitHotspot]
+    @Published public private(set) var cachedTopUpcomingMedals: [MedalProgressItem]
+
+    private var lastStatsCellCount: Int = -1
+    private var lastStatsUnlockedCount: Int = -1
+    private var lastStatsEarnedMedalsCount: Int = -1
+    private var lastStatsMaxVisitCount: Int = -1
+    private var lastStatsVisitCountsHash: Int = -1
+    private var lastStatsDistanceBucket: Int = -1
 
     // MARK: - UI, Theme, Fog Style, Era Filter & Eraser State
 
@@ -106,7 +161,7 @@ public final class AppViewModel: ObservableObject {
     @Published public private(set) var lastImportReport: ImportReport?
     @Published public var persistenceErrorMessage: String?
 
-    private static let logger = Logger(subsystem: "com.mistoferas.app", category: "Persistence")
+    private nonisolated static let logger = Logger(subsystem: "com.mistoferas.app", category: "Persistence")
     private var cancellables: Set<AnyCancellable> = []
     private var pendingSaveTask: Task<Void, Never>?
     private var medalToastDismissTask: Task<Void, Never>?
@@ -115,11 +170,14 @@ public final class AppViewModel: ObservableObject {
 
     public init(
         persistence: ProgressPersistence = ProgressPersistence(),
+        binaryStore: FogBinaryStore = FogBinaryStore(),
         journeyStore: JourneySwiftDataStore = JourneySwiftDataStore(),
         configuration: FogConfiguration = .default
     ) {
         self.persistence = persistence
+        self.binaryStore = binaryStore
         self.journeyStore = journeyStore
+        self.persistenceWriter = PersistenceWriter(persistence: persistence, binaryStore: binaryStore)
 
         let savedAppearance = UserDefaults.standard.string(forKey: Self.appearanceDefaultsKey)
             .flatMap(AppearanceMode.init(rawValue:)) ?? .dark
@@ -137,44 +195,19 @@ public final class AppViewModel: ObservableObject {
 
         var loadErrorText: String?
         var restored: ExplorerProgress
+        var shouldMigrateLegacyCells = false
         do {
-            restored = try persistence.load() ?? ExplorerProgress(referenceAreaSquareMeters: configuration.referenceAreaSquareMeters)
+            let merged = try persistence.loadMerged(with: binaryStore)
+            restored = merged.progress ?? ExplorerProgress(referenceAreaSquareMeters: configuration.referenceAreaSquareMeters)
+            shouldMigrateLegacyCells = merged.didMigrateLegacyCells
         } catch {
-            Self.logger.error("Failed to load explorer progress JSON: \(error.localizedDescription, privacy: .public)")
+            Self.logger.error("Failed to load explorer progress: \(error.localizedDescription, privacy: .public)")
             let backupFileName = Self.preserveCorruptProgressFile(at: persistence.fileURL)
             restored = ExplorerProgress(referenceAreaSquareMeters: configuration.referenceAreaSquareMeters)
             if let backupFileName {
                 loadErrorText = "讀取既有探索紀錄失敗（\(error.localizedDescription)），已將損毀原檔備份保留為 \(backupFileName)，並以新狀態啟動。"
             } else {
                 loadErrorText = "讀取既有探索紀錄失敗（\(error.localizedDescription)），已暫時以新狀態啟動。"
-            }
-        }
-
-        // Load LZFSE-compressed binary fog cells if available (reconciling highest visit counts)
-        do {
-            if let binaryCells = try FogBinaryStore.load(), !binaryCells.isEmpty {
-                var mergedCells = restored.exploredCells
-                for (key, cell) in binaryCells {
-                    if let existing = mergedCells[key] {
-                        mergedCells[key] = ExploredCell(
-                            key: key,
-                            firstExploredAt: min(existing.firstExploredAt, cell.firstExploredAt),
-                            visitCount: max(existing.visitCount, cell.visitCount),
-                            lastVisitedAt: max(existing.lastVisitedAt, cell.lastVisitedAt)
-                        )
-                    } else {
-                        mergedCells[key] = cell
-                    }
-                }
-                restored.exploredCells = mergedCells
-                restored.exploredAreaSquareMeters = mergedCells.keys.reduce(0.0) { partial, key in
-                    partial + WebMercatorProjection.cellAreaSquareMeters(for: key)
-                }
-            }
-        } catch {
-            Self.logger.error("Failed to load LZFSE binary fog store: \(error.localizedDescription, privacy: .public)")
-            if loadErrorText == nil {
-                loadErrorText = "讀取二進位迷霧檔案時發生錯誤（\(error.localizedDescription)），已回退使用 JSON 紀錄。"
             }
         }
 
@@ -203,17 +236,41 @@ public final class AppViewModel: ObservableObject {
 
         let initialProgress = engine.progress
         self.progress = initialProgress
-        self.exploredTiles = initialProgress.exploredTileKeys
-        self.routeCoordinates = initialProgress.routeHistory.map(\.coordinate)
         self.unlockedLandmarkIDs = Set(initialProgress.unlockedLandmarks.keys)
         self.persistenceErrorMessage = loadErrorText
+
+        self.cachedRegionReport = RegionExplorationSummary.summarize(progress: initialProgress, landmarks: engine.landmarks)
+        self.cachedEraCoverage = RegionExplorationSummary.summarizeEraCoverage(progress: initialProgress, landmarks: engine.landmarks)
+        self.cachedTimelineSummary = HistoricalTimelineSummary.build(from: initialProgress, landmarks: engine.landmarks)
+        self.cachedTopRevisitedHotspots = engine.topRevisitedHotspots(limit: 5)
+        self.cachedTopUpcomingMedals = AchievementEvaluator.topUpcomingMedals(
+            from: engine.medals,
+            progress: initialProgress,
+            landmarks: engine.landmarks,
+            limit: 2
+        )
+        self.lastStatsCellCount = initialProgress.exploredCells.count
+        self.lastStatsUnlockedCount = initialProgress.unlockedLandmarks.count
+        self.lastStatsEarnedMedalsCount = initialProgress.earnedMedals.count
+        self.lastStatsMaxVisitCount = initialProgress.maxVisitCount
+        self.lastStatsVisitCountsHash = initialProgress.landmarkVisitCounts.hashValue
+        self.lastStatsDistanceBucket = Int(initialProgress.totalDistanceMeters / 25.0)
 
         refreshStoredJourneys()
         refreshBinaryFileSize()
         bindServices()
+
+        if shouldMigrateLegacyCells {
+            schedulePersistenceSave()
+        }
     }
 
     // MARK: - Derived Read-Only Properties
+
+    /// Lazily derived tile key set (computed on demand rather than rebuilt on every GPS update).
+    public var exploredTiles: Set<FogTileKey> {
+        progress.exploredTileKeys
+    }
 
     public var landmarks: [HistoricalLandmark] {
         fogEngine.landmarks
@@ -236,16 +293,11 @@ public final class AppViewModel: ObservableObject {
     }
 
     public var topRevisitedHotspots: [RevisitHotspot] {
-        fogEngine.topRevisitedHotspots(limit: 5)
+        cachedTopRevisitedHotspots
     }
 
     public var topUpcomingMedals: [MedalProgressItem] {
-        AchievementEvaluator.topUpcomingMedals(
-            from: medals,
-            progress: progress,
-            landmarks: landmarks,
-            limit: 2
-        )
+        cachedTopUpcomingMedals
     }
 
     public var currentUnlockItem: UnlockCelebrationItem? {
@@ -379,7 +431,7 @@ public final class AppViewModel: ObservableObject {
 
     public func eraseFog(at coordinate: GeoCoordinate) {
         let result = fogEngine.eraseFog(around: coordinate, radiusMeters: eraserRadiusMeters)
-        syncSnapshotFromEngine()
+        syncSnapshotFromEngine(requiresFullFogRefresh: result.erasedCellCount > 0)
         if result.erasedCellCount > 0 || result.erasedRoutePointCount > 0 {
             MistTheme.Haptics.lightTap()
             lastEraseSummary = "已擦除 \(result.erasedCellCount) 格迷霧、\(result.erasedRoutePointCount) 個漂移點"
@@ -390,7 +442,7 @@ public final class AppViewModel: ObservableObject {
     public func undoLastErase() {
         guard fogEngine.undoLastErase() else { return }
         MistTheme.Haptics.mediumImpact()
-        syncSnapshotFromEngine()
+        syncSnapshotFromEngine(requiresFullFogRefresh: true)
         lastEraseSummary = "已復原上一步擦除操作"
         schedulePersistenceSave()
     }
@@ -612,7 +664,7 @@ public final class AppViewModel: ObservableObject {
 
     public func restoreBackupData(_ data: Data, mode: BackupRestoreMode) throws -> BackupRestoreResult {
         let result = try BackupManager.restore(from: data, into: fogEngine, mode: mode)
-        syncSnapshotFromEngine()
+        syncSnapshotFromEngine(requiresFullFogRefresh: true)
         schedulePersistenceSave()
         MistTheme.Haptics.celebration()
         return result
@@ -623,7 +675,7 @@ public final class AppViewModel: ObservableObject {
         if let journeyRecord = report.journeyRecord {
             persistJourneyRecord(journeyRecord)
         }
-        syncSnapshotFromEngine()
+        syncSnapshotFromEngine(requiresFullFogRefresh: true)
         schedulePersistenceSave()
         MistTheme.Haptics.celebration()
 
@@ -676,6 +728,8 @@ public final class AppViewModel: ObservableObject {
 
     public func resetAllProgress() {
         MistTheme.Haptics.mediumImpact()
+        pendingSaveTask?.cancel()
+        pendingSaveTask = nil
         locationService.resetTracking()
         fogEngine.resetAllProgress(explorerName: progress.explorerName)
         unlockQueue.removeAll()
@@ -686,19 +740,28 @@ public final class AppViewModel: ObservableObject {
         lastEraseSummary = nil
         isEraserMode = false
         hidesPreviewRouteForShowcase = false
-        syncSnapshotFromEngine()
+        syncSnapshotFromEngine(requiresFullFogRefresh: true)
         do {
-            try persistence.delete()
-            if FileManager.default.fileExists(atPath: FogBinaryStore.defaultFileURL.path) {
-                try FileManager.default.removeItem(at: FogBinaryStore.defaultFileURL)
-            }
             try journeyStore.deleteAllJourneys()
             refreshStoredJourneys()
-            refreshBinaryFileSize()
             persistenceErrorMessage = nil
         } catch {
-            Self.logger.error("Failed to delete persisted progress: \(error.localizedDescription, privacy: .public)")
-            persistenceErrorMessage = "清除本機存檔時發生錯誤：\(error.localizedDescription)"
+            Self.logger.error("Failed to delete SwiftData journeys: \(error.localizedDescription, privacy: .public)")
+            persistenceErrorMessage = "清除旅程紀錄時發生錯誤：\(error.localizedDescription)"
+        }
+        let writer = persistenceWriter
+        Task.detached(priority: .utility) { [weak self] in
+            do {
+                try await writer.deleteAll()
+                await MainActor.run { [weak self] in
+                    self?.binaryFogFileSizeBytes = 0
+                }
+            } catch {
+                Self.logger.error("Failed to delete persisted progress: \(error.localizedDescription, privacy: .public)")
+                await MainActor.run { [weak self] in
+                    self?.persistenceErrorMessage = "清除本機存檔時發生錯誤：\(error.localizedDescription)"
+                }
+            }
         }
         cameraCommand = .focusPlayer(spanMeters: 1_400)
     }
@@ -720,6 +783,8 @@ public final class AppViewModel: ObservableObject {
         }
         locationService.pauseTracking()
         finalizeAndArchiveLiveJourneyIfNeeded(explicitTitle: "臺北府城古蹟巡禮示範")
+        syncSnapshotFromEngine(requiresFullFogRefresh: true)
+        flushPersistenceNow()
         isFollowingUser = false
         if let northGate = landmarks.first(where: { $0.id == "taipei-north-gate" }) {
             cameraCommand = .flyToLandmark(northGate, spanMeters: 900)
@@ -758,7 +823,7 @@ public final class AppViewModel: ObservableObject {
         }
 
         fogEngine.markTrackBreak()
-        syncSnapshotFromEngine()
+        syncSnapshotFromEngine(requiresFullFogRefresh: true)
 
         // Suppress unlock popups / medal toasts and dashed preview route for clean visual inspection.
         unlockQueue.removeAll()
@@ -813,7 +878,7 @@ public final class AppViewModel: ObservableObject {
                     fogEngine.markTrackBreak()
                     fogEngine.processLocation(northGate.coordinate, timestamp: Date().addingTimeInterval(240))
                     fogEngine.saveNote(for: northGate.id, content: "夕陽下的紅磚承恩門格外莊嚴，沿著延平南路漫步至撫臺街洋樓彷彿穿越百年臺北城！", mood: "🌅 夕陽時刻")
-                    syncSnapshotFromEngine()
+                    syncSnapshotFromEngine(requiresFullFogRefresh: true)
                 }
                 unlockQueue.removeAll()
                 selectedStoryLandmark = northGate
@@ -830,7 +895,7 @@ public final class AppViewModel: ObservableObject {
         }
 
         if arguments.contains("-openEraserDemo") {
-            if exploredTiles.isEmpty {
+            if progress.exploredCells.isEmpty {
                 runShowcaseDemo()
                 unlockQueue.removeAll()
             }
@@ -909,7 +974,7 @@ public final class AppViewModel: ObservableObject {
     }
 
     private func handleRevealResult(_ result: FogRevealResult) {
-        syncSnapshotFromEngine()
+        syncSnapshotFromEngine(incrementalCells: result.updatedCells)
 
         if !result.newlyUnlockedLandmarks.isEmpty {
             enqueueUnlockCelebrations(
@@ -922,7 +987,7 @@ public final class AppViewModel: ObservableObject {
             showMedalToast(firstMedal)
         }
 
-        if !result.newlyClearedCells.isEmpty || !result.newlyUnlockedLandmarks.isEmpty || !result.newlyEarnedMedals.isEmpty {
+        if !result.updatedCells.isEmpty || !result.newlyUnlockedLandmarks.isEmpty || !result.newlyEarnedMedals.isEmpty {
             schedulePersistenceSave()
         }
     }
@@ -943,12 +1008,69 @@ public final class AppViewModel: ObservableObject {
         unlockQueue.append(contentsOf: newItems)
     }
 
-    private func syncSnapshotFromEngine() {
+    private func syncSnapshotFromEngine(
+        incrementalCells: [ExploredCell] = [],
+        requiresFullFogRefresh: Bool = false
+    ) {
         let snapshot = fogEngine.progress
         progress = snapshot
-        exploredTiles = snapshot.exploredTileKeys
-        routeCoordinates = snapshot.routeHistory.map(\.coordinate)
-        unlockedLandmarkIDs = Set(snapshot.unlockedLandmarks.keys)
+
+        let newUnlockedIDs = Set(snapshot.unlockedLandmarks.keys)
+        if newUnlockedIDs != unlockedLandmarkIDs {
+            unlockedLandmarkIDs = newUnlockedIDs
+        }
+
+        if requiresFullFogRefresh {
+            fogIncrementalCells = []
+            fogFullRefreshRevision &+= 1
+        } else if !incrementalCells.isEmpty {
+            fogIncrementalCells = incrementalCells
+            fogIncrementalRevision &+= 1
+        }
+
+        refreshCachedStats(for: snapshot, forceAll: requiresFullFogRefresh)
+    }
+
+    private func refreshCachedStats(for snapshot: ExplorerProgress, forceAll: Bool) {
+        let cellCount = snapshot.exploredCells.count
+        let unlockedCount = snapshot.unlockedLandmarks.count
+        let medalsCount = snapshot.earnedMedals.count
+        let maxVisit = snapshot.maxVisitCount
+        let visitCountsHash = snapshot.landmarkVisitCounts.hashValue
+        let distanceBucket = Int(snapshot.totalDistanceMeters / 25.0)
+
+        let landmarksOrVisitsChanged = forceAll
+            || unlockedCount != lastStatsUnlockedCount
+            || visitCountsHash != lastStatsVisitCountsHash
+
+        let areaOrMedalsChanged = landmarksOrVisitsChanged
+            || cellCount != lastStatsCellCount
+            || medalsCount != lastStatsEarnedMedalsCount
+            || maxVisit != lastStatsMaxVisitCount
+            || distanceBucket != lastStatsDistanceBucket
+
+        if landmarksOrVisitsChanged {
+            cachedEraCoverage = RegionExplorationSummary.summarizeEraCoverage(progress: snapshot, landmarks: landmarks)
+            cachedTimelineSummary = HistoricalTimelineSummary.build(from: snapshot, landmarks: landmarks)
+        }
+
+        if areaOrMedalsChanged {
+            cachedRegionReport = RegionExplorationSummary.summarize(progress: snapshot, landmarks: landmarks)
+            cachedTopRevisitedHotspots = fogEngine.topRevisitedHotspots(limit: 5)
+            cachedTopUpcomingMedals = AchievementEvaluator.topUpcomingMedals(
+                from: medals,
+                progress: snapshot,
+                landmarks: landmarks,
+                limit: 2
+            )
+        }
+
+        lastStatsCellCount = cellCount
+        lastStatsUnlockedCount = unlockedCount
+        lastStatsEarnedMedalsCount = medalsCount
+        lastStatsMaxVisitCount = maxVisit
+        lastStatsVisitCountsHash = visitCountsHash
+        lastStatsDistanceBucket = distanceBucket
     }
 
     private func showMedalToast(_ medal: Medal) {
@@ -997,7 +1119,7 @@ public final class AppViewModel: ObservableObject {
     }
 
     private func refreshBinaryFileSize() {
-        let path = FogBinaryStore.defaultFileURL.path
+        let path = binaryStore.fileURL.path
         if let attrs = try? FileManager.default.attributesOfItem(atPath: path),
            let size = attrs[.size] as? Int {
             binaryFogFileSizeBytes = size
@@ -1006,11 +1128,12 @@ public final class AppViewModel: ObservableObject {
         }
     }
 
-    /// Immediately cancels any pending throttled save and persists the latest progress snapshot.
+    /// Immediately cancels any pending throttled save and persists the latest progress snapshot off-main,
+    /// requesting an iOS background task so background transitions finish writing cleanly.
     public func flushPersistenceNow() {
         pendingSaveTask?.cancel()
         pendingSaveTask = nil
-        persistSnapshot(progress)
+        persistSnapshotOffMain(progress, useBackgroundTask: true)
     }
 
     /// Immediately saves current progress and LZFSE binary fog store, reporting any disk error instead of swallowing it.
@@ -1030,7 +1153,7 @@ public final class AppViewModel: ObservableObject {
             guard let self else { return }
             self.pendingSaveTask = nil
             guard !Task.isCancelled else { return }
-            self.persistSnapshot(self.progress)
+            self.persistSnapshotOffMain(self.progress, useBackgroundTask: false)
         }
     }
 
@@ -1055,17 +1178,69 @@ public final class AppViewModel: ObservableObject {
         }
     }
 
-    private func persistSnapshot(_ snapshotToSave: ExplorerProgress) {
-        do {
-            try persistence.save(snapshotToSave)
-            try FogBinaryStore.save(snapshotToSave.exploredCells)
-            refreshBinaryFileSize()
-            if persistenceErrorMessage != nil {
-                persistenceErrorMessage = nil
+    private func persistSnapshotOffMain(_ snapshotToSave: ExplorerProgress, useBackgroundTask: Bool) {
+        let writer = persistenceWriter
+        #if canImport(UIKit)
+        final class BackgroundTaskHolder: @unchecked Sendable {
+            private let lock = NSLock()
+            var id: UIBackgroundTaskIdentifier = .invalid
+
+            func take() -> UIBackgroundTaskIdentifier {
+                lock.lock()
+                defer { lock.unlock() }
+                let current = id
+                id = .invalid
+                return current
             }
-        } catch {
-            Self.logger.error("Failed to persist explorer progress: \(error.localizedDescription, privacy: .public)")
-            persistenceErrorMessage = "探索進度存檔失敗（可能因儲存空間不足或權限異常）：\(error.localizedDescription)"
+
+            func set(_ newID: UIBackgroundTaskIdentifier) {
+                lock.lock()
+                id = newID
+                lock.unlock()
+            }
+        }
+
+        let taskHolder = BackgroundTaskHolder()
+        if useBackgroundTask {
+            let startedID = UIApplication.shared.beginBackgroundTask(withName: "MistOfEras.FlushPersistence") {
+                let expiredID = taskHolder.take()
+                if expiredID != .invalid {
+                    Task { @MainActor in
+                        UIApplication.shared.endBackgroundTask(expiredID)
+                    }
+                }
+            }
+            taskHolder.set(startedID)
+        }
+        #endif
+
+        Task.detached(priority: .utility) { [weak self] in
+            do {
+                let binarySize = try await writer.write(snapshot: snapshotToSave)
+                await MainActor.run { [weak self] in
+                    self?.binaryFogFileSizeBytes = binarySize
+                    if self?.persistenceErrorMessage != nil {
+                        self?.persistenceErrorMessage = nil
+                    }
+                    #if canImport(UIKit)
+                    let pendingID = taskHolder.take()
+                    if pendingID != .invalid {
+                        UIApplication.shared.endBackgroundTask(pendingID)
+                    }
+                    #endif
+                }
+            } catch {
+                Self.logger.error("Failed to persist explorer progress: \(error.localizedDescription, privacy: .public)")
+                await MainActor.run { [weak self] in
+                    self?.persistenceErrorMessage = "探索進度存檔失敗（可能因儲存空間不足或權限異常）：\(error.localizedDescription)"
+                    #if canImport(UIKit)
+                    let pendingID = taskHolder.take()
+                    if pendingID != .invalid {
+                        UIApplication.shared.endBackgroundTask(pendingID)
+                    }
+                    #endif
+                }
+            }
         }
     }
 }

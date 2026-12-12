@@ -2,6 +2,7 @@ import SwiftUI
 
 /// 古典製圖學羅盤玫瑰向量圖騰（零寫死字級，支援浮水印與緩慢自轉）
 public struct CompassRoseView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var primaryColor: Color = MistTheme.antiqueGold
     var secondaryColor: Color = MistTheme.burnishedBronze
     var showsCardinalLabels: Bool = false
@@ -119,7 +120,7 @@ public struct CompassRoseView: View {
             }
             .opacity(opacity)
             .onAppear {
-                guard isAnimated else { return }
+                guard isAnimated, !reduceMotion else { return }
                 withAnimation(.linear(duration: 38).repeatForever(autoreverses: false)) {
                     rotationDegrees = 360
                 }

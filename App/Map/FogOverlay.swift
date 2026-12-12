@@ -307,9 +307,10 @@ public final class FogOverlay: NSObject, MKOverlay, @unchecked Sendable {
         }
     }
 
-    /// Incrementally inserts or updates explored cells (including `visitCount` upgrades) and returns the padded dirty `MKMapRect`.
+    /// Incrementally inserts or updates explored cells (including `visitCount` upgrades),
+    /// returning the padded dirty `MKMapRect` and optionally refreshing `renderer`.
     @discardableResult
-    public func upsertExploredCells(_ cells: [ExploredCell]) -> MKMapRect? {
+    public func upsertExploredCells(_ cells: [ExploredCell], on renderer: FogOverlayRenderer? = nil) -> MKMapRect? {
         guard !cells.isEmpty else { return nil }
 
         lock.lock()
@@ -331,7 +332,11 @@ public final class FogOverlay: NSObject, MKOverlay, @unchecked Sendable {
         lock.unlock()
 
         guard !dirtyKeys.isEmpty else { return nil }
-        return dirtyMapRect(for: dirtyKeys)
+        let dirtyRect = dirtyMapRect(for: dirtyKeys)
+        if let renderer, let dirtyRect {
+            renderer.setNeedsDisplay(dirtyRect)
+        }
+        return dirtyRect
     }
 
     /// Incrementally adds newly cleared tiles (`visitCount = 1`) and returns the padded dirty `MKMapRect`.
