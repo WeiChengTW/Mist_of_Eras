@@ -113,6 +113,9 @@ public struct ExplorerProgress: Sendable, Codable, Hashable {
     public var landmarkNotes: [String: LandmarkNote]
     public var landmarkVisitCounts: [String: Int]
     public var landmarkLastVisitedAt: [String: Date]
+    public var visitedPlaces: [String: PlaceVisitRecord]
+    public var resolvedGeocodeTiles: Set<String>
+    public var pendingGeocodeTiles: [String: GeoCoordinate]
     public var nextCertificateSequence: Int
     public var lastUpdatedAt: Date
 
@@ -132,6 +135,9 @@ public struct ExplorerProgress: Sendable, Codable, Hashable {
         landmarkNotes: [String: LandmarkNote] = [:],
         landmarkVisitCounts: [String: Int] = [:],
         landmarkLastVisitedAt: [String: Date] = [:],
+        visitedPlaces: [String: PlaceVisitRecord] = [:],
+        resolvedGeocodeTiles: Set<String> = [],
+        pendingGeocodeTiles: [String: GeoCoordinate] = [:],
         nextCertificateSequence: Int = 1,
         lastUpdatedAt: Date = Date()
     ) {
@@ -150,6 +156,9 @@ public struct ExplorerProgress: Sendable, Codable, Hashable {
         self.landmarkNotes = landmarkNotes
         self.landmarkVisitCounts = landmarkVisitCounts
         self.landmarkLastVisitedAt = landmarkLastVisitedAt
+        self.visitedPlaces = visitedPlaces
+        self.resolvedGeocodeTiles = resolvedGeocodeTiles
+        self.pendingGeocodeTiles = pendingGeocodeTiles
         self.nextCertificateSequence = max(1, nextCertificateSequence)
         self.lastUpdatedAt = lastUpdatedAt
     }
@@ -198,6 +207,50 @@ public struct ExplorerProgress: Sendable, Codable, Hashable {
         LandmarkUnlockStage(visitCount: landmarkVisitCount(for: landmarkID))
     }
 
+    public static let taiwan22Cities: [String] = [
+        "臺北市", "新北市", "桃園市", "臺中市", "臺南市", "高雄市",
+        "基隆市", "新竹市", "嘉義市", "新竹縣", "苗栗縣", "彰化縣",
+        "南投縣", "雲林縣", "嘉義縣", "屏東縣", "宜蘭縣", "花蓮縣",
+        "臺東縣", "澎湖縣", "金門縣", "連江縣"
+    ]
+
+    public var visitedCountries: [PlaceVisitRecord] {
+        visitedPlaces.values
+            .filter { $0.level == .country }
+            .sorted { $0.firstVisitedAt < $1.firstVisitedAt }
+    }
+
+    public var visitedCities: [PlaceVisitRecord] {
+        visitedPlaces.values
+            .filter { $0.level == .city }
+            .sorted { $0.firstVisitedAt < $1.firstVisitedAt }
+    }
+
+    public var visitedCountryCount: Int {
+        visitedPlaces.values.filter { $0.level == .country }.count
+    }
+
+    public var visitedCityCount: Int {
+        visitedPlaces.values.filter { $0.level == .city }.count
+    }
+
+    public var taiwanVisitedCityCount: Int {
+        let canonical = Set(Self.taiwan22Cities)
+        return Set(
+            visitedPlaces.values
+                .filter { $0.level == .city && $0.countryCode == "TW" }
+                .map { $0.name.replacingOccurrences(of: "台", with: "臺") }
+                .filter { canonical.contains($0) }
+        ).count
+    }
+
+    public var maxSingleCityVisitDays: Int {
+        visitedPlaces.values
+            .filter { $0.level == .city }
+            .map(\.visitDays)
+            .max() ?? 0
+    }
+
     // MARK: - Codable (encodes exploredCells as a compact array for deterministic JSON)
 
     private enum CodingKeys: String, CodingKey {
@@ -216,6 +269,9 @@ public struct ExplorerProgress: Sendable, Codable, Hashable {
         case landmarkNotes
         case landmarkVisitCounts
         case landmarkLastVisitedAt
+        case visitedPlaces
+        case resolvedGeocodeTiles
+        case pendingGeocodeTiles
         case nextCertificateSequence
         case lastUpdatedAt
     }
@@ -243,6 +299,9 @@ public struct ExplorerProgress: Sendable, Codable, Hashable {
         self.landmarkNotes = try container.decodeIfPresent([String: LandmarkNote].self, forKey: .landmarkNotes) ?? [:]
         self.landmarkVisitCounts = try container.decodeIfPresent([String: Int].self, forKey: .landmarkVisitCounts) ?? [:]
         self.landmarkLastVisitedAt = try container.decodeIfPresent([String: Date].self, forKey: .landmarkLastVisitedAt) ?? [:]
+        self.visitedPlaces = try container.decodeIfPresent([String: PlaceVisitRecord].self, forKey: .visitedPlaces) ?? [:]
+        self.resolvedGeocodeTiles = try container.decodeIfPresent(Set<String>.self, forKey: .resolvedGeocodeTiles) ?? []
+        self.pendingGeocodeTiles = try container.decodeIfPresent([String: GeoCoordinate].self, forKey: .pendingGeocodeTiles) ?? [:]
         self.nextCertificateSequence = max(1, try container.decode(Int.self, forKey: .nextCertificateSequence))
         self.lastUpdatedAt = try container.decode(Date.self, forKey: .lastUpdatedAt)
     }
@@ -269,6 +328,9 @@ public struct ExplorerProgress: Sendable, Codable, Hashable {
         try container.encode(landmarkNotes, forKey: .landmarkNotes)
         try container.encode(landmarkVisitCounts, forKey: .landmarkVisitCounts)
         try container.encode(landmarkLastVisitedAt, forKey: .landmarkLastVisitedAt)
+        try container.encode(visitedPlaces, forKey: .visitedPlaces)
+        try container.encode(Array(resolvedGeocodeTiles).sorted(), forKey: .resolvedGeocodeTiles)
+        try container.encode(pendingGeocodeTiles, forKey: .pendingGeocodeTiles)
         try container.encode(nextCertificateSequence, forKey: .nextCertificateSequence)
         try container.encode(lastUpdatedAt, forKey: .lastUpdatedAt)
     }

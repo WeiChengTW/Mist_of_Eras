@@ -91,6 +91,7 @@ public final class AppViewModel: ObservableObject {
     public let binaryStore: FogBinaryStore
     public let journeyStore: JourneySwiftDataStore
     public let geofenceManager: HeritageGeofenceManager
+    public let placeGeocodingService: PlaceGeocodingService
     public let locationService: LocationTrackingService
 
     private let persistenceWriter: PersistenceWriter
@@ -126,6 +127,7 @@ public final class AppViewModel: ObservableObject {
     private static let appearanceDefaultsKey = "mist_of_eras.appearance_mode"
     private static let themePresetDefaultsKey = "mist_of_eras.theme_preset"
     private static let fogEdgeStyleDefaultsKey = "mist_of_eras.fog_edge_style"
+    private static let activeFormalJourneyStartDefaultsKey = "mist_of_eras.active_formal_journey_started_at"
 
     @Published public var selectedTab: AppTab = .explore
     @Published public var atlasInitialSection: HeritageAtlasView.AtlasSection = .catalog
@@ -172,11 +174,13 @@ public final class AppViewModel: ObservableObject {
         persistence: ProgressPersistence = ProgressPersistence(),
         binaryStore: FogBinaryStore = FogBinaryStore(),
         journeyStore: JourneySwiftDataStore = JourneySwiftDataStore(),
+        placeGeocodingService: PlaceGeocodingService = PlaceGeocodingService(),
         configuration: FogConfiguration = .default
     ) {
         self.persistence = persistence
         self.binaryStore = binaryStore
         self.journeyStore = journeyStore
+        self.placeGeocodingService = placeGeocodingService
         self.persistenceWriter = PersistenceWriter(persistence: persistence, binaryStore: binaryStore)
 
         let savedAppearance = UserDefaults.standard.string(forKey: Self.appearanceDefaultsKey)
@@ -218,6 +222,14 @@ public final class AppViewModel: ObservableObject {
         )
         self.fogEngine = engine
 
+        var shouldSaveAfterStartup = shouldMigrateLegacyCells
+        if !restored.exploredCells.isEmpty || !restored.routeHistory.isEmpty {
+            let backfilledCount = engine.backfillVisitedCountries()
+            if backfilledCount > 0 || !engine.progress.pendingGeocodeTiles.isEmpty {
+                shouldSaveAfterStartup = true
+            }
+        }
+
         let geofence = HeritageGeofenceManager()
         self.geofenceManager = geofence
 
@@ -257,15 +269,25 @@ public final class AppViewModel: ObservableObject {
         self.lastStatsDistanceBucket = Int(initialProgress.totalDistanceMeters / 25.0)
 
         refreshStoredJourneys()
+        archiveUnfinishedFormalJourneyOnLaunchIfNeeded(progress: initialProgress)
         refreshBinaryFileSize()
         bindServices()
 
-        if shouldMigrateLegacyCells {
+        if !initialProgress.pendingGeocodeTiles.isEmpty {
+            placeGeocodingService.enqueuePendingTiles(initialProgress.pendingGeocodeTiles)
+        }
+
+        if shouldSaveAfterStartup {
             schedulePersistenceSave()
         }
     }
 
     // MARK: - Derived Read-Only Properties
+
+    /// Whether the engine is currently running inside an isolated virtual-walk sandbox.
+    public var isInVirtualSandbox: Bool {
+        fogEngine.isInVirtualSandbox
+    }
 
     /// Lazily derived tile key set (computed on demand rather than rebuilt on every GPS update).
     public var exploredTiles: Set<FogTileKey> {
@@ -434,6 +456,15 @@ public final class AppViewModel: ObservableObject {
         syncSnapshotFromEngine(requiresFullFogRefresh: result.erasedCellCount > 0)
         if result.erasedCellCount > 0 || result.erasedRoutePointCount > 0 {
             MistTheme.Haptics.lightTap()
+            if !fogEngine.isInVirtualSandbox && result.erasedRoutePointCount > 0 {
+                do {
+                    if try journeyStore.applyErasure(around: coordinate, radiusMeters: eraserRadiusMeters, landmarks: landmarks) {
+                        refreshStoredJourneys()
+                    }
+                } catch {
+                    Self.logger.error("Failed to synchronize erasure to archived journeys: \(error.localizedDescription, privacy: .public)")
+                }
+            }
             lastEraseSummary = "已擦除 \(result.erasedCellCount) 格迷霧、\(result.erasedRoutePointCount) 個漂移點"
             schedulePersistenceSave()
         }
@@ -486,6 +517,12 @@ public final class AppViewModel: ObservableObject {
             locationService.pauseTracking()
             finalizeAndArchiveLiveJourneyIfNeeded()
         } else {
+            if locationService.trackingMode == .virtual {
+                enterVirtualSandboxIfNeeded()
+            } else {
+                exitVirtualSandboxIfNeeded()
+                markFormalJourneyStarted()
+            }
             fogEngine.beginJourney()
             isFollowingUser = true
             locationService.startTracking()
@@ -493,16 +530,23 @@ public final class AppViewModel: ObservableObject {
     }
 
     public func finalizeAndArchiveLiveJourneyIfNeeded(explicitTitle: String? = nil) {
+        guard !fogEngine.isInVirtualSandbox else { return }
         let source: JourneySource = (locationService.trackingMode == .gps) ? .liveGPS : .virtualWalk
         let defaultTitle = explicitTitle ?? (locationService.trackingMode == .virtual ? locationService.selectedRoute.name : nil)
         if let record = fogEngine.finalizeCurrentJourney(title: defaultTitle, source: source),
            record.routePoints.count >= 2 {
             persistJourneyRecord(record)
         }
+        clearFormalJourneyMarker()
     }
 
     public func setTrackingMode(_ mode: TrackingMode) {
         MistTheme.Haptics.lightTap()
+        if mode == .virtual {
+            enterVirtualSandboxIfNeeded()
+        } else {
+            exitVirtualSandboxIfNeeded()
+        }
         locationService.setTrackingMode(mode)
         if mode == .virtual {
             isFollowingUser = true
@@ -533,11 +577,56 @@ public final class AppViewModel: ObservableObject {
 
     public func startFreeRoam() {
         MistTheme.Haptics.mediumImpact()
+        enterVirtualSandboxIfNeeded()
         fogEngine.beginJourney()
         isFollowingUser = true
         locationService.startFreeRoam(from: locationService.currentCoordinate)
         cameraCommand = .focusPlayer(spanMeters: 650)
         isRoutePickerPresented = false
+    }
+
+    private func enterVirtualSandboxIfNeeded() {
+        guard !fogEngine.isInVirtualSandbox else { return }
+        flushPersistenceNow()
+        fogEngine.enterVirtualSandbox()
+        syncSnapshotFromEngine(requiresFullFogRefresh: true)
+    }
+
+    private func exitVirtualSandboxIfNeeded() {
+        guard fogEngine.isInVirtualSandbox else { return }
+        fogEngine.exitVirtualSandbox()
+        syncSnapshotFromEngine(requiresFullFogRefresh: true)
+    }
+
+    private func markFormalJourneyStarted() {
+        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Self.activeFormalJourneyStartDefaultsKey)
+    }
+
+    private func clearFormalJourneyMarker() {
+        UserDefaults.standard.removeObject(forKey: Self.activeFormalJourneyStartDefaultsKey)
+    }
+
+    private func archiveUnfinishedFormalJourneyOnLaunchIfNeeded(progress: ExplorerProgress) {
+        guard let startedEpoch = UserDefaults.standard.object(forKey: Self.activeFormalJourneyStartDefaultsKey) as? Double else {
+            return
+        }
+        defer { clearFormalJourneyMarker() }
+
+        let markerDate = Date(timeIntervalSince1970: startedEpoch)
+        let latestArchivedEnd = storedJourneys.map(\.endedAt).max() ?? .distantPast
+        let cutoff = max(markerDate.addingTimeInterval(-5), latestArchivedEnd.addingTimeInterval(1))
+        let unarchivedPoints = progress.routeHistory.filter { $0.timestamp >= cutoff }
+        guard unarchivedPoints.count >= 2 else { return }
+
+        let recovered = JourneyAnalyzer.buildJourneyRecord(
+            source: .liveGPS,
+            routePoints: unarchivedPoints,
+            newlyClearedCellCount: 0,
+            landmarks: landmarks,
+            interpolationStepMeters: fogEngine.configuration.interpolationStepMeters,
+            maxSegmentJumpMeters: fogEngine.configuration.maxTrackJumpMeters
+        )
+        persistJourneyRecord(recovered)
     }
 
     public func setSpeedMultiplier(_ multiplier: Double) {
@@ -675,23 +764,40 @@ public final class AppViewModel: ObservableObject {
     }
 
     public func exportBackupJSONData() throws -> Data {
-        try BackupManager.exportData(from: progress)
+        let journeys = (try? journeyStore.fetchAllJourneyRecords()) ?? []
+        return try BackupManager.exportData(from: progress, journeys: journeys)
     }
 
     public func restoreBackupData(_ data: Data, mode: BackupRestoreMode) throws -> BackupRestoreResult {
-        let result = try BackupManager.restore(from: data, into: fogEngine, mode: mode)
+        exitVirtualSandboxIfNeeded()
+        let existingJourneys = (try? journeyStore.fetchAllJourneyRecords()) ?? []
+        let result = try BackupManager.restore(
+            from: data,
+            into: fogEngine,
+            mode: mode,
+            existingJourneys: existingJourneys
+        )
+        try journeyStore.replaceAllJourneys(result.resultingJourneys)
+        refreshStoredJourneys()
         syncSnapshotFromEngine(requiresFullFogRefresh: true)
+        if !progress.pendingGeocodeTiles.isEmpty {
+            placeGeocodingService.enqueuePendingTiles(progress.pendingGeocodeTiles)
+        }
         schedulePersistenceSave()
         MistTheme.Haptics.celebration()
         return result
     }
 
     private func handleImportReport(_ report: ImportReport) {
+        exitVirtualSandboxIfNeeded()
         lastImportReport = report
         if let journeyRecord = report.journeyRecord {
             persistJourneyRecord(journeyRecord)
         }
         syncSnapshotFromEngine(requiresFullFogRefresh: true)
+        if !progress.pendingGeocodeTiles.isEmpty {
+            placeGeocodingService.enqueuePendingTiles(progress.pendingGeocodeTiles)
+        }
         schedulePersistenceSave()
         MistTheme.Haptics.celebration()
 
@@ -746,6 +852,8 @@ public final class AppViewModel: ObservableObject {
         MistTheme.Haptics.mediumImpact()
         pendingSaveTask?.cancel()
         pendingSaveTask = nil
+        clearFormalJourneyMarker()
+        placeGeocodingService.clearPendingQueue()
         locationService.resetTracking()
         fogEngine.resetAllProgress(explorerName: progress.explorerName)
         unlockQueue.removeAll()
@@ -786,6 +894,7 @@ public final class AppViewModel: ObservableObject {
     /// Futai Street Mansion, records elevation gain, and archives a SwiftData journey.
     public func runShowcaseDemo() {
         MistTheme.Haptics.celebration()
+        exitVirtualSandboxIfNeeded()
         fogEngine.beginJourney()
         if locationService.trackingMode != .virtual {
             locationService.setTrackingMode(.virtual)
@@ -811,6 +920,7 @@ public final class AppViewModel: ObservableObject {
     /// `VisitDepthLevel` tiers (1x first visit, 3x familiar, 6x well-trodden, 10x legendary regular)
     /// through the real `FogOfWarEngine` with proper track breaks and >120s revisit cooldowns.
     public func runVisitDepthShowcase() {
+        exitVirtualSandboxIfNeeded()
         let westLon = 121.50945
         let eastLon = 121.51295 // ~353 m West-to-East corridor length at 25.05°N
         let corridorSpecs: [(latitude: Double, passes: Int)] = [
@@ -982,6 +1092,28 @@ public final class AppViewModel: ObservableObject {
             }
             .store(in: &cancellables)
 
+        placeGeocodingService.objectWillChange
+            .sink { [weak self] _ in
+                self?.objectWillChange.send()
+            }
+            .store(in: &cancellables)
+
+        placeGeocodingService.onResolvedPlace = { [weak self] tileKey, countryCode, adminArea, city, coordinate in
+            guard let self, !self.fogEngine.isInVirtualSandbox else { return }
+            let earnedMedals = self.fogEngine.recordResolvedCity(
+                tileKey: tileKey,
+                countryCode: countryCode,
+                adminArea: adminArea,
+                city: city,
+                coordinate: coordinate
+            )
+            self.syncSnapshotFromEngine()
+            if let firstMedal = earnedMedals.first {
+                self.showMedalToast(firstMedal)
+            }
+            self.schedulePersistenceSave()
+        }
+
         locationService.revealPublisher
             .sink { [weak self] result in
                 self?.handleRevealResult(result)
@@ -1007,8 +1139,13 @@ public final class AppViewModel: ObservableObject {
             showMedalToast(firstMedal)
         }
 
-        if !result.updatedCells.isEmpty || !result.newlyUnlockedLandmarks.isEmpty || !result.newlyEarnedMedals.isEmpty {
-            schedulePersistenceSave()
+        if !fogEngine.isInVirtualSandbox {
+            if !progress.pendingGeocodeTiles.isEmpty {
+                placeGeocodingService.enqueuePendingTiles(progress.pendingGeocodeTiles)
+            }
+            if !result.updatedCells.isEmpty || !result.newlyUnlockedLandmarks.isEmpty || !result.newlyEarnedMedals.isEmpty {
+                schedulePersistenceSave()
+            }
         }
     }
 
@@ -1109,20 +1246,7 @@ public final class AppViewModel: ObservableObject {
 
     private func persistJourneyRecord(_ record: JourneyRecord) {
         do {
-            try journeyStore.saveJourney(
-                id: record.id,
-                title: record.title,
-                startedAt: record.startedAt,
-                endedAt: record.endedAt,
-                sourceRawValue: record.source.rawValue,
-                distanceMeters: record.distanceMeters,
-                elevationGainMeters: record.elevationGainMeters,
-                newlyClearedCellCount: record.newlyClearedCellCount,
-                visitedLandmarkIDs: record.visitedLandmarkIDs,
-                eraCounts: record.eraCounts,
-                autoSummary: record.autoSummary,
-                routePoints: record.routePoints
-            )
+            try journeyStore.saveJourneyRecord(record)
             refreshStoredJourneys()
         } catch {
             Self.logger.error("Failed to save SwiftData journey record: \(error.localizedDescription, privacy: .public)")
@@ -1150,7 +1274,9 @@ public final class AppViewModel: ObservableObject {
 
     /// Immediately cancels any pending throttled save and persists the latest progress snapshot off-main,
     /// requesting an iOS background task so background transitions finish writing cleanly.
+    /// Skipped while inside a virtual-walk sandbox so virtual trials never pollute formal progress.
     public func flushPersistenceNow() {
+        guard !fogEngine.isInVirtualSandbox else { return }
         pendingSaveTask?.cancel()
         pendingSaveTask = nil
         persistSnapshotOffMain(progress, useBackgroundTask: true)
@@ -1167,12 +1293,13 @@ public final class AppViewModel: ObservableObject {
 
     /// Throttles persistence saves to at most once every 800ms without endlessly postponing under continuous updates.
     private func schedulePersistenceSave() {
+        guard !fogEngine.isInVirtualSandbox else { return }
         guard pendingSaveTask == nil else { return }
         pendingSaveTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(800))
             guard let self else { return }
             self.pendingSaveTask = nil
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, !self.fogEngine.isInVirtualSandbox else { return }
             self.persistSnapshotOffMain(self.progress, useBackgroundTask: false)
         }
     }

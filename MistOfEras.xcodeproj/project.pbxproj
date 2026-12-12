@@ -8,8 +8,10 @@
 
 /* Begin PBXBuildFile section */
 		5A6D7A44714ECC8EC2BC7E6C /* AchievementEvaluator.swift in Sources */ = {isa = PBXBuildFile; fileRef = B69D01B5A255E4ABA5AF7641 /* AchievementEvaluator.swift */; };
+		8A1B2C3D4E5F6A7B8C9D0E01 /* CountryResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0E11 /* CountryResolver.swift */; };
 		3D807CBC210C17A1AA58C3E6 /* FogOfWarEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84D552DB41918A0FB4259392 /* FogOfWarEngine.swift */; };
 		153B10A06E4F49B5ACEEEF80 /* ProgressPersistence.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE51359B57E4A1282FF7CE0C /* ProgressPersistence.swift */; };
+		8A1B2C3D4E5F6A7B8C9D0E02 /* RecapBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0E12 /* RecapBuilder.swift */; };
 		8B37F32F129A03358E8D96D3 /* BackupManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F962C419C8299C8636550E08 /* BackupManager.swift */; };
 		04C248EA7D6EA987D41C3A1C /* CSVTrackImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE1B793CD7C966F66A960397 /* CSVTrackImporter.swift */; };
 		6D92BE3971E8803727E2F416 /* FogBinaryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D70AC707B29D6A7C7344BACF /* FogBinaryStore.swift */; };
@@ -23,6 +25,7 @@
 		B74584D955549461C7BBD7C6 /* HistoricalLandmark.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B6BF2161B88A0B4D0FCDF85 /* HistoricalLandmark.swift */; };
 		43AE36C36F58727395A48046 /* JourneyRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDE2C40841E6C3CBD5759415 /* JourneyRecord.swift */; };
 		75177509F9B35C50D0F2F0BE /* Medal.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCF79EC256C58AE0289CED9E /* Medal.swift */; };
+		8A1B2C3D4E5F6A7B8C9D0E03 /* PlaceVisitRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0E13 /* PlaceVisitRecord.swift */; };
 		0E1DDBF474333666C4C09FFB /* RegionExplorationSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B99A1D8CFEB9F769A676B65 /* RegionExplorationSummary.swift */; };
 		04017FB799966AC9E7B085DA /* TrackingPowerProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D9D480D8BC45B55C382D428 /* TrackingPowerProfile.swift */; };
 		C4EA4B91E0EBD5CFC0A8DD7D /* VirtualPlayerEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E585D2EA433CC000E61EB47 /* VirtualPlayerEngine.swift */; };
@@ -34,6 +37,7 @@
 		CF013B9FEAF3DA4094222D3D /* FogOverlayRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33635C48F4CDA8CB24BD3498 /* FogOverlayRenderer.swift */; };
 		D253D1556068A6F3E38A36E6 /* HeritageGeofenceManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 454D48ED2D9FA514515F6699 /* HeritageGeofenceManager.swift */; };
 		066EF1E761E0498124E9D746 /* LocationTrackingService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07660ABF02FA57B6C677B98A /* LocationTrackingService.swift */; };
+		8A1B2C3D4E5F6A7B8C9D0E04 /* PlaceGeocodingService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0E14 /* PlaceGeocodingService.swift */; };
 		BD305B238B40CA8C656DDCD2 /* AnimatedMetricText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 429CCA25B57391C747E2D166 /* AnimatedMetricText.swift */; };
 		254ADFAF7734930E345B1841 /* CertificateCanvasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCA15E6E1337C6912B0FD534 /* CertificateCanvasView.swift */; };
 		21623C082E4C082843AA902F /* CinnabarSealView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DFDACDE17C63D3A8DAA552A /* CinnabarSealView.swift */; };
@@ -56,6 +60,7 @@
 		AA845AB7A473833AD9590635 /* ThemeStudioView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7DA6EDFB973E96B7DBBFC23 /* ThemeStudioView.swift */; };
 		9FDAB620A2D6BEF4DC1F9E80 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 27C99B137E486904634496A4 /* Assets.xcassets */; };
 		D3EA653F43B6C2112E4663DE /* landmarks.json in Resources */ = {isa = PBXBuildFile; fileRef = 189AFDBB501046C9BA61CF9D /* landmarks.json */; };
+		8A1B2C3D4E5F6A7B8C9D0E05 /* countries.geojson in Resources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0E15 /* countries.geojson */; };
 		7F1B2C3D4E5F6A7B8C9D0E1F /* NotoSerifCJKtc-SemiBold.otf in Resources */ = {isa = PBXBuildFile; fileRef = 7F1B2C3D4E5F6A7B8C9D0E20 /* NotoSerifCJKtc-SemiBold.otf */; };
 		7F1B2C3D4E5F6A7B8C9D0E24 /* OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 7F1B2C3D4E5F6A7B8C9D0E21 /* OFL.txt */; };
 		DACFDB8BDEFA7939E3C8CFB5 /* libMistCore.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 208F9E97F661308FEBC9C876 /* libMistCore.a */; };
@@ -77,11 +82,14 @@
 		8D9841B33131C2090D59FD63 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = App/Info.plist; sourceTree = SOURCE_ROOT; };
 		27C99B137E486904634496A4 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = App/Assets.xcassets; sourceTree = SOURCE_ROOT; };
 		189AFDBB501046C9BA61CF9D /* landmarks.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = landmarks.json; path = "Sources/MistCore/Resources/landmarks.json"; sourceTree = SOURCE_ROOT; };
+		8A1B2C3D4E5F6A7B8C9D0E15 /* countries.geojson */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = countries.geojson; path = "Sources/MistCore/Resources/countries.geojson"; sourceTree = SOURCE_ROOT; };
 		7F1B2C3D4E5F6A7B8C9D0E20 /* NotoSerifCJKtc-SemiBold.otf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "NotoSerifCJKtc-SemiBold.otf"; path = "App/Resources/Fonts/NotoSerifCJKtc-SemiBold.otf"; sourceTree = SOURCE_ROOT; };
 		7F1B2C3D4E5F6A7B8C9D0E21 /* OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; name = OFL.txt; path = "App/Resources/Fonts/OFL.txt"; sourceTree = SOURCE_ROOT; };
 		B69D01B5A255E4ABA5AF7641 /* AchievementEvaluator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AchievementEvaluator.swift"; path = "Sources/MistCore/Engine/AchievementEvaluator.swift"; sourceTree = SOURCE_ROOT; };
+		8A1B2C3D4E5F6A7B8C9D0E11 /* CountryResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "CountryResolver.swift"; path = "Sources/MistCore/Engine/CountryResolver.swift"; sourceTree = SOURCE_ROOT; };
 		84D552DB41918A0FB4259392 /* FogOfWarEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "FogOfWarEngine.swift"; path = "Sources/MistCore/Engine/FogOfWarEngine.swift"; sourceTree = SOURCE_ROOT; };
 		DE51359B57E4A1282FF7CE0C /* ProgressPersistence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ProgressPersistence.swift"; path = "Sources/MistCore/Engine/ProgressPersistence.swift"; sourceTree = SOURCE_ROOT; };
+		8A1B2C3D4E5F6A7B8C9D0E12 /* RecapBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "RecapBuilder.swift"; path = "Sources/MistCore/Engine/RecapBuilder.swift"; sourceTree = SOURCE_ROOT; };
 		F962C419C8299C8636550E08 /* BackupManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "BackupManager.swift"; path = "Sources/MistCore/IO/BackupManager.swift"; sourceTree = SOURCE_ROOT; };
 		FE1B793CD7C966F66A960397 /* CSVTrackImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "CSVTrackImporter.swift"; path = "Sources/MistCore/IO/CSVTrackImporter.swift"; sourceTree = SOURCE_ROOT; };
 		D70AC707B29D6A7C7344BACF /* FogBinaryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "FogBinaryStore.swift"; path = "Sources/MistCore/IO/FogBinaryStore.swift"; sourceTree = SOURCE_ROOT; };
@@ -95,6 +103,7 @@
 		1B6BF2161B88A0B4D0FCDF85 /* HistoricalLandmark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "HistoricalLandmark.swift"; path = "Sources/MistCore/Models/HistoricalLandmark.swift"; sourceTree = SOURCE_ROOT; };
 		FDE2C40841E6C3CBD5759415 /* JourneyRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "JourneyRecord.swift"; path = "Sources/MistCore/Models/JourneyRecord.swift"; sourceTree = SOURCE_ROOT; };
 		FCF79EC256C58AE0289CED9E /* Medal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "Medal.swift"; path = "Sources/MistCore/Models/Medal.swift"; sourceTree = SOURCE_ROOT; };
+		8A1B2C3D4E5F6A7B8C9D0E13 /* PlaceVisitRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PlaceVisitRecord.swift"; path = "Sources/MistCore/Models/PlaceVisitRecord.swift"; sourceTree = SOURCE_ROOT; };
 		1B99A1D8CFEB9F769A676B65 /* RegionExplorationSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "RegionExplorationSummary.swift"; path = "Sources/MistCore/Models/RegionExplorationSummary.swift"; sourceTree = SOURCE_ROOT; };
 		1D9D480D8BC45B55C382D428 /* TrackingPowerProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "TrackingPowerProfile.swift"; path = "Sources/MistCore/Models/TrackingPowerProfile.swift"; sourceTree = SOURCE_ROOT; };
 		9E585D2EA433CC000E61EB47 /* VirtualPlayerEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "VirtualPlayerEngine.swift"; path = "Sources/MistCore/Simulation/VirtualPlayerEngine.swift"; sourceTree = SOURCE_ROOT; };
@@ -106,6 +115,7 @@
 		33635C48F4CDA8CB24BD3498 /* FogOverlayRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "FogOverlayRenderer.swift"; path = "App/Map/FogOverlayRenderer.swift"; sourceTree = SOURCE_ROOT; };
 		454D48ED2D9FA514515F6699 /* HeritageGeofenceManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "HeritageGeofenceManager.swift"; path = "App/Map/HeritageGeofenceManager.swift"; sourceTree = SOURCE_ROOT; };
 		07660ABF02FA57B6C677B98A /* LocationTrackingService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LocationTrackingService.swift"; path = "App/Map/LocationTrackingService.swift"; sourceTree = SOURCE_ROOT; };
+		8A1B2C3D4E5F6A7B8C9D0E14 /* PlaceGeocodingService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PlaceGeocodingService.swift"; path = "App/Map/PlaceGeocodingService.swift"; sourceTree = SOURCE_ROOT; };
 		429CCA25B57391C747E2D166 /* AnimatedMetricText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AnimatedMetricText.swift"; path = "App/UI/Components/AnimatedMetricText.swift"; sourceTree = SOURCE_ROOT; };
 		BCA15E6E1337C6912B0FD534 /* CertificateCanvasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "CertificateCanvasView.swift"; path = "App/UI/Components/CertificateCanvasView.swift"; sourceTree = SOURCE_ROOT; };
 		1DFDACDE17C63D3A8DAA552A /* CinnabarSealView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "CinnabarSealView.swift"; path = "App/UI/Components/CinnabarSealView.swift"; sourceTree = SOURCE_ROOT; };
@@ -189,8 +199,10 @@
 			isa = PBXGroup;
 			children = (
 				B69D01B5A255E4ABA5AF7641 /* AchievementEvaluator.swift */,
+				8A1B2C3D4E5F6A7B8C9D0E11 /* CountryResolver.swift */,
 				84D552DB41918A0FB4259392 /* FogOfWarEngine.swift */,
 				DE51359B57E4A1282FF7CE0C /* ProgressPersistence.swift */,
+				8A1B2C3D4E5F6A7B8C9D0E12 /* RecapBuilder.swift */,
 			);
 			name = "Engine";
 			sourceTree = "<group>";
@@ -218,6 +230,7 @@
 				1B6BF2161B88A0B4D0FCDF85 /* HistoricalLandmark.swift */,
 				FDE2C40841E6C3CBD5759415 /* JourneyRecord.swift */,
 				FCF79EC256C58AE0289CED9E /* Medal.swift */,
+				8A1B2C3D4E5F6A7B8C9D0E13 /* PlaceVisitRecord.swift */,
 				1B99A1D8CFEB9F769A676B65 /* RegionExplorationSummary.swift */,
 				1D9D480D8BC45B55C382D428 /* TrackingPowerProfile.swift */,
 			);
@@ -237,6 +250,7 @@
 			isa = PBXGroup;
 			children = (
 				189AFDBB501046C9BA61CF9D /* landmarks.json */,
+				8A1B2C3D4E5F6A7B8C9D0E15 /* countries.geojson */,
 			);
 			name = "Resources";
 			sourceTree = "<group>";
@@ -280,6 +294,7 @@
 				33635C48F4CDA8CB24BD3498 /* FogOverlayRenderer.swift */,
 				454D48ED2D9FA514515F6699 /* HeritageGeofenceManager.swift */,
 				07660ABF02FA57B6C677B98A /* LocationTrackingService.swift */,
+				8A1B2C3D4E5F6A7B8C9D0E14 /* PlaceGeocodingService.swift */,
 			);
 			name = "Map";
 			sourceTree = "<group>";
@@ -433,6 +448,7 @@
 			files = (
 				9FDAB620A2D6BEF4DC1F9E80 /* Assets.xcassets in Resources */,
 				D3EA653F43B6C2112E4663DE /* landmarks.json in Resources */,
+				8A1B2C3D4E5F6A7B8C9D0E05 /* countries.geojson in Resources */,
 				7F1B2C3D4E5F6A7B8C9D0E1F /* NotoSerifCJKtc-SemiBold.otf in Resources */,
 				7F1B2C3D4E5F6A7B8C9D0E24 /* OFL.txt in Resources */,
 			);
@@ -446,8 +462,10 @@
 			buildActionMask = 2147483647;
 			files = (
 				5A6D7A44714ECC8EC2BC7E6C /* AchievementEvaluator.swift in Sources */,
+				8A1B2C3D4E5F6A7B8C9D0E01 /* CountryResolver.swift in Sources */,
 				3D807CBC210C17A1AA58C3E6 /* FogOfWarEngine.swift in Sources */,
 				153B10A06E4F49B5ACEEEF80 /* ProgressPersistence.swift in Sources */,
+				8A1B2C3D4E5F6A7B8C9D0E02 /* RecapBuilder.swift in Sources */,
 				8B37F32F129A03358E8D96D3 /* BackupManager.swift in Sources */,
 				04C248EA7D6EA987D41C3A1C /* CSVTrackImporter.swift in Sources */,
 				6D92BE3971E8803727E2F416 /* FogBinaryStore.swift in Sources */,
@@ -461,6 +479,7 @@
 				B74584D955549461C7BBD7C6 /* HistoricalLandmark.swift in Sources */,
 				43AE36C36F58727395A48046 /* JourneyRecord.swift in Sources */,
 				75177509F9B35C50D0F2F0BE /* Medal.swift in Sources */,
+				8A1B2C3D4E5F6A7B8C9D0E03 /* PlaceVisitRecord.swift in Sources */,
 				0E1DDBF474333666C4C09FFB /* RegionExplorationSummary.swift in Sources */,
 				04017FB799966AC9E7B085DA /* TrackingPowerProfile.swift in Sources */,
 				C4EA4B91E0EBD5CFC0A8DD7D /* VirtualPlayerEngine.swift in Sources */,
@@ -479,6 +498,7 @@
 				CF013B9FEAF3DA4094222D3D /* FogOverlayRenderer.swift in Sources */,
 				D253D1556068A6F3E38A36E6 /* HeritageGeofenceManager.swift in Sources */,
 				066EF1E761E0498124E9D746 /* LocationTrackingService.swift in Sources */,
+				8A1B2C3D4E5F6A7B8C9D0E04 /* PlaceGeocodingService.swift in Sources */,
 				BD305B238B40CA8C656DDCD2 /* AnimatedMetricText.swift in Sources */,
 				254ADFAF7734930E345B1841 /* CertificateCanvasView.swift in Sources */,
 				21623C082E4C082843AA902F /* CinnabarSealView.swift in Sources */,

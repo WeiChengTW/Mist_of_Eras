@@ -26,9 +26,10 @@ public struct BackupSummary: Sendable, Codable, Hashable {
     public let certificateCount: Int
     public let wishlistCount: Int
     public let noteCount: Int
+    public let journeyCount: Int
     public let checksum: String
 
-    public init(progress: ExplorerProgress) {
+    public init(progress: ExplorerProgress, journeys: [JourneyRecord]? = nil) {
         self.explorerName = progress.explorerName
         self.exploredCellCount = progress.exploredCellCount
         self.exploredAreaSquareMeters = progress.exploredAreaSquareMeters
@@ -38,7 +39,8 @@ public struct BackupSummary: Sendable, Codable, Hashable {
         self.certificateCount = progress.certificates.count
         self.wishlistCount = progress.wishlistLandmarkIDs.count
         self.noteCount = progress.landmarkNotes.count
-        self.checksum = Self.computeChecksum(for: progress)
+        self.journeyCount = journeys?.count ?? 0
+        self.checksum = Self.computeChecksum(for: progress, journeys: journeys)
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -51,6 +53,7 @@ public struct BackupSummary: Sendable, Codable, Hashable {
         case certificateCount
         case wishlistCount
         case noteCount
+        case journeyCount
         case checksum
     }
 
@@ -65,10 +68,11 @@ public struct BackupSummary: Sendable, Codable, Hashable {
         self.certificateCount = try container.decode(Int.self, forKey: .certificateCount)
         self.wishlistCount = try container.decode(Int.self, forKey: .wishlistCount)
         self.noteCount = try container.decodeIfPresent(Int.self, forKey: .noteCount) ?? 0
+        self.journeyCount = try container.decodeIfPresent(Int.self, forKey: .journeyCount) ?? 0
         self.checksum = try container.decode(String.self, forKey: .checksum)
     }
 
-    static func computeChecksum(for progress: ExplorerProgress) -> String {
+    static func computeChecksum(for progress: ExplorerProgress, journeys: [JourneyRecord]? = nil) -> String {
         // Deterministic FNV-1a 64-bit digest across key counts and canonical metrics.
         var hash: UInt64 = 14_695_981_039_346_656_037
         let prime: UInt64 = 1_099_511_628_211
@@ -91,6 +95,9 @@ public struct BackupSummary: Sendable, Codable, Hashable {
         if !progress.landmarkNotes.isEmpty {
             mix(":notes=\(progress.landmarkNotes.count)")
         }
+        if let journeys, !journeys.isEmpty {
+            mix(":journeys=\(journeys.count)")
+        }
         return String(format: "%016llx", hash)
     }
 }
@@ -104,18 +111,21 @@ public struct BackupArchive: Sendable, Codable, Hashable {
     public let exportedAt: Date
     public let summary: BackupSummary
     public let progress: ExplorerProgress
+    public let journeys: [JourneyRecord]?
 
     public init(
         schemaVersion: Int = BackupArchive.currentSchemaVersion,
         appIdentifier: String = "com.mistoferas.app",
         exportedAt: Date = Date(),
-        progress: ExplorerProgress
+        progress: ExplorerProgress,
+        journeys: [JourneyRecord]? = nil
     ) {
         self.schemaVersion = schemaVersion
         self.appIdentifier = appIdentifier
         self.exportedAt = exportedAt
-        self.summary = BackupSummary(progress: progress)
+        self.summary = BackupSummary(progress: progress, journeys: journeys)
         self.progress = progress
+        self.journeys = journeys
     }
 }
 
@@ -142,6 +152,7 @@ public struct BackupRestoreResult: Sendable, Hashable {
     public let resultingLandmarkCount: Int
     public let resultingMedalCount: Int
     public let resultingCertificateCount: Int
+    public let resultingJourneys: [JourneyRecord]
 
     public init(
         mode: BackupRestoreMode,
@@ -149,7 +160,8 @@ public struct BackupRestoreResult: Sendable, Hashable {
         resultingCellCount: Int,
         resultingLandmarkCount: Int,
         resultingMedalCount: Int,
-        resultingCertificateCount: Int
+        resultingCertificateCount: Int,
+        resultingJourneys: [JourneyRecord] = []
     ) {
         self.mode = mode
         self.archive = archive
@@ -157,6 +169,7 @@ public struct BackupRestoreResult: Sendable, Hashable {
         self.resultingLandmarkCount = resultingLandmarkCount
         self.resultingMedalCount = resultingMedalCount
         self.resultingCertificateCount = resultingCertificateCount
+        self.resultingJourneys = resultingJourneys
     }
 }
 
@@ -165,9 +178,10 @@ public enum BackupManager {
 
     public static func exportData(
         from progress: ExplorerProgress,
+        journeys: [JourneyRecord]? = nil,
         exportedAt: Date = Date()
     ) throws -> Data {
-        let archive = BackupArchive(exportedAt: exportedAt, progress: progress)
+        let archive = BackupArchive(exportedAt: exportedAt, progress: progress, journeys: journeys)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
@@ -176,12 +190,13 @@ public enum BackupManager {
 
     public static func exportToFile(
         _ progress: ExplorerProgress,
+        journeys: [JourneyRecord]? = nil,
         url: URL,
         exportedAt: Date = Date()
     ) throws {
         let directory = url.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let data = try exportData(from: progress, exportedAt: exportedAt)
+        let data = try exportData(from: progress, journeys: journeys, exportedAt: exportedAt)
         try data.write(to: url, options: [.atomic])
     }
 
@@ -193,7 +208,7 @@ public enum BackupManager {
         guard archive.schemaVersion <= BackupArchive.currentSchemaVersion else {
             throw BackupError.unsupportedSchemaVersion(archive.schemaVersion)
         }
-        let expectedChecksum = BackupSummary.computeChecksum(for: archive.progress)
+        let expectedChecksum = BackupSummary.computeChecksum(for: archive.progress, journeys: archive.journeys)
         guard archive.summary.checksum == expectedChecksum else {
             throw BackupError.checksumMismatch
         }
@@ -204,17 +219,21 @@ public enum BackupManager {
     public static func restore(
         from data: Data,
         into engine: FogOfWarEngine,
-        mode: BackupRestoreMode
+        mode: BackupRestoreMode,
+        existingJourneys: [JourneyRecord] = []
     ) throws -> BackupRestoreResult {
         let archive = try decodeArchive(from: data)
         let finalProgress: ExplorerProgress
+        let finalJourneys: [JourneyRecord]
 
         switch mode {
         case .overwrite:
             finalProgress = archive.progress
+            finalJourneys = archive.journeys ?? []
             engine.replaceProgress(finalProgress)
         case .mergeSafely:
             finalProgress = mergeProgress(current: engine.progress, incoming: archive.progress)
+            finalJourneys = mergeJourneys(current: existingJourneys, incoming: archive.journeys ?? [])
             engine.replaceProgress(finalProgress)
         }
 
@@ -224,8 +243,24 @@ public enum BackupManager {
             resultingCellCount: finalProgress.exploredCellCount,
             resultingLandmarkCount: finalProgress.unlockedLandmarks.count,
             resultingMedalCount: finalProgress.earnedMedals.count,
-            resultingCertificateCount: finalProgress.certificates.count
+            resultingCertificateCount: finalProgress.certificates.count,
+            resultingJourneys: finalJourneys
         )
+    }
+
+    /// Merges two journey lists deduplicating by `JourneyRecord.id` and sorting chronologically.
+    public static func mergeJourneys(
+        current: [JourneyRecord],
+        incoming: [JourneyRecord]
+    ) -> [JourneyRecord] {
+        var map: [UUID: JourneyRecord] = [:]
+        for journey in current {
+            map[journey.id] = journey
+        }
+        for journey in incoming where map[journey.id] == nil {
+            map[journey.id] = journey
+        }
+        return map.values.sorted { $0.startedAt < $1.startedAt }
     }
 
     /// Safely merges two `ExplorerProgress` snapshots without losing explored cells,
@@ -340,6 +375,29 @@ public enum BackupManager {
                 mergedLandmarkLastVisited[landmarkID] = date
             }
         }
+        var mergedPlaces = current.visitedPlaces
+        for (placeID, incomingPlace) in incoming.visitedPlaces {
+            if var existing = mergedPlaces[placeID] {
+                existing.firstVisitedAt = min(existing.firstVisitedAt, incomingPlace.firstVisitedAt)
+                if incomingPlace.lastVisitedAt > existing.lastVisitedAt {
+                    existing.lastVisitedAt = incomingPlace.lastVisitedAt
+                    existing.sampleCoordinate = incomingPlace.sampleCoordinate
+                }
+                existing.visitDayKeys.formUnion(incomingPlace.visitDayKeys)
+                existing.visitDays = max(existing.visitDays, incomingPlace.visitDays, existing.visitDayKeys.count)
+                mergedPlaces[placeID] = existing
+            } else {
+                mergedPlaces[placeID] = incomingPlace
+            }
+        }
+        let mergedResolvedTiles = current.resolvedGeocodeTiles.union(incoming.resolvedGeocodeTiles)
+        var mergedPendingTiles = current.pendingGeocodeTiles
+        for (tileKey, coord) in incoming.pendingGeocodeTiles where !mergedResolvedTiles.contains(tileKey) {
+            mergedPendingTiles[tileKey] = coord
+        }
+        for tileKey in mergedResolvedTiles {
+            mergedPendingTiles.removeValue(forKey: tileKey)
+        }
         let nextSeq = max(current.nextCertificateSequence, incoming.nextCertificateSequence, mergedCertificates.count + 1)
 
         return ExplorerProgress(
@@ -358,6 +416,9 @@ public enum BackupManager {
             landmarkNotes: mergedNotes,
             landmarkVisitCounts: mergedLandmarkVisits,
             landmarkLastVisitedAt: mergedLandmarkLastVisited,
+            visitedPlaces: mergedPlaces,
+            resolvedGeocodeTiles: mergedResolvedTiles,
+            pendingGeocodeTiles: mergedPendingTiles,
             nextCertificateSequence: nextSeq,
             lastUpdatedAt: max(current.lastUpdatedAt, incoming.lastUpdatedAt)
         )

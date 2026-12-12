@@ -32,6 +32,7 @@ public struct DataManagementSheet: View {
                     VStack(spacing: Space.xl) {
                         appearanceAndThemeEntryCard
                         geofencingSection
+                        cityGeocodingPrivacySection
                         powerProfileSection
                         datumConversionSection
                         trackImportSection
@@ -276,6 +277,56 @@ public struct DataManagementSheet: View {
                             .font(MistType.caption)
                             .foregroundStyle(palette.secondaryText)
                         Spacer()
+                    }
+                }
+            }
+            .padding(Space.l)
+            .background(flatCardBackground)
+            .overlay(flatCardBorder)
+        }
+    }
+
+    // MARK: - City Reverse-Geocoding Privacy Toggle (Offline Countries Always Recorded)
+
+    private var cityGeocodingPrivacySection: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            sectionTitle("足跡國家與城市辨識（隱私設定）", icon: "globe.asia.australia.fill")
+
+            VStack(alignment: .leading, spacing: Space.m) {
+                Toggle(isOn: Binding(
+                    get: { viewModel.placeGeocodingService.isCityGeocodingEnabled },
+                    set: { viewModel.placeGeocodingService.isCityGeocodingEnabled = $0 }
+                )) {
+                    VStack(alignment: .leading, spacing: Space.xs) {
+                        Text("城市反查定位（傳送座標至 Apple 辨識城市）")
+                            .font(MistType.headline)
+                            .foregroundStyle(palette.primaryText)
+                        Text("走入新區域（約 5 公里粗網格）時每分鐘最多查詢 1 次以辨識縣市。關閉後完全不外送座標，且仍會離線記錄造訪國家。")
+                            .font(MistType.caption)
+                            .foregroundStyle(palette.secondaryText)
+                    }
+                }
+                .tint(palette.accent)
+                .accessibilityIdentifier("settings_city_geocoding_toggle")
+
+                Divider().overlay(palette.subtleBorder)
+
+                HStack(spacing: Space.s) {
+                    Circle()
+                        .fill(viewModel.progress.visitedCountryCount > 0 ? palette.secondaryAccent : palette.mutedText)
+                        .frame(width: 7, height: 7)
+                    Text("已記錄 \(viewModel.progress.visitedCountryCount) 國 · \(viewModel.progress.visitedCityCount) 城")
+                        .font(MistType.metricCompact)
+                        .foregroundStyle(palette.primaryText)
+                    Spacer()
+                    if viewModel.placeGeocodingService.pendingCount > 0 {
+                        Text("待反查 \(viewModel.placeGeocodingService.pendingCount) 格")
+                            .font(MistType.caption)
+                            .foregroundStyle(palette.mutedText)
+                    } else if let lastCity = viewModel.placeGeocodingService.lastResolvedCityName {
+                        Text("最近：\(lastCity)")
+                            .font(MistType.caption)
+                            .foregroundStyle(palette.mutedText)
                     }
                 }
             }
@@ -655,7 +706,7 @@ public struct DataManagementSheet: View {
                         Circle()
                             .fill(palette.secondaryAccent)
                             .frame(width: 7, height: 7)
-                        Text("已完成\(restore.mode.displayName)：現有 \(restore.resultingCellCount) 格迷霧、\(restore.resultingLandmarkCount) 座遺跡、\(restore.resultingCertificateCount) 張獎狀。")
+                        Text("已完成\(restore.mode.displayName)：現有 \(restore.resultingCellCount) 格迷霧、\(restore.resultingLandmarkCount) 座遺跡、\(restore.resultingCertificateCount) 張獎狀、\(restore.resultingJourneys.count) 趟旅程。")
                             .font(MistType.caption)
                             .foregroundStyle(palette.primaryText)
                     }

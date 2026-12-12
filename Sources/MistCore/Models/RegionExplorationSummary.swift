@@ -206,86 +206,43 @@ public struct HistoricalTimelineSummary: Sendable, Hashable {
     }
 }
 
-/// Attributes explored grid cells and landmarks to global, continent, and country buckets.
+/// Attributes explored grid cells and landmarks to global, continent, country, and city buckets
+/// using offline `CountryResolver` polygons instead of overlapping bounding boxes.
 public enum RegionExplorationSummary {
 
-    private struct RegionDescriptor {
-        let name: String
-        let parentContinent: String
-        let bounds: GeoBoundingBox
-        let referenceAreaSquareMeters: Double
-    }
-
-    private static let countryDescriptors: [RegionDescriptor] = [
-        RegionDescriptor(
-            name: "臺灣",
-            parentContinent: "亞洲",
-            bounds: GeoBoundingBox(minLatitude: 21.8, maxLatitude: 25.4, minLongitude: 119.3, maxLongitude: 122.1),
-            referenceAreaSquareMeters: 36_197_000_000.0
-        ),
-        RegionDescriptor(
-            name: "日本",
-            parentContinent: "亞洲",
-            bounds: GeoBoundingBox(minLatitude: 24.0, maxLatitude: 45.6, minLongitude: 122.9, maxLongitude: 153.9),
-            referenceAreaSquareMeters: 377_975_000_000.0
-        ),
-        RegionDescriptor(
-            name: "義大利",
-            parentContinent: "歐洲",
-            bounds: GeoBoundingBox(minLatitude: 36.6, maxLatitude: 47.1, minLongitude: 6.6, maxLongitude: 18.6),
-            referenceAreaSquareMeters: 301_340_000_000.0
-        ),
-        RegionDescriptor(
-            name: "希臘",
-            parentContinent: "歐洲",
-            bounds: GeoBoundingBox(minLatitude: 34.8, maxLatitude: 41.8, minLongitude: 19.3, maxLongitude: 29.7),
-            referenceAreaSquareMeters: 131_957_000_000.0
-        ),
-        RegionDescriptor(
-            name: "秘魯",
-            parentContinent: "南美洲",
-            bounds: GeoBoundingBox(minLatitude: -18.4, maxLatitude: 0.0, minLongitude: -81.4, maxLongitude: -68.6),
-            referenceAreaSquareMeters: 1_285_216_000_000.0
-        ),
-        RegionDescriptor(
-            name: "印度",
-            parentContinent: "亞洲",
-            bounds: GeoBoundingBox(minLatitude: 6.5, maxLatitude: 35.6, minLongitude: 68.1, maxLongitude: 97.4),
-            referenceAreaSquareMeters: 3_287_263_000_000.0
-        ),
-        RegionDescriptor(
-            name: "柬埔寨",
-            parentContinent: "亞洲",
-            bounds: GeoBoundingBox(minLatitude: 10.4, maxLatitude: 14.7, minLongitude: 102.3, maxLongitude: 107.6),
-            referenceAreaSquareMeters: 181_035_000_000.0
-        ),
-        RegionDescriptor(
-            name: "埃及",
-            parentContinent: "非洲",
-            bounds: GeoBoundingBox(minLatitude: 22.0, maxLatitude: 31.7, minLongitude: 24.7, maxLongitude: 36.9),
-            referenceAreaSquareMeters: 1_002_450_000_000.0
-        ),
-        RegionDescriptor(
-            name: "約旦",
-            parentContinent: "亞洲",
-            bounds: GeoBoundingBox(minLatitude: 29.1, maxLatitude: 33.4, minLongitude: 34.9, maxLongitude: 39.3),
-            referenceAreaSquareMeters: 89_342_000_000.0
-        )
+    private static let continentReferenceAreas: [String: Double] = [
+        "亞洲": 44_579_000_000_000.0,
+        "歐洲": 10_180_000_000_000.0,
+        "南美洲": 17_840_000_000_000.0,
+        "北美洲": 24_709_000_000_000.0,
+        "非洲": 30_370_000_000_000.0,
+        "大洋洲": 8_525_989_000_000.0,
+        "南極洲": 14_200_000_000_000.0
     ]
 
-    private static let continentDescriptors: [(name: String, bounds: GeoBoundingBox, areaSquareMeters: Double)] = [
-        ("亞洲", GeoBoundingBox(minLatitude: -11.0, maxLatitude: 77.0, minLongitude: 26.0, maxLongitude: 180.0), 44_579_000_000_000.0),
-        ("歐洲", GeoBoundingBox(minLatitude: 34.5, maxLatitude: 71.5, minLongitude: -25.0, maxLongitude: 60.0), 10_180_000_000_000.0),
-        ("南美洲", GeoBoundingBox(minLatitude: -56.0, maxLatitude: 13.0, minLongitude: -82.0, maxLongitude: -34.0), 17_840_000_000_000.0),
-        ("北美洲", GeoBoundingBox(minLatitude: 7.0, maxLatitude: 83.0, minLongitude: -168.0, maxLongitude: -52.0), 24_709_000_000_000.0),
-        ("非洲", GeoBoundingBox(minLatitude: -35.0, maxLatitude: 37.5, minLongitude: -18.0, maxLongitude: 52.0), 30_370_000_000_000.0),
-        ("大洋洲", GeoBoundingBox(minLatitude: -48.0, maxLatitude: 0.0, minLongitude: 110.0, maxLongitude: 180.0), 8_525_989_000_000.0)
+    private static let countryReferenceAreas: [String: Double] = [
+        "臺灣": 36_197_000_000.0,
+        "台灣": 36_197_000_000.0,
+        "日本": 377_975_000_000.0,
+        "韓國": 100_210_000_000.0,
+        "南韓": 100_210_000_000.0,
+        "義大利": 301_340_000_000.0,
+        "希臘": 131_957_000_000.0,
+        "秘魯": 1_285_216_000_000.0,
+        "印度": 3_287_263_000_000.0,
+        "柬埔寨": 181_035_000_000.0,
+        "埃及": 1_002_450_000_000.0,
+        "約旦": 89_342_000_000.0,
+        "土耳其": 783_562_000_000.0,
+        "肯亞": 580_367_000_000.0,
+        "法國": 551_695_000_000.0
     ]
 
-    /// Computes global, continental, and country exploration statistics for `progress`.
+    /// Computes global, continental, national, and city exploration statistics for `progress`.
     public static func summarize(
         progress: ExplorerProgress,
-        landmarks: [HistoricalLandmark] = LandmarkCatalog.all
+        landmarks: [HistoricalLandmark] = LandmarkCatalog.all,
+        countryResolver: CountryResolver = .shared
     ) -> RegionExplorationReport {
         let totalUnlockedLandmarks = landmarks.filter { progress.unlockedLandmarks[$0.id] != nil }.count
         let global = RegionExplorationStat(
@@ -302,36 +259,64 @@ public enum RegionExplorationSummary {
 
         var countryCellCounts: [String: Int] = [:]
         var countryAreas: [String: Double] = [:]
+        var countryContinents: [String: String] = [:]
         var continentCellCounts: [String: Int] = [:]
         var continentAreas: [String: Double] = [:]
+
+        // Cache coarse 5km cell -> resolved country to avoid repeating polygon checks across adjacent 17m cells.
+        var coarseCache: [String: ResolvedCountry?] = [:]
 
         for cell in progress.exploredCells.values {
             let coord = cell.key.centerCoordinate
             let area = cell.key.groundAreaSquareMeters
+            let coarseKey = CoarsePlaceGrid.tileKey(for: coord)
 
-            let country = classifyCountry(for: coord)
-            let continent: String
-            if let country {
-                countryCellCounts[country.name, default: 0] += 1
-                countryAreas[country.name, default: 0] += area
-                continent = country.parentContinent
+            let resolved: ResolvedCountry?
+            if let cached = coarseCache[coarseKey] {
+                resolved = cached
             } else {
-                continent = classifyContinent(for: coord)
+                let fresh = countryResolver.resolve(coord)
+                coarseCache[coarseKey] = fresh
+                resolved = fresh
             }
 
-            continentCellCounts[continent, default: 0] += 1
-            continentAreas[continent, default: 0] += area
+            if let resolved {
+                let countryName = canonicalCountryName(resolved.localizedName, isoCode: resolved.isoCode)
+                countryCellCounts[countryName, default: 0] += 1
+                countryAreas[countryName, default: 0] += area
+                countryContinents[countryName] = resolved.continent
+
+                continentCellCounts[resolved.continent, default: 0] += 1
+                continentAreas[resolved.continent, default: 0] += area
+            } else {
+                continentCellCounts["海域與未分類", default: 0] += 1
+                continentAreas["海域與未分類", default: 0] += area
+            }
+        }
+
+        // Also include visited countries recorded via `visitedPlaces`.
+        for place in progress.visitedCountries {
+            let name = canonicalCountryName(place.name, isoCode: place.countryCode)
+            if countryCellCounts[name] == nil {
+                countryCellCounts[name] = 0
+                countryAreas[name] = 0
+            }
+            if countryContinents[name] == nil,
+               let resolved = countryResolver.resolve(place.sampleCoordinate) {
+                countryContinents[name] = resolved.continent
+            }
         }
 
         // Build continent list covering all continents represented in landmarks or explored cells.
         let landmarkContinents = Set(landmarks.map(\.continent))
-        let activeContinents = Set(continentCellCounts.keys).union(landmarkContinents)
+        let activeContinents = Set(continentCellCounts.keys)
+            .filter { $0 != "海域與未分類" || (continentCellCounts[$0] ?? 0) > 0 }
+            .union(landmarkContinents)
 
         let continents: [RegionExplorationStat] = activeContinents.map { continentName in
             let continentLandmarks = landmarks.filter { $0.continent == continentName }
             let unlocked = continentLandmarks.filter { progress.unlockedLandmarks[$0.id] != nil }.count
-            let refArea = continentDescriptors.first(where: { $0.name == continentName })?.areaSquareMeters
-                ?? 20_000_000_000_000.0
+            let refArea = continentReferenceAreas[continentName] ?? 20_000_000_000_000.0
 
             return RegionExplorationStat(
                 id: "continent-\(continentName)",
@@ -351,16 +336,15 @@ public enum RegionExplorationSummary {
             return $0.totalLandmarkCount > $1.totalLandmarkCount
         }
 
-        // Build country list covering all countries in catalog or explored cells.
-        let landmarkCountries = Set(landmarks.map(\.country))
+        // Build country list covering all countries in catalog or visited/explored cells.
+        let landmarkCountries = Set(landmarks.map { canonicalCountryName($0.country, isoCode: nil) })
         let activeCountries = Set(countryCellCounts.keys).union(landmarkCountries)
 
         let countries: [RegionExplorationStat] = activeCountries.map { countryName in
-            let countryLandmarks = landmarks.filter { $0.country == countryName }
+            let countryLandmarks = landmarks.filter { canonicalCountryName($0.country, isoCode: nil) == countryName }
             let unlocked = countryLandmarks.filter { progress.unlockedLandmarks[$0.id] != nil }.count
-            let descriptor = countryDescriptors.first { $0.name == countryName }
-            let parent = descriptor?.parentContinent ?? countryLandmarks.first?.continent ?? "全球"
-            let refArea = descriptor?.referenceAreaSquareMeters ?? 300_000_000_000.0
+            let parent = countryContinents[countryName] ?? countryLandmarks.first?.continent ?? "全球"
+            let refArea = countryReferenceAreas[countryName] ?? 300_000_000_000.0
 
             return RegionExplorationStat(
                 id: "country-\(countryName)",
@@ -383,7 +367,7 @@ public enum RegionExplorationSummary {
             return $0.totalLandmarkCount > $1.totalLandmarkCount
         }
 
-        // Build city-level statistics (e.g., 臺北市, 臺南市, 新北市...) using nearest city landmark cluster within 18 km.
+        // Build city-level statistics combining landmark cities and visited cities from PlaceVisitRecord.
         var cityCellCounts: [String: Int] = [:]
         var cityAreas: [String: Double] = [:]
         for cell in progress.exploredCells.values {
@@ -403,11 +387,25 @@ public enum RegionExplorationSummary {
             }
         }
 
-        let uniqueCities = Set(landmarks.map(\.city).filter { !$0.isEmpty })
+        let landmarkCities = Set(landmarks.map(\.city).filter { !$0.isEmpty })
+        let visitedCityNames = Set(progress.visitedCities.map { $0.name.replacingOccurrences(of: "台", with: "臺") })
+        let uniqueCities = landmarkCities.union(visitedCityNames)
+
         let cities: [RegionExplorationStat] = uniqueCities.map { cityName in
             let cityLandmarks = landmarks.filter { $0.city == cityName }
             let unlocked = cityLandmarks.filter { progress.unlockedLandmarks[$0.id] != nil }.count
-            let parentCountry = cityLandmarks.first?.country ?? "臺灣"
+            let visitedPlace = progress.visitedCities.first {
+                $0.name.replacingOccurrences(of: "台", with: "臺") == cityName
+            }
+            let parentCountry: String
+            if let firstLandmark = cityLandmarks.first {
+                parentCountry = canonicalCountryName(firstLandmark.country, isoCode: nil)
+            } else if let visitedPlace {
+                parentCountry = canonicalCountryName(CountryResolver.localizedCountryName(for: visitedPlace.countryCode), isoCode: visitedPlace.countryCode)
+            } else {
+                parentCountry = "臺灣"
+            }
+
             return RegionExplorationStat(
                 id: "city-\(cityName)",
                 scope: .city,
@@ -460,14 +458,10 @@ public enum RegionExplorationSummary {
         )
     }
 
-    private static func classifyCountry(for coordinate: GeoCoordinate) -> RegionDescriptor? {
-        countryDescriptors.first { $0.bounds.contains(coordinate) }
-    }
-
-    private static func classifyContinent(for coordinate: GeoCoordinate) -> String {
-        for descriptor in continentDescriptors where descriptor.bounds.contains(coordinate) {
-            return descriptor.name
+    private static func canonicalCountryName(_ rawName: String, isoCode: String?) -> String {
+        if isoCode?.uppercased() == "TW" || rawName == "台灣" || rawName == "臺灣" {
+            return "臺灣"
         }
-        return "其他地區"
+        return rawName
     }
 }

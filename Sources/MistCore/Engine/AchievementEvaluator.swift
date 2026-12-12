@@ -56,6 +56,14 @@ public enum AchievementEvaluator {
         case .revisitedCellCount(let minVisits, let targetCellCount):
             let matching = progress.exploredCells.values.filter { $0.visitCount >= minVisits }.count
             return matching >= targetCellCount
+        case .visitedCountryCount(let targetCountries):
+            return progress.visitedCountryCount >= targetCountries
+        case .visitedCityCount(let targetCities):
+            return progress.visitedCityCount >= targetCities
+        case .taiwanCitiesCompleted(let targetCount):
+            return progress.taiwanVisitedCityCount >= targetCount
+        case .maxSingleCityVisitDays(let targetDays):
+            return progress.maxSingleCityVisitDays >= targetDays
         }
     }
 
@@ -93,6 +101,14 @@ public enum AchievementEvaluator {
         case .revisitedCellCount(let minVisits, let targetCellCount):
             let matching = progress.exploredCells.values.filter { $0.visitCount >= minVisits }.count
             raw = Double(matching) / Double(max(1, targetCellCount))
+        case .visitedCountryCount(let targetCountries):
+            raw = Double(progress.visitedCountryCount) / Double(max(1, targetCountries))
+        case .visitedCityCount(let targetCities):
+            raw = Double(progress.visitedCityCount) / Double(max(1, targetCities))
+        case .taiwanCitiesCompleted(let targetCount):
+            raw = Double(progress.taiwanVisitedCityCount) / Double(max(1, targetCount))
+        case .maxSingleCityVisitDays(let targetDays):
+            raw = Double(progress.maxSingleCityVisitDays) / Double(max(1, targetDays))
         }
         return min(1.0, max(0.0, raw))
     }
@@ -127,6 +143,14 @@ public enum AchievementEvaluator {
         case .revisitedCellCount(let minVisits, let targetCellCount):
             let matching = progress.exploredCells.values.filter { $0.visitCount >= minVisits }.count
             return "\(min(matching, targetCellCount)) / \(targetCellCount) 格"
+        case .visitedCountryCount(let targetCountries):
+            return "\(min(progress.visitedCountryCount, targetCountries)) / \(targetCountries) 國"
+        case .visitedCityCount(let targetCities):
+            return "\(min(progress.visitedCityCount, targetCities)) / \(targetCities) 城"
+        case .taiwanCitiesCompleted(let targetCount):
+            return "\(min(progress.taiwanVisitedCityCount, targetCount)) / \(targetCount) 縣市"
+        case .maxSingleCityVisitDays(let targetDays):
+            return "\(min(progress.maxSingleCityVisitDays, targetDays)) / \(targetDays) 天"
         }
     }
 

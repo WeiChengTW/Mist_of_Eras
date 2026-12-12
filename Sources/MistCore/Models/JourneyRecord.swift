@@ -31,6 +31,10 @@ public struct JourneyRecord: Sendable, Codable, Hashable, Identifiable {
     public let eraCounts: [HistoricalEra: Int]
     public let autoSummary: String
     public let routePoints: [RoutePoint]
+    /// IANA time zone identifier where this journey occurred (e.g. `"Asia/Taipei"`).
+    public let timeZoneIdentifier: String?
+    /// Active moving duration in seconds (excluding stationary pauses > 5 min).
+    public let activeDurationSeconds: TimeInterval?
 
     public init(
         id: UUID = UUID(),
@@ -44,7 +48,9 @@ public struct JourneyRecord: Sendable, Codable, Hashable, Identifiable {
         visitedLandmarkIDs: [String],
         eraCounts: [HistoricalEra: Int],
         autoSummary: String,
-        routePoints: [RoutePoint]
+        routePoints: [RoutePoint],
+        timeZoneIdentifier: String? = nil,
+        activeDurationSeconds: TimeInterval? = nil
     ) {
         self.id = id
         self.title = title
@@ -58,6 +64,43 @@ public struct JourneyRecord: Sendable, Codable, Hashable, Identifiable {
         self.eraCounts = eraCounts
         self.autoSummary = autoSummary
         self.routePoints = routePoints
+        self.timeZoneIdentifier = timeZoneIdentifier
+        self.activeDurationSeconds = activeDurationSeconds
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case title
+        case startedAt
+        case endedAt
+        case source
+        case distanceMeters
+        case elevationGainMeters
+        case newlyClearedCellCount
+        case visitedLandmarkIDs
+        case eraCounts
+        case autoSummary
+        case routePoints
+        case timeZoneIdentifier
+        case activeDurationSeconds
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try container.decode(UUID.self, forKey: .id)
+        self.title = try container.decode(String.self, forKey: .title)
+        self.startedAt = try container.decode(Date.self, forKey: .startedAt)
+        self.endedAt = try container.decode(Date.self, forKey: .endedAt)
+        self.source = try container.decode(JourneySource.self, forKey: .source)
+        self.distanceMeters = try container.decode(Double.self, forKey: .distanceMeters)
+        self.elevationGainMeters = try container.decode(Double.self, forKey: .elevationGainMeters)
+        self.newlyClearedCellCount = try container.decode(Int.self, forKey: .newlyClearedCellCount)
+        self.visitedLandmarkIDs = try container.decode([String].self, forKey: .visitedLandmarkIDs)
+        self.eraCounts = try container.decode([HistoricalEra: Int].self, forKey: .eraCounts)
+        self.autoSummary = try container.decode(String.self, forKey: .autoSummary)
+        self.routePoints = try container.decode([RoutePoint].self, forKey: .routePoints)
+        self.timeZoneIdentifier = try container.decodeIfPresent(String.self, forKey: .timeZoneIdentifier)
+        self.activeDurationSeconds = try container.decodeIfPresent(TimeInterval.self, forKey: .activeDurationSeconds)
     }
 }
 
@@ -71,13 +114,15 @@ public enum JourneyAnalyzer {
         newlyClearedCellCount: Int,
         landmarks: [HistoricalLandmark] = LandmarkCatalog.all,
         interpolationStepMeters: Double = 15.0,
-        maxSegmentJumpMeters: Double = 5_000.0
+        maxSegmentJumpMeters: Double = 5_000.0,
+        timeZoneIdentifier: String? = TimeZone.current.identifier
     ) -> JourneyRecord {
         let startedAt = routePoints.first?.timestamp ?? Date()
         let endedAt = routePoints.last?.timestamp ?? startedAt
 
         var distanceMeters = 0.0
         var elevationGainMeters = 0.0
+        var activeDurationSeconds = 0.0
         var visitedIDs: [String] = []
         var visitedSet = Set<String>()
 
@@ -96,6 +141,10 @@ public enum JourneyAnalyzer {
 
             if index > 0 && !curr.startsNewSegment {
                 let prev = routePoints[index - 1]
+                let dt = curr.timestamp.timeIntervalSince(prev.timestamp)
+                if dt > 0 && dt <= 300.0 {
+                    activeDurationSeconds += dt
+                }
                 let segDist = prev.coordinate.distance(to: curr.coordinate)
                 if segDist > 0 && segDist <= maxSegmentJumpMeters {
                     distanceMeters += segDist
@@ -147,8 +196,92 @@ public enum JourneyAnalyzer {
             visitedLandmarkIDs: visitedIDs,
             eraCounts: eraCounts,
             autoSummary: summary,
-            routePoints: routePoints
+            routePoints: routePoints,
+            timeZoneIdentifier: timeZoneIdentifier,
+            activeDurationSeconds: activeDurationSeconds > 0 ? activeDurationSeconds : max(0, endedAt.timeIntervalSince(startedAt))
         )
+    }
+
+    /// Synchronizes an eraser stroke across archived journeys, removing points inside `radiusMeters` of `center`,
+    /// splitting disconnected segments, and recalculating each affected journey's distance, climb, and summary.
+    public static func applyErasure(
+        around center: GeoCoordinate,
+        radiusMeters: Double,
+        to journeys: [JourneyRecord],
+        landmarks: [HistoricalLandmark] = LandmarkCatalog.all,
+        maxSegmentJumpMeters: Double = 5_000.0
+    ) -> [JourneyRecord] {
+        let radius = max(10.0, radiusMeters)
+        return journeys.map { journey in
+            let points = journey.routePoints
+            guard !points.isEmpty else { return journey }
+            let removedIndices = Set(points.indices.filter { points[$0].coordinate.distance(to: center) <= radius })
+            guard !removedIndices.isEmpty else { return journey }
+
+            var surviving: [RoutePoint] = []
+            surviving.reserveCapacity(max(0, points.count - removedIndices.count))
+            for idx in points.indices where !removedIndices.contains(idx) {
+                let pt = points[idx]
+                let needsBreak = surviving.isEmpty || pt.startsNewSegment || removedIndices.contains(idx - 1)
+                surviving.append(
+                    RoutePoint(
+                        id: pt.id,
+                        coordinate: pt.coordinate,
+                        timestamp: pt.timestamp,
+                        horizontalAccuracy: pt.horizontalAccuracy,
+                        startsNewSegment: needsBreak,
+                        altitudeMeters: pt.altitudeMeters,
+                        speedMetersPerSecond: pt.speedMetersPerSecond
+                    )
+                )
+            }
+
+            if surviving.isEmpty {
+                return JourneyRecord(
+                    id: journey.id,
+                    title: journey.title,
+                    startedAt: journey.startedAt,
+                    endedAt: journey.endedAt,
+                    source: journey.source,
+                    distanceMeters: 0,
+                    elevationGainMeters: 0,
+                    newlyClearedCellCount: journey.newlyClearedCellCount,
+                    visitedLandmarkIDs: journey.visitedLandmarkIDs,
+                    eraCounts: journey.eraCounts,
+                    autoSummary: "已擦除全部偏移軌跡（0 公尺）。",
+                    routePoints: [],
+                    timeZoneIdentifier: journey.timeZoneIdentifier,
+                    activeDurationSeconds: 0
+                )
+            }
+
+            let rebuilt = buildJourneyRecord(
+                title: journey.title,
+                source: journey.source,
+                routePoints: surviving,
+                newlyClearedCellCount: journey.newlyClearedCellCount,
+                landmarks: landmarks,
+                maxSegmentJumpMeters: maxSegmentJumpMeters,
+                timeZoneIdentifier: journey.timeZoneIdentifier
+            )
+
+            return JourneyRecord(
+                id: journey.id,
+                title: journey.title,
+                startedAt: rebuilt.startedAt,
+                endedAt: rebuilt.endedAt,
+                source: journey.source,
+                distanceMeters: rebuilt.distanceMeters,
+                elevationGainMeters: rebuilt.elevationGainMeters,
+                newlyClearedCellCount: journey.newlyClearedCellCount,
+                visitedLandmarkIDs: rebuilt.visitedLandmarkIDs,
+                eraCounts: rebuilt.eraCounts,
+                autoSummary: rebuilt.autoSummary,
+                routePoints: surviving,
+                timeZoneIdentifier: journey.timeZoneIdentifier,
+                activeDurationSeconds: rebuilt.activeDurationSeconds
+            )
+        }
     }
 
     private static func resolveTitle(

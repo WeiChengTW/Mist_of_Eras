@@ -105,14 +105,18 @@ public enum MedalCondition: Sendable, Codable, Hashable {
     case singleSessionDistanceMeters(Double)
     case maxCellVisitCount(Int)
     case revisitedCellCount(minVisits: Int, cellCount: Int)
+    case visitedCountryCount(Int)
+    case visitedCityCount(Int)
+    case taiwanCitiesCompleted(Int)
+    case maxSingleCityVisitDays(Int)
 
     /// Default category derived from this condition.
     public var defaultCategory: MedalCategory {
         switch self {
-        case .exploredAreaSquareMeters: return .exploration
+        case .exploredAreaSquareMeters, .visitedCountryCount, .visitedCityCount, .taiwanCitiesCompleted: return .exploration
         case .totalDistanceMeters, .singleSessionDistanceMeters: return .distance
         case .unlockedLandmarkCount, .completedEra, .completedRegion: return .landmarks
-        case .maxCellVisitCount, .revisitedCellCount: return .revisit
+        case .maxCellVisitCount, .revisitedCellCount, .maxSingleCityVisitDays: return .revisit
         }
     }
 
@@ -147,6 +151,14 @@ public enum MedalCondition: Sendable, Codable, Hashable {
             return "任一網格重訪次數達 \(targetVisits) 次"
         case .revisitedCellCount(let minVisits, let cellCount):
             return "累計 \(cellCount) 個網格重訪達 \(minVisits) 次以上"
+        case .visitedCountryCount(let targetCountries):
+            return "實地踏足 \(targetCountries) 個國家或地區"
+        case .visitedCityCount(let targetCities):
+            return "實地造訪 \(targetCities) 座城市"
+        case .taiwanCitiesCompleted(let count):
+            return "完成臺灣 \(count) 縣市全境足跡"
+        case .maxSingleCityVisitDays(let targetDays):
+            return "在同一座城市累積造訪達 \(targetDays) 天"
         }
     }
 }
@@ -308,6 +320,76 @@ public enum MedalCatalog {
             condition: .maxCellVisitCount(8),
             iconName: "flame.fill",
             issuedCertificateTitle: "時光重訪達人榮譽狀"
+        ),
+        Medal(
+            id: "medal-countries-5",
+            title: "五國行旅者",
+            subtitle: "足跡跨出五個國家與邊境",
+            description: "在真實地圖上累積踏足 5 個不同國家或地區，於護照頁留下跨國朱印。",
+            tier: .silver,
+            condition: .visitedCountryCount(5),
+            iconName: "globe.asia.australia.fill",
+            issuedCertificateTitle: "五國跨界探索認證狀"
+        ),
+        Medal(
+            id: "medal-countries-10",
+            title: "十國遠航使",
+            subtitle: "行囊裝滿十國風土與古蹟印記",
+            description: "累積造訪 10 個國家或地區，你的足跡護照已橫跨多個文明區域。",
+            tier: .gold,
+            condition: .visitedCountryCount(10),
+            iconName: "airplane.departure",
+            issuedCertificateTitle: "十國遠航探索金印狀"
+        ),
+        Medal(
+            id: "medal-countries-20",
+            title: "二十國大世界行者",
+            subtitle: "橫越二十國疆域的傳奇護照",
+            description: "於全球累積造訪 20 個國家或地區，堪稱現代製圖航海家。",
+            tier: .legendary,
+            condition: .visitedCountryCount(20),
+            iconName: "globe.europe.africa.fill",
+            issuedCertificateTitle: "二十國世界行者傳奇金榜"
+        ),
+        Medal(
+            id: "medal-cities-5",
+            title: "五城散步家",
+            subtitle: "走訪五座城市的街巷風華",
+            description: "在五座城市撥開迷霧並收錄城市印記，體驗各城截然不同的街區脈絡。",
+            tier: .bronze,
+            condition: .visitedCityCount(5),
+            iconName: "building.2.fill",
+            issuedCertificateTitle: "五城街巷行旅證書"
+        ),
+        Medal(
+            id: "medal-cities-15",
+            title: "十五城巡遊者",
+            subtitle: "串聯十五座城市的多元文化記憶",
+            description: "實地踏查 15 座城市，建立跨越山海與城鎮的個人地圖典藏。",
+            tier: .gold,
+            condition: .visitedCityCount(15),
+            iconName: "map.fill",
+            issuedCertificateTitle: "十五城文化巡遊金印狀"
+        ),
+        Medal(
+            id: "medal-taiwan-22-cities",
+            title: "臺灣廿二縣市全制霸",
+            subtitle: "踏遍本島與離島全部二十二個縣市",
+            description: "完成臺灣二十二個縣市的全境實地踏查，點亮全島與澎湖、金門、馬祖的完整拼圖。",
+            tier: .legendary,
+            condition: .taiwanCitiesCompleted(22),
+            iconName: "seal.fill",
+            issuedCertificateTitle: "臺灣二十二縣市全制霸典藏金璽"
+        ),
+        Medal(
+            id: "medal-city-30-days",
+            title: "城市守望三十日",
+            subtitle: "在同一座城市耕耘三十個探索日",
+            description: "於同一座城市累計在 30 個不同日期踏出探索足跡，見證日常街廓的四季變化。",
+            tier: .gold,
+            condition: .maxSingleCityVisitDays(30),
+            iconName: "calendar.badge.clock",
+            issuedCertificateTitle: "城市守望三十日榮譽證書"
         )
     ]
 

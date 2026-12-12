@@ -51,6 +51,7 @@ public final class FogOfWarEngine: @unchecked Sendable {
     private var _hasPushedStrokeSnapshot: Bool = false
     private var _journeyStartRouteIndex: Int = 0
     private var _journeyNewlyClearedCount: Int = 0
+    private var _formalProgressBeforeSandbox: ExplorerProgress?
     private static let maxEraseUndoCount: Int = 20
     public static let maxPlausibleSpeedMetersPerSecond: Double = 70.0
     public let landmarks: [HistoricalLandmark]
@@ -153,6 +154,7 @@ public final class FogOfWarEngine: @unchecked Sendable {
             explorerName: name,
             referenceAreaSquareMeters: configuration.referenceAreaSquareMeters
         )
+        _formalProgressBeforeSandbox = nil
         _pendingTrackBreak = false
         _activeFootprintTiles.removeAll(keepingCapacity: true)
         _activeLandmarkIDs.removeAll(keepingCapacity: true)
@@ -162,6 +164,246 @@ public final class FogOfWarEngine: @unchecked Sendable {
         _journeyStartRouteIndex = 0
         _journeyNewlyClearedCount = 0
         lock.unlock()
+    }
+
+    /// Whether the engine is currently isolated inside a virtual-walk sandbox.
+    public var isInVirtualSandbox: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return _formalProgressBeforeSandbox != nil
+    }
+
+    /// Enters an isolated virtual-walk sandbox without mutating formal exploration progress.
+    public func enterVirtualSandbox(freshProgress: ExplorerProgress? = nil) {
+        lock.lock()
+        if _formalProgressBeforeSandbox == nil {
+            _formalProgressBeforeSandbox = _progress
+        }
+        let formalName = _formalProgressBeforeSandbox?.explorerName ?? _progress.explorerName
+        var sandbox = freshProgress ?? ExplorerProgress(
+            explorerName: formalName,
+            referenceAreaSquareMeters: configuration.referenceAreaSquareMeters
+        )
+        sandbox.referenceAreaSquareMeters = configuration.referenceAreaSquareMeters
+        _progress = sandbox
+        _pendingTrackBreak = false
+        _activeFootprintTiles.removeAll(keepingCapacity: true)
+        _activeLandmarkIDs.removeAll(keepingCapacity: true)
+        _eraseUndoStack.removeAll(keepingCapacity: true)
+        _isInEraseStroke = false
+        _hasPushedStrokeSnapshot = false
+        _journeyStartRouteIndex = _progress.routeHistory.count
+        _journeyNewlyClearedCount = 0
+        lock.unlock()
+    }
+
+    /// Exits the virtual-walk sandbox and restores the formal exploration progress snapshot.
+    @discardableResult
+    public func exitVirtualSandbox() -> Bool {
+        lock.lock()
+        guard let restored = _formalProgressBeforeSandbox else {
+            lock.unlock()
+            return false
+        }
+        _progress = restored
+        _formalProgressBeforeSandbox = nil
+        _pendingTrackBreak = true
+        _activeFootprintTiles.removeAll(keepingCapacity: true)
+        _activeLandmarkIDs.removeAll(keepingCapacity: true)
+        _eraseUndoStack.removeAll(keepingCapacity: true)
+        _isInEraseStroke = false
+        _hasPushedStrokeSnapshot = false
+        _journeyStartRouteIndex = _progress.routeHistory.count
+        _journeyNewlyClearedCount = 0
+        lock.unlock()
+        return true
+    }
+
+    /// Records a reverse-geocoded city/admin result for a 5 km coarse tile into formal progress.
+    @discardableResult
+    public func recordResolvedCity(
+        tileKey: String,
+        countryCode: String?,
+        adminArea: String?,
+        city: String?,
+        coordinate: GeoCoordinate,
+        visitedAt: Date = Date(),
+        timeZone: TimeZone = .current
+    ) -> [Medal] {
+        lock.lock()
+        defer { lock.unlock() }
+        guard _formalProgressBeforeSandbox == nil else {
+            return []
+        }
+
+        _progress.resolvedGeocodeTiles.insert(tileKey)
+        _progress.pendingGeocodeTiles.removeValue(forKey: tileKey)
+
+        let dayKey = PlaceVisitRecord.dayKey(for: visitedAt, timeZone: timeZone)
+        let trimmedISO = countryCode?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        let resolvedOffline = CountryResolver.shared.resolve(coordinate)
+        let iso = (trimmedISO?.isEmpty == false ? trimmedISO : nil) ?? resolvedOffline?.isoCode ?? "XX"
+        let countryRecordID = iso != "XX" ? PlaceVisitRecord.countryID(isoCode: iso) : nil
+
+        if let countryRecordID {
+            upsertPlaceLocked(
+                id: countryRecordID,
+                level: .country,
+                name: canonicalCountryName(for: iso),
+                isoCode: iso,
+                parentID: nil,
+                coordinate: coordinate,
+                timestamp: visitedAt,
+                dayKey: dayKey,
+                timeZone: timeZone
+            )
+        }
+
+        let trimmedAdmin = adminArea?.trimmingCharacters(in: .whitespacesAndNewlines)
+        var adminRecordID: String?
+        if let trimmedAdmin, !trimmedAdmin.isEmpty {
+            let id = PlaceVisitRecord.adminAreaID(isoCode: iso, name: trimmedAdmin)
+            adminRecordID = id
+            upsertPlaceLocked(
+                id: id,
+                level: .adminArea,
+                name: trimmedAdmin,
+                isoCode: iso,
+                parentID: countryRecordID,
+                coordinate: coordinate,
+                timestamp: visitedAt,
+                dayKey: dayKey,
+                timeZone: timeZone
+            )
+        }
+
+        let trimmedCity = city?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let effectiveCity = (trimmedCity?.isEmpty == false ? trimmedCity : nil)
+            ?? (trimmedAdmin?.isEmpty == false ? trimmedAdmin : nil)
+        if let effectiveCity, !effectiveCity.isEmpty {
+            upsertPlaceLocked(
+                id: PlaceVisitRecord.cityID(isoCode: iso, name: effectiveCity),
+                level: .city,
+                name: effectiveCity,
+                isoCode: iso,
+                parentID: adminRecordID ?? countryRecordID,
+                coordinate: coordinate,
+                timestamp: visitedAt,
+                dayKey: dayKey,
+                timeZone: timeZone
+            )
+        }
+
+        let medalEval = AchievementEvaluator.evaluateMedals(
+            into: &_progress,
+            landmarks: landmarks,
+            medals: medals,
+            triggerCoordinate: coordinate,
+            timestamp: visitedAt
+        )
+        _progress.lastUpdatedAt = max(_progress.lastUpdatedAt, visitedAt)
+        return medalEval.medals
+    }
+
+    /// Backfills offline countries and pending 5 km coarse geocode tiles from existing progress history.
+    @discardableResult
+    public func backfillVisitedCountries(
+        countryResolver: CountryResolver = .shared,
+        timeZone: TimeZone = .current
+    ) -> Int {
+        lock.lock()
+        defer { lock.unlock() }
+        guard _formalProgressBeforeSandbox == nil else {
+            return 0
+        }
+
+        let beforeCount = _progress.visitedCountryCount
+        struct SampleBucket {
+            let tileKey: String
+            let coordinate: GeoCoordinate
+            let timestamp: Date
+            let dayKey: String
+        }
+
+        var buckets: [String: SampleBucket] = [:]
+        for point in _progress.routeHistory {
+            let tileKey = CoarsePlaceGrid.tileKey(for: point.coordinate)
+            let dayKey = PlaceVisitRecord.dayKey(for: point.timestamp, timeZone: timeZone)
+            let dedupKey = "\(tileKey)|\(dayKey)"
+            if buckets[dedupKey] == nil {
+                buckets[dedupKey] = SampleBucket(
+                    tileKey: tileKey,
+                    coordinate: point.coordinate,
+                    timestamp: point.timestamp,
+                    dayKey: dayKey
+                )
+            }
+        }
+        for (cellKey, cell) in _progress.exploredCells {
+            let coord = WebMercatorProjection.centerCoordinate(of: cellKey)
+            let tileKey = CoarsePlaceGrid.tileKey(for: coord)
+            let dayKey = PlaceVisitRecord.dayKey(for: cell.lastVisitedAt, timeZone: timeZone)
+            let dedupKey = "\(tileKey)|\(dayKey)"
+            if buckets[dedupKey] == nil {
+                buckets[dedupKey] = SampleBucket(
+                    tileKey: tileKey,
+                    coordinate: coord,
+                    timestamp: cell.lastVisitedAt,
+                    dayKey: dayKey
+                )
+            }
+        }
+
+        var resolvedTilesCache: [String: ResolvedCountry?] = [:]
+        var lastCoord: GeoCoordinate?
+        var latestDate = _progress.lastUpdatedAt
+
+        for bucket in buckets.values {
+            if !_progress.resolvedGeocodeTiles.contains(bucket.tileKey) &&
+                _progress.pendingGeocodeTiles[bucket.tileKey] == nil {
+                _progress.pendingGeocodeTiles[bucket.tileKey] = CoarsePlaceGrid.centerCoordinate(for: bucket.tileKey) ?? bucket.coordinate
+            }
+
+            let resolved: ResolvedCountry?
+            if let cached = resolvedTilesCache[bucket.tileKey] {
+                resolved = cached
+            } else {
+                let fresh = countryResolver.resolve(bucket.coordinate)
+                resolvedTilesCache[bucket.tileKey] = fresh
+                resolved = fresh
+            }
+
+            if let resolved {
+                upsertPlaceLocked(
+                    id: PlaceVisitRecord.countryID(isoCode: resolved.isoCode),
+                    level: .country,
+                    name: resolved.localizedName,
+                    isoCode: resolved.isoCode,
+                    parentID: nil,
+                    coordinate: bucket.coordinate,
+                    timestamp: bucket.timestamp,
+                    dayKey: bucket.dayKey,
+                    timeZone: timeZone
+                )
+            }
+            lastCoord = bucket.coordinate
+            if bucket.timestamp > latestDate {
+                latestDate = bucket.timestamp
+            }
+        }
+
+        if let lastCoord {
+            _ = AchievementEvaluator.evaluateMedals(
+                into: &_progress,
+                landmarks: landmarks,
+                medals: medals,
+                triggerCoordinate: lastCoord,
+                timestamp: latestDate
+            )
+            _progress.lastUpdatedAt = latestDate
+        }
+
+        return max(0, _progress.visitedCountryCount - beforeCount)
     }
 
     /// Starts tracking a fresh live or virtual journey segment for `finalizeCurrentJourney`.
@@ -711,18 +953,20 @@ public final class FogOfWarEngine: @unchecked Sendable {
                 speedMetersPerSecond: speedMetersPerSecond
             )
         )
-        // Compact older breadcrumbs if long sessions exceed 5,000 points, preserving start, segment breaks, and latest points.
+        // Compact only older breadcrumbs strictly before the active journey start when history exceeds 5,000 points.
         if _progress.routeHistory.count > 5_000 {
-            let splitIndex = _progress.routeHistory.count / 2
-            var compacted: [RoutePoint] = []
-            compacted.reserveCapacity(splitIndex / 2 + (_progress.routeHistory.count - splitIndex))
-            for idx in 0..<splitIndex where idx == 0 || idx.isMultiple(of: 2) || _progress.routeHistory[idx].startsNewSegment {
-                compacted.append(_progress.routeHistory[idx])
+            let compactionLimit = min(_journeyStartRouteIndex, _progress.routeHistory.count / 2)
+            if compactionLimit >= 2 {
+                var compacted: [RoutePoint] = []
+                compacted.reserveCapacity(compactionLimit / 2 + (_progress.routeHistory.count - compactionLimit))
+                for idx in 0..<compactionLimit where idx == 0 || idx.isMultiple(of: 2) || _progress.routeHistory[idx].startsNewSegment {
+                    compacted.append(_progress.routeHistory[idx])
+                }
+                let removedCount = compactionLimit - compacted.count
+                compacted.append(contentsOf: _progress.routeHistory[compactionLimit...])
+                _progress.routeHistory = compacted
+                _journeyStartRouteIndex = max(0, _journeyStartRouteIndex - removedCount)
             }
-            let removedCount = splitIndex - compacted.count
-            compacted.append(contentsOf: _progress.routeHistory[splitIndex...])
-            _progress.routeHistory = compacted
-            _journeyStartRouteIndex = max(0, _journeyStartRouteIndex - removedCount)
         }
         _progress.totalDistanceMeters += addedDistance
         _progress.totalElevationGainMeters += addedElevationGain
@@ -814,6 +1058,28 @@ public final class FogOfWarEngine: @unchecked Sendable {
                 .map(\.id)
         )
 
+        if _formalProgressBeforeSandbox == nil {
+            if let resolved = CountryResolver.shared.resolve(coordinate) {
+                let dayKey = PlaceVisitRecord.dayKey(for: timestamp, timeZone: .current)
+                upsertPlaceLocked(
+                    id: PlaceVisitRecord.countryID(isoCode: resolved.isoCode),
+                    level: .country,
+                    name: resolved.localizedName,
+                    isoCode: resolved.isoCode,
+                    parentID: nil,
+                    coordinate: coordinate,
+                    timestamp: timestamp,
+                    dayKey: dayKey,
+                    timeZone: .current
+                )
+            }
+            let coarseTileKey = CoarsePlaceGrid.tileKey(for: coordinate)
+            if !_progress.resolvedGeocodeTiles.contains(coarseTileKey) &&
+                _progress.pendingGeocodeTiles[coarseTileKey] == nil {
+                _progress.pendingGeocodeTiles[coarseTileKey] = CoarsePlaceGrid.centerCoordinate(for: coarseTileKey) ?? coordinate
+            }
+        }
+
         let medalEval = AchievementEvaluator.evaluateMedals(
             into: &_progress,
             landmarks: landmarks,
@@ -874,5 +1140,39 @@ public final class FogOfWarEngine: @unchecked Sendable {
             newlyEarnedMedals: allMedals,
             newlyIssuedCertificates: allCertificates
         )
+    }
+
+    private func upsertPlaceLocked(
+        id: String,
+        level: PlaceLevel,
+        name: String,
+        isoCode: String,
+        parentID: String?,
+        coordinate: GeoCoordinate,
+        timestamp: Date,
+        dayKey: String,
+        timeZone: TimeZone
+    ) {
+        if var existing = _progress.visitedPlaces[id] {
+            existing.recordVisit(at: timestamp, coordinate: coordinate, timeZone: timeZone)
+            _progress.visitedPlaces[id] = existing
+        } else {
+            _progress.visitedPlaces[id] = PlaceVisitRecord(
+                id: id,
+                level: level,
+                countryCode: isoCode,
+                name: name,
+                parentID: parentID,
+                firstVisitedAt: timestamp,
+                lastVisitedAt: timestamp,
+                visitDays: 1,
+                visitDayKeys: [dayKey],
+                sampleCoordinate: coordinate
+            )
+        }
+    }
+
+    private func canonicalCountryName(for isoCode: String) -> String {
+        CountryResolver.localizedCountryName(for: isoCode)
     }
 }
