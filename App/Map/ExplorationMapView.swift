@@ -68,6 +68,35 @@ public struct MapCameraCommand: Equatable, Identifiable, Sendable {
     }
 }
 
+/// Controls how historical landmark pins scale and cluster across zoom levels.
+public enum LandmarkDisplayDensity: String, CaseIterable, Identifiable, Sendable, Codable {
+    /// Featured (14) and unlocked landmarks always remain visible unclustered;
+    /// standard landmarks progressively reveal by viewport zoom and heritage priority.
+    case smart
+    /// Shows only featured (14) and unlocked landmarks with zero standard pin clutter.
+    case featuredAndUnlockedOnly
+    /// Shows all 2,300+ landmarks using native MapKit clustering circles.
+    case allClustered
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .smart: return "智慧分級（預設）"
+        case .featuredAndUnlockedOnly: return "僅精選與已解鎖"
+        case .allClustered: return "全部顯示（含聚合）"
+        }
+    }
+
+    public var subtitle: String {
+        switch self {
+        case .smart: return "精選與已解鎖常駐顯示，其餘依放大倍率漸進呈現"
+        case .featuredAndUnlockedOnly: return "僅顯示 14 座精選古蹟與已解鎖徽章，版面最純淨"
+        case .allClustered: return "以圓形聚合數字顯示全台 2,300+ 座古蹟密度"
+        }
+    }
+}
+
 /// Interactive `MKMapView` wrapper rendering the Web Mercator fog-of-war overlay,
 /// stippled/feathered fog edges, visit-depth heat, exploration trail, pulsing explorer beacon,
 /// historical landmark medallions, era timeline atmosphere filtering, and GPS drift eraser mode.
@@ -93,6 +122,7 @@ public struct ExplorationMapView: UIViewRepresentable {
     public let mapStyle: MapAppearanceStyle
     public let historicalMapLayer: HistoricalMapLayer
     public let historicalMapOpacity: Double
+    public let landmarkDensity: LandmarkDisplayDensity
     public let themePalette: MapThemePalette
     public let selectedEraFilter: HistoricalEra?
     public let isEraserMode: Bool
@@ -121,6 +151,7 @@ public struct ExplorationMapView: UIViewRepresentable {
         mapStyle: MapAppearanceStyle = .darkMuted,
         historicalMapLayer: HistoricalMapLayer = .modern,
         historicalMapOpacity: Double = 0.85,
+        landmarkDensity: LandmarkDisplayDensity = .smart,
         fogColor: UIColor? = nil,
         trailColor: UIColor? = nil,
         visitHeatTintColor: UIColor? = nil,
@@ -152,6 +183,7 @@ public struct ExplorationMapView: UIViewRepresentable {
         self.mapStyle = mapStyle
         self.historicalMapLayer = historicalMapLayer
         self.historicalMapOpacity = min(1.0, max(0.0, historicalMapOpacity))
+        self.landmarkDensity = landmarkDensity
 
         var resolvedPalette = themePalette
         if let fogColor { resolvedPalette.fogColor = fogColor }
@@ -196,6 +228,7 @@ public struct ExplorationMapView: UIViewRepresentable {
         mapStyle: MapAppearanceStyle = .darkMuted,
         historicalMapLayer: HistoricalMapLayer = .modern,
         historicalMapOpacity: Double = 0.85,
+        landmarkDensity: LandmarkDisplayDensity = .smart,
         fogColor: UIColor? = nil,
         trailColor: UIColor? = nil,
         visitHeatTintColor: UIColor? = nil,
@@ -230,6 +263,7 @@ public struct ExplorationMapView: UIViewRepresentable {
             mapStyle: mapStyle,
             historicalMapLayer: historicalMapLayer,
             historicalMapOpacity: historicalMapOpacity,
+            landmarkDensity: landmarkDensity,
             fogColor: fogColor,
             trailColor: trailColor,
             visitHeatTintColor: visitHeatTintColor,
@@ -318,6 +352,7 @@ public struct ExplorationMapView: UIViewRepresentable {
             unlockedIDs: unlockedLandmarkIDs,
             palette: themePalette,
             eraFilter: selectedEraFilter,
+            density: landmarkDensity,
             on: mapView
         )
         context.coordinator.syncTrails(
@@ -392,6 +427,7 @@ public struct ExplorationMapView: UIViewRepresentable {
             unlockedIDs: unlockedLandmarkIDs,
             palette: themePalette,
             eraFilter: selectedEraFilter,
+            density: landmarkDensity,
             forceRefresh: paletteChanged || eraChanged,
             on: mapView
         )
@@ -504,10 +540,14 @@ public struct ExplorationMapView: UIViewRepresentable {
         private var lastPreviewRouteID: String?
 
         private var landmarkAnnotations: [String: LandmarkAnnotation] = [:]
+        private var spatialIndex: LandmarkSpatialIndex = LandmarkSpatialIndex(landmarks: [])
+        private var featuredLandmarks: [HistoricalLandmark] = []
         private var lastLandmarkCount: Int = -1
         private var lastLandmarkFirstID: String?
         private var lastLandmarkLastID: String?
         private var lastUnlockedIDs: Set<String> = []
+        private var lastDensity: LandmarkDisplayDensity = .smart
+        private var viewportRefreshTask: Task<Void, Never>?
 
         private var playerAnnotation: PlayerLocationAnnotation?
         private var lastFollowCoordinate: GeoCoordinate?
@@ -932,13 +972,14 @@ public struct ExplorationMapView: UIViewRepresentable {
             }
         }
 
-        // MARK: - Landmark Annotations Sync (Incremental Diff + Native Clustering)
+        // MARK: - Landmark Annotations Sync (Smart Zoom LOD + Incremental Diff)
 
         func syncLandmarks(
             _ landmarks: [HistoricalLandmark],
             unlockedIDs: Set<String>,
             palette: MapThemePalette,
             eraFilter: HistoricalEra?,
+            density: LandmarkDisplayDensity,
             forceRefresh: Bool = false,
             on mapView: MKMapView
         ) {
@@ -950,86 +991,226 @@ public struct ExplorationMapView: UIViewRepresentable {
                 lastLandmarkCount = landmarks.count
                 lastLandmarkFirstID = landmarks.first?.id
                 lastLandmarkLastID = landmarks.last?.id
+                spatialIndex = LandmarkSpatialIndex.resolved(for: landmarks)
+                featuredLandmarks = landmarks.filter { $0.contentTier == .featured }
+            }
 
-                if landmarkAnnotations.isEmpty && !landmarks.isEmpty {
-                    var toAdd: [LandmarkAnnotation] = []
-                    toAdd.reserveCapacity(landmarks.count)
-                    for landmark in landmarks {
-                        let isUnlocked = unlockedIDs.contains(landmark.id)
-                        let annotation = LandmarkAnnotation(landmark: landmark, isUnlocked: isUnlocked)
-                        landmarkAnnotations[landmark.id] = annotation
-                        toAdd.append(annotation)
+            let densityChanged = density != lastDensity
+            if densityChanged {
+                lastDensity = density
+            }
+
+            let needsViewportSetRecompute = catalogChanged || densityChanged || (unlockedIDs != lastUnlockedIDs) || forceRefresh
+            if needsViewportSetRecompute {
+                applyDesiredLandmarkAnnotations(
+                    on: mapView,
+                    unlockedIDs: unlockedIDs,
+                    palette: palette,
+                    eraFilter: eraFilter,
+                    density: density,
+                    forceVisualRefresh: forceRefresh || densityChanged
+                )
+            }
+        }
+
+        private func refreshSmartViewportAnnotations(on mapView: MKMapView) {
+            guard lastDensity == .smart else { return }
+            applyDesiredLandmarkAnnotations(
+                on: mapView,
+                unlockedIDs: lastUnlockedIDs,
+                palette: lastThemePalette,
+                eraFilter: lastEraFilter,
+                density: .smart,
+                forceVisualRefresh: false
+            )
+        }
+
+        private func applyDesiredLandmarkAnnotations(
+            on mapView: MKMapView,
+            unlockedIDs: Set<String>,
+            palette: MapThemePalette,
+            eraFilter: HistoricalEra?,
+            density: LandmarkDisplayDensity,
+            forceVisualRefresh: Bool
+        ) {
+            let desiredLandmarks = computeDesiredLandmarks(
+                on: mapView,
+                unlockedIDs: unlockedIDs,
+                density: density,
+                eraFilter: eraFilter
+            )
+            let allowClustering = (density == .allClustered)
+            let desiredByID = Dictionary(uniqueKeysWithValues: desiredLandmarks.map { ($0.id, $0) })
+
+            var toRemove: [LandmarkAnnotation] = []
+            for (id, existing) in landmarkAnnotations where desiredByID[id] == nil {
+                toRemove.append(existing)
+                landmarkAnnotations.removeValue(forKey: id)
+            }
+            if !toRemove.isEmpty {
+                mapView.removeAnnotations(toRemove)
+            }
+
+            var toAdd: [LandmarkAnnotation] = []
+            let previousUnlocked = lastUnlockedIDs
+
+            for landmark in desiredLandmarks {
+                let nowUnlocked = unlockedIDs.contains(landmark.id)
+                if let existing = landmarkAnnotations[landmark.id] {
+                    let wasUnlocked = existing.isUnlocked
+                    let newlyUnlocked = !wasUnlocked && nowUnlocked
+                    let clusteringChanged = existing.allowsClustering != allowClustering
+                    existing.isUnlocked = nowUnlocked
+                    existing.allowsClustering = allowClustering
+
+                    if newlyUnlocked || (wasUnlocked != nowUnlocked) || clusteringChanged || forceVisualRefresh {
+                        if let view = mapView.view(for: existing) as? LandmarkAnnotationView {
+                            view.configure(
+                                with: landmark,
+                                isUnlocked: nowUnlocked,
+                                allowsClustering: allowClustering,
+                                palette: palette,
+                                eraFilter: eraFilter,
+                                animated: newlyUnlocked
+                            )
+                        } else if newlyUnlocked || clusteringChanged {
+                            mapView.removeAnnotation(existing)
+                            mapView.addAnnotation(existing)
+                        }
                     }
-                    lastUnlockedIDs = unlockedIDs
-                    mapView.addAnnotations(toAdd)
-                    return
-                }
-
-                let desiredByID = Dictionary(uniqueKeysWithValues: landmarks.map { ($0.id, $0) })
-                var toRemove: [LandmarkAnnotation] = []
-                for (id, existing) in landmarkAnnotations where desiredByID[id] == nil {
-                    toRemove.append(existing)
-                    landmarkAnnotations.removeValue(forKey: id)
-                }
-                if !toRemove.isEmpty {
-                    mapView.removeAnnotations(toRemove)
-                }
-
-                var toAdd: [LandmarkAnnotation] = []
-                for landmark in landmarks where landmarkAnnotations[landmark.id] == nil {
-                    let isUnlocked = unlockedIDs.contains(landmark.id)
-                    let annotation = LandmarkAnnotation(landmark: landmark, isUnlocked: isUnlocked)
+                } else {
+                    let annotation = LandmarkAnnotation(
+                        landmark: landmark,
+                        isUnlocked: nowUnlocked,
+                        allowsClustering: allowClustering
+                    )
                     landmarkAnnotations[landmark.id] = annotation
                     toAdd.append(annotation)
                 }
-                if !toAdd.isEmpty {
-                    mapView.addAnnotations(toAdd)
-                }
             }
 
-            if unlockedIDs != lastUnlockedIDs {
-                let changedIDs = unlockedIDs.symmetricDifference(lastUnlockedIDs)
-                for id in changedIDs {
-                    guard let annotation = landmarkAnnotations[id] else { continue }
-                    let nowUnlocked = unlockedIDs.contains(id)
-                    let newlyUnlocked = !annotation.isUnlocked && nowUnlocked
-                    annotation.isUnlocked = nowUnlocked
-                    if let view = mapView.view(for: annotation) as? LandmarkAnnotationView {
-                        view.configure(
-                            with: annotation.landmark,
-                            isUnlocked: nowUnlocked,
-                            palette: palette,
-                            eraFilter: eraFilter,
-                            animated: newlyUnlocked
-                        )
-                    } else if newlyUnlocked {
-                        // Pop newly unlocked landmark out of any active cluster immediately.
-                        mapView.removeAnnotation(annotation)
-                        mapView.addAnnotation(annotation)
-                    }
-                }
-                lastUnlockedIDs = unlockedIDs
+            if !toAdd.isEmpty {
+                mapView.addAnnotations(toAdd)
             }
 
-            if forceRefresh {
-                // Only update instantiated/visible views; offscreen pins configure lazily on dequeue.
+            if forceVisualRefresh && allowClustering {
                 let visibleSet = mapView.annotations(in: mapView.visibleMapRect)
                 for case let annotation as MKAnnotation in visibleSet {
-                    if let landmarkAnnotation = annotation as? LandmarkAnnotation,
-                       let view = mapView.view(for: landmarkAnnotation) as? LandmarkAnnotationView {
-                        view.configure(
-                            with: landmarkAnnotation.landmark,
-                            isUnlocked: landmarkAnnotation.isUnlocked,
-                            palette: palette,
-                            eraFilter: eraFilter,
-                            animated: false
-                        )
-                    } else if let cluster = annotation as? MKClusterAnnotation,
-                              let view = mapView.view(for: cluster) as? LandmarkClusterAnnotationView {
+                    if let cluster = annotation as? MKClusterAnnotation,
+                       let view = mapView.view(for: cluster) as? LandmarkClusterAnnotationView {
                         view.configure(with: cluster, palette: palette)
                     }
                 }
             }
+
+            _ = previousUnlocked
+            lastUnlockedIDs = unlockedIDs
+        }
+
+        private func computeDesiredLandmarks(
+            on mapView: MKMapView,
+            unlockedIDs: Set<String>,
+            density: LandmarkDisplayDensity,
+            eraFilter: HistoricalEra?
+        ) -> [HistoricalLandmark] {
+            if density == .allClustered {
+                return spatialIndex.landmarks
+            }
+
+            // Always include all 14 featured landmarks and all unlocked landmarks (never clustered).
+            var result: [HistoricalLandmark] = []
+            var seenIDs: Set<String> = []
+            result.reserveCapacity(featuredLandmarks.count + unlockedIDs.count + 64)
+
+            for landmark in featuredLandmarks where seenIDs.insert(landmark.id).inserted {
+                result.append(landmark)
+            }
+            for id in unlockedIDs where !seenIDs.contains(id) {
+                if let landmark = spatialIndex.landmark(id: id) {
+                    seenIDs.insert(id)
+                    result.append(landmark)
+                }
+            }
+
+            guard density == .smart else {
+                return result
+            }
+
+            let region = mapView.region
+            let latDelta = region.span.latitudeDelta
+            let lonDelta = region.span.longitudeDelta
+            guard latDelta > 0, latDelta <= 0.08 else {
+                // Far zoom (> ~9 km): keep screen clean with only featured & unlocked landmarks.
+                return result
+            }
+
+            let center = region.center.geoCoordinate
+            let cosLat = max(0.05, cos(center.latitude * .pi / 180.0))
+            let halfH = latDelta * 111_000.0 * 0.58
+            let halfW = lonDelta * 111_000.0 * cosLat * 0.58
+            let searchRadiusMeters = min(18_000.0, max(1_000.0, hypot(halfH, halfW)))
+
+            let minLat = region.center.latitude - latDelta * 0.58
+            let maxLat = region.center.latitude + latDelta * 0.58
+            let minLon = region.center.longitude - lonDelta * 0.58
+            let maxLon = region.center.longitude + lonDelta * 0.58
+
+            let candidates = spatialIndex.candidates(near: center, radiusMeters: searchRadiusMeters).filter { landmark in
+                guard !seenIDs.contains(landmark.id) else { return false }
+                let lat = landmark.coordinate.latitude
+                let lon = landmark.coordinate.longitude
+                return lat >= minLat && lat <= maxLat && lon >= minLon && lon <= maxLon
+            }
+
+            let sorted = candidates.sorted { lhs, rhs in
+                if let eraFilter {
+                    let lMatch = lhs.era == eraFilter
+                    let rMatch = rhs.era == eraFilter
+                    if lMatch != rMatch { return lMatch }
+                }
+                let lRank = Self.heritageCategoryRank(lhs)
+                let rRank = Self.heritageCategoryRank(rhs)
+                if lRank != rRank { return lRank > rRank }
+                return lhs.id < rhs.id
+            }
+
+            let isMediumZoom = latDelta > 0.02
+            let maxStandardPins = isMediumZoom ? 18 : 65
+            let minSpacingDeg = isMediumZoom ? (latDelta * 0.13) : 0.00032
+            let minSpacingSq = minSpacingDeg * minSpacingDeg
+
+            var acceptedCoords: [GeoCoordinate] = []
+            acceptedCoords.reserveCapacity(maxStandardPins)
+
+            for candidate in sorted {
+                if acceptedCoords.count >= maxStandardPins {
+                    break
+                }
+                let coord = candidate.coordinate
+                let tooClose = acceptedCoords.contains { existing in
+                    let dLat = coord.latitude - existing.latitude
+                    let dLon = (coord.longitude - existing.longitude) * cosLat
+                    return (dLat * dLat + dLon * dLon) < minSpacingSq
+                }
+                if !tooClose {
+                    seenIDs.insert(candidate.id)
+                    acceptedCoords.append(coord)
+                    result.append(candidate)
+                }
+            }
+
+            return result
+        }
+
+        private static func heritageCategoryRank(_ landmark: HistoricalLandmark) -> Int {
+            guard let category = landmark.category else { return 1 }
+            if category.contains("國定") || category.contains("世界") {
+                return 3
+            }
+            if category.contains("古蹟") {
+                return 2
+            }
+            return 1
         }
 
         // MARK: - Player Beacon Sync
@@ -1196,6 +1377,7 @@ public struct ExplorationMapView: UIViewRepresentable {
                 view.configure(
                     with: landmarkAnnotation.landmark,
                     isUnlocked: landmarkAnnotation.isUnlocked,
+                    allowsClustering: landmarkAnnotation.allowsClustering,
                     palette: lastThemePalette,
                     eraFilter: lastEraFilter,
                     animated: false
@@ -1237,6 +1419,15 @@ public struct ExplorationMapView: UIViewRepresentable {
                     radiusMeters: parent.eraserRadiusMeters,
                     at: lastEraserTouchPoint
                 )
+            }
+
+            if lastDensity == .smart {
+                viewportRefreshTask?.cancel()
+                viewportRefreshTask = Task { @MainActor [weak self, weak mapView] in
+                    try? await Task.sleep(for: .milliseconds(120))
+                    guard !Task.isCancelled, let self, let mapView else { return }
+                    self.refreshSmartViewportAnnotations(on: mapView)
+                }
             }
         }
 
@@ -1426,6 +1617,7 @@ private final class PlayerPulseAnnotationView: MKAnnotationView {
 private final class LandmarkAnnotation: NSObject, MKAnnotation {
     let landmark: HistoricalLandmark
     var isUnlocked: Bool
+    var allowsClustering: Bool
 
     var coordinate: CLLocationCoordinate2D {
         landmark.coordinate.clLocationCoordinate
@@ -1435,9 +1627,10 @@ private final class LandmarkAnnotation: NSObject, MKAnnotation {
         landmark.name
     }
 
-    init(landmark: HistoricalLandmark, isUnlocked: Bool) {
+    init(landmark: HistoricalLandmark, isUnlocked: Bool, allowsClustering: Bool) {
         self.landmark = landmark
         self.isUnlocked = isUnlocked
+        self.allowsClustering = allowsClustering
         super.init()
     }
 }
@@ -1493,11 +1686,15 @@ private final class LandmarkAnnotationView: MKAnnotationView {
     func configure(
         with landmark: HistoricalLandmark,
         isUnlocked: Bool,
+        allowsClustering: Bool,
         palette: MapThemePalette,
         eraFilter: HistoricalEra?,
         animated: Bool
     ) {
         let eraAccent = UIColor(mistHex: landmark.era.accentHex)
+        let clusterID: String? = allowsClustering
+            ? ((eraFilter == nil || landmark.era == eraFilter) ? Self.clusterIdentifier : Self.dimmedClusterIdentifier)
+            : nil
 
         if isUnlocked {
             let accent = (eraFilter == landmark.era ? eraAccent : nil) ?? palette.unlockedLandmarkAccentColor
@@ -1523,9 +1720,7 @@ private final class LandmarkAnnotationView: MKAnnotationView {
             titlePill.backgroundColor = palette.pillBackgroundColor
             titlePill.isHidden = false
             displayPriority = .required
-            clusteringIdentifier = (eraFilter == nil || landmark.era == eraFilter)
-                ? Self.clusterIdentifier
-                : Self.dimmedClusterIdentifier
+            clusteringIdentifier = clusterID
             zPriority = .max
         } else {
             let border = (eraFilter == landmark.era ? eraAccent : nil) ?? palette.lockedLandmarkBorderColor
@@ -1550,10 +1745,8 @@ private final class LandmarkAnnotationView: MKAnnotationView {
             titlePill.textColor = palette.pillTextColor.withAlphaComponent(0.85)
             titlePill.backgroundColor = palette.pillBackgroundColor.withAlphaComponent(0.82)
             titlePill.isHidden = !showPill
-            displayPriority = landmark.contentTier == .featured ? .defaultHigh : .defaultLow
-            clusteringIdentifier = (eraFilter == nil || landmark.era == eraFilter)
-                ? Self.clusterIdentifier
-                : Self.dimmedClusterIdentifier
+            displayPriority = landmark.contentTier == .featured ? .required : .defaultLow
+            clusteringIdentifier = landmark.contentTier == .featured ? nil : clusterID
             zPriority = .defaultUnselected
         }
 

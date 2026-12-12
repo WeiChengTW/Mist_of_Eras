@@ -33,6 +33,7 @@ public struct DataManagementSheet: View {
                     VStack(spacing: Space.xl) {
                         appearanceAndThemeEntryCard
                         languageSection
+                        simulationModeSection
                         geofencingSection
                         cityGeocodingPrivacySection
                         audioGuideSection
@@ -230,6 +231,53 @@ public struct DataManagementSheet: View {
                     Text(L10n.fmt("目前顯示語言：%@（即時切換，免重開）", lang: lang, lang.displayName(in: lang)))
                         .font(MistType.caption)
                         .foregroundStyle(palette.secondaryText)
+                    Spacer()
+                }
+            }
+            .padding(Space.l)
+            .background(flatCardBackground)
+            .overlay(flatCardBorder)
+        }
+    }
+
+    // MARK: - Settings-Gated Simulation Mode (Virtual Joystick & Speed Sandbox)
+
+    private var simulationModeSection: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            sectionTitle(L10n.tr("模擬探索模式", lang: lang), icon: "gamecontroller.fill")
+
+            VStack(alignment: .leading, spacing: Space.m) {
+                Toggle(isOn: Binding(
+                    get: { viewModel.isSimulationModeEnabled },
+                    set: { viewModel.setSimulationModeEnabled($0) }
+                )) {
+                    VStack(alignment: .leading, spacing: Space.xs) {
+                        Text(L10n.tr("模擬探索模式（虛擬搖桿）", lang: lang))
+                            .font(MistType.headline)
+                            .foregroundStyle(palette.primaryText)
+                        Text(L10n.tr("開啟後可於探索地圖使用方向搖桿與速度面板自由漫遊；全程採沙盒隔離，不會污染真實 GPS 足跡與旅程紀錄。", lang: lang))
+                            .font(MistType.caption)
+                            .foregroundStyle(palette.secondaryText)
+                    }
+                }
+                .tint(palette.accent)
+                .accessibilityIdentifier("settings_simulation_mode_toggle")
+
+                Divider().overlay(palette.subtleBorder)
+
+                HStack(spacing: Space.s) {
+                    Circle()
+                        .fill(viewModel.isSimulationModeEnabled ? palette.accent : palette.mutedText)
+                        .frame(width: 7, height: 7)
+                    if viewModel.isSimulationModeEnabled {
+                        Text(L10n.fmt("模擬沙盒已開啟 · 目前速度 %d km/h（返回地圖即可搖桿移動）", lang: lang, Int(viewModel.locationService.virtualTargetSpeedKmh.rounded())))
+                            .font(MistType.caption)
+                            .foregroundStyle(palette.primaryText)
+                    } else {
+                        Text(L10n.tr("預設關閉 · 使用真實 GPS 記錄正式探索足跡", lang: lang))
+                            .font(MistType.caption)
+                            .foregroundStyle(palette.mutedText)
+                    }
                     Spacer()
                 }
             }

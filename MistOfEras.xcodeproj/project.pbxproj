@@ -54,6 +54,7 @@
 		D5957DD99BB38A6E378B46BC /* CompassRoseView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19F02A57BBEFD546413758E9 /* CompassRoseView.swift */; };
 		DEFC29931AA8F0F85D24BC8A /* GoldenParticlesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6216A171E0D844F5B386655A /* GoldenParticlesView.swift */; };
 		61AF639F9364A640BA3B0CE8 /* MedalMedallionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F7F442F9609194E4849C967 /* MedalMedallionView.swift */; };
+		8A1B2C3D4E5F6A7B8C9D0F06 /* VirtualJoystickView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0F16 /* VirtualJoystickView.swift */; };
 		E9F2FCFB4BC5EC296D640537 /* JourneySwiftDataStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD7DAD1F8A864F023F06839F /* JourneySwiftDataStore.swift */; };
 		8A1B2C3D4E5F6A7B8C9D0E0A /* CloudSyncManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0E1A /* CloudSyncManager.swift */; };
 		8A1B2C3D4E5F6A7B8C9D0E0B /* StorySpeechService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0E1B /* StorySpeechService.swift */; };
@@ -153,6 +154,7 @@
 		19F02A57BBEFD546413758E9 /* CompassRoseView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "CompassRoseView.swift"; path = "App/UI/Components/CompassRoseView.swift"; sourceTree = SOURCE_ROOT; };
 		6216A171E0D844F5B386655A /* GoldenParticlesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "GoldenParticlesView.swift"; path = "App/UI/Components/GoldenParticlesView.swift"; sourceTree = SOURCE_ROOT; };
 		8F7F442F9609194E4849C967 /* MedalMedallionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MedalMedallionView.swift"; path = "App/UI/Components/MedalMedallionView.swift"; sourceTree = SOURCE_ROOT; };
+		8A1B2C3D4E5F6A7B8C9D0F16 /* VirtualJoystickView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "VirtualJoystickView.swift"; path = "App/UI/Components/VirtualJoystickView.swift"; sourceTree = SOURCE_ROOT; };
 		BD7DAD1F8A864F023F06839F /* JourneySwiftDataStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "JourneySwiftDataStore.swift"; path = "App/UI/Persistence/JourneySwiftDataStore.swift"; sourceTree = SOURCE_ROOT; };
 		8A1B2C3D4E5F6A7B8C9D0E1A /* CloudSyncManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "CloudSyncManager.swift"; path = "App/UI/Persistence/CloudSyncManager.swift"; sourceTree = SOURCE_ROOT; };
 		8A1B2C3D4E5F6A7B8C9D0E1B /* StorySpeechService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "StorySpeechService.swift"; path = "App/UI/Services/StorySpeechService.swift"; sourceTree = SOURCE_ROOT; };
@@ -379,6 +381,7 @@
 				19F02A57BBEFD546413758E9 /* CompassRoseView.swift */,
 				6216A171E0D844F5B386655A /* GoldenParticlesView.swift */,
 				8F7F442F9609194E4849C967 /* MedalMedallionView.swift */,
+				8A1B2C3D4E5F6A7B8C9D0F16 /* VirtualJoystickView.swift */,
 			);
 			name = "Components";
 			sourceTree = "<group>";
@@ -591,6 +594,7 @@
 				D5957DD99BB38A6E378B46BC /* CompassRoseView.swift in Sources */,
 				DEFC29931AA8F0F85D24BC8A /* GoldenParticlesView.swift in Sources */,
 				61AF639F9364A640BA3B0CE8 /* MedalMedallionView.swift in Sources */,
+				8A1B2C3D4E5F6A7B8C9D0F06 /* VirtualJoystickView.swift in Sources */,
 				E9F2FCFB4BC5EC296D640537 /* JourneySwiftDataStore.swift in Sources */,
 				8A1B2C3D4E5F6A7B8C9D0E0A /* CloudSyncManager.swift in Sources */,
 				8A1B2C3D4E5F6A7B8C9D0E0B /* StorySpeechService.swift in Sources */,

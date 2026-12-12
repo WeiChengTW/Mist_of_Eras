@@ -14,6 +14,41 @@ public enum VirtualPlayerMode: String, Sendable, Codable, Hashable {
     case freeRoam
 }
 
+/// Curated speed presets for joystick simulation (safely below the 70 m/s teleport guard).
+public enum VirtualSpeedPreset: String, Sendable, Codable, Hashable, CaseIterable, Identifiable {
+    case walk
+    case jog
+    case bike
+    case drive
+    case express
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .walk: return "散步"
+        case .jog: return "慢跑"
+        case .bike: return "單車"
+        case .drive: return "車行"
+        case .express: return "快速"
+        }
+    }
+
+    public var kilometersPerHour: Double {
+        switch self {
+        case .walk: return 4.0
+        case .jog: return 9.0
+        case .bike: return 20.0
+        case .drive: return 60.0
+        case .express: return 120.0
+        }
+    }
+
+    public var metersPerSecond: Double {
+        kilometersPerHour / 3.6
+    }
+}
+
 /// Immutable status snapshot of the virtual explorer for UI HUD binding.
 public struct VirtualPlayerSnapshot: Sendable, Hashable {
     public let state: VirtualPlayerState
@@ -31,6 +66,8 @@ public struct VirtualPlayerSnapshot: Sendable, Hashable {
     public let waypointIndex: Int
     public let currentAltitudeMeters: Double
     public let currentSpeedMetersPerSecond: Double
+    public let targetSpeedKilometersPerHour: Double
+    public let joystickThrottle: Double
 
     public init(
         state: VirtualPlayerState,
@@ -47,7 +84,9 @@ public struct VirtualPlayerSnapshot: Sendable, Hashable {
         routeProgress: Double,
         waypointIndex: Int,
         currentAltitudeMeters: Double = 12.0,
-        currentSpeedMetersPerSecond: Double = 0.0
+        currentSpeedMetersPerSecond: Double = 0.0,
+        targetSpeedKilometersPerHour: Double = 5.04,
+        joystickThrottle: Double = 0.0
     ) {
         self.state = state
         self.mode = mode
@@ -64,6 +103,8 @@ public struct VirtualPlayerSnapshot: Sendable, Hashable {
         self.waypointIndex = waypointIndex
         self.currentAltitudeMeters = currentAltitudeMeters
         self.currentSpeedMetersPerSecond = currentSpeedMetersPerSecond
+        self.targetSpeedKilometersPerHour = targetSpeedKilometersPerHour
+        self.joystickThrottle = joystickThrottle
     }
 }
 
@@ -85,6 +126,9 @@ public final class VirtualPlayerEngine: @unchecked Sendable {
     private var _totalRouteDistance: Double = 0
     private var _freeRoamElapsedSeconds: Double = 0
     private var _currentAltitudeMeters: Double = 12.0
+    private var _joystickThrottle: Double = 0.0
+    private var _isJoystickControlled: Bool = false
+    private static let joystickDeadzone: Double = 0.08
 
     public init(
         initialRoute: VirtualRoute = VirtualRouteCatalog.taipeiHeritageExpress,
@@ -93,7 +137,7 @@ public final class VirtualPlayerEngine: @unchecked Sendable {
     ) {
         self._selectedRoute = initialRoute
         self._currentCoordinate = initialRoute.waypoints.first ?? GeoCoordinate(latitude: 25.04765, longitude: 121.51115)
-        self._baseMetersPerSecond = max(0.3, baseMetersPerSecond)
+        self._baseMetersPerSecond = max(0.25, baseMetersPerSecond)
         self._speedMultiplier = min(20.0, max(0.5, speedMultiplier))
         self._totalRouteDistance = initialRoute.totalDistanceMeters
         self._currentAltitudeMeters = initialRoute.waypointAltitudesMeters?.first ?? 12.0
@@ -106,6 +150,20 @@ public final class VirtualPlayerEngine: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return makeSnapshotLocked()
+    }
+
+    /// Current normalized joystick throttle in `[0, 1]` (values below `0.08` snap to `0`).
+    public var joystickThrottle: Double {
+        lock.lock()
+        defer { lock.unlock() }
+        return _joystickThrottle
+    }
+
+    /// Whether the engine is currently driven by directional joystick controls.
+    public var isJoystickControlled: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return _isJoystickControlled
     }
 
     public var speedMultiplier: Double {
@@ -129,7 +187,7 @@ public final class VirtualPlayerEngine: @unchecked Sendable {
         }
         set {
             lock.lock()
-            _baseMetersPerSecond = max(0.3, newValue)
+            _baseMetersPerSecond = max(0.25, newValue)
             lock.unlock()
         }
     }
@@ -138,6 +196,8 @@ public final class VirtualPlayerEngine: @unchecked Sendable {
     public func selectRoute(_ route: VirtualRoute) {
         lock.lock()
         _mode = .guidedRoute
+        _isJoystickControlled = false
+        _joystickThrottle = 0
         _selectedRoute = route
         _state = .idle
         _waypointIndex = 0
@@ -167,11 +227,12 @@ public final class VirtualPlayerEngine: @unchecked Sendable {
     ) {
         lock.lock()
         _mode = .freeRoam
+        _isJoystickControlled = false
+        _joystickThrottle = 0
         if let coordinate {
             _currentCoordinate = coordinate
         }
-        _headingDegrees = ((headingDegrees.truncatingRemainder(dividingBy: 360.0)) + 360.0)
-            .truncatingRemainder(dividingBy: 360.0)
+        _headingDegrees = Self.normalizedBearing(headingDegrees)
         _distanceWalkedOnRoute = 0
         _totalRouteDistance = 0
         _freeRoamElapsedSeconds = 0
@@ -179,11 +240,49 @@ public final class VirtualPlayerEngine: @unchecked Sendable {
         lock.unlock()
     }
 
+    /// Switches into directional joystick roam standing still (`throttle = 0`) at `coordinate`.
+    public func startJoystickRoam(
+        from coordinate: GeoCoordinate,
+        speedKilometersPerHour: Double = 9.0
+    ) {
+        lock.lock()
+        _mode = .freeRoam
+        _isJoystickControlled = true
+        _joystickThrottle = 0
+        _currentCoordinate = coordinate
+        _distanceWalkedOnRoute = 0
+        _totalRouteDistance = 0
+        _freeRoamElapsedSeconds = 0
+        setTargetSpeedLocked(speedKilometersPerHour)
+        _state = .playing
+        lock.unlock()
+    }
+
+    /// Updates joystick bearing `[0, 360)` and normalized throttle `[0, 1]` (below `0.08` deadzone stops movement).
+    public func setJoystickInput(headingDegrees: Double, throttle: Double) {
+        lock.lock()
+        _mode = .freeRoam
+        _isJoystickControlled = true
+        let clampedThrottle = min(1.0, max(0.0, throttle))
+        _joystickThrottle = clampedThrottle < Self.joystickDeadzone ? 0.0 : clampedThrottle
+        _headingDegrees = Self.normalizedBearing(headingDegrees)
+        if _joystickThrottle > 0 && _state != .playing {
+            _state = .playing
+        }
+        lock.unlock()
+    }
+
+    /// Sets the target movement speed in km/h (`1.0...120.0 km/h`, safely under the 70 m/s teleport guard).
+    public func setTargetSpeedKilometersPerHour(_ kmh: Double) {
+        lock.lock()
+        setTargetSpeedLocked(kmh)
+        lock.unlock()
+    }
+
     /// Updates free-roam heading in degrees `[0, 360)`.
     public func setFreeRoamHeading(_ degrees: Double) {
         lock.lock()
-        _headingDegrees = ((degrees.truncatingRemainder(dividingBy: 360.0)) + 360.0)
-            .truncatingRemainder(dividingBy: 360.0)
+        _headingDegrees = Self.normalizedBearing(degrees)
         lock.unlock()
     }
 
@@ -241,7 +340,11 @@ public final class VirtualPlayerEngine: @unchecked Sendable {
         defer { lock.unlock() }
 
         guard _state == .playing else { return nil }
-        let stepMeters = _baseMetersPerSecond * _speedMultiplier * deltaTime
+        if _isJoystickControlled && _joystickThrottle <= 0 {
+            return nil
+        }
+        let throttleFactor = _isJoystickControlled ? _joystickThrottle : 1.0
+        let stepMeters = _baseMetersPerSecond * _speedMultiplier * throttleFactor * deltaTime
 
         switch _mode {
         case .guidedRoute:
@@ -366,14 +469,26 @@ public final class VirtualPlayerEngine: @unchecked Sendable {
 
     private func advanceFreeRoamLocked(byMeters stepMeters: Double, deltaTime: TimeInterval) -> GeoCoordinate {
         _freeRoamElapsedSeconds += deltaTime
-        // Gentle sinusoidal wandering (+/- 8 degrees/sec) so free roam explores organically.
-        let gentleDrift = sin(_freeRoamElapsedSeconds * 0.35) * 6.0 * deltaTime
-        _headingDegrees = ((_headingDegrees + gentleDrift).truncatingRemainder(dividingBy: 360.0) + 360.0)
-            .truncatingRemainder(dividingBy: 360.0)
+        if !_isJoystickControlled {
+            // Gentle sinusoidal wandering (+/- 6 degrees/sec) so classic free roam explores organically.
+            let gentleDrift = sin(_freeRoamElapsedSeconds * 0.35) * 6.0 * deltaTime
+            _headingDegrees = Self.normalizedBearing(_headingDegrees + gentleDrift)
+        }
         _currentCoordinate = _currentCoordinate.moved(byMeters: stepMeters, bearingDegrees: _headingDegrees)
         _distanceWalkedOnRoute += stepMeters
         _currentAltitudeMeters = 12.0 + 4.5 * sin(_distanceWalkedOnRoute / 180.0)
         return _currentCoordinate
+    }
+
+    private func setTargetSpeedLocked(_ kmh: Double) {
+        let clampedKmh = min(120.0, max(1.0, kmh))
+        _baseMetersPerSecond = clampedKmh / 3.6
+        _speedMultiplier = 1.0
+    }
+
+    private static func normalizedBearing(_ degrees: Double) -> Double {
+        ((degrees.truncatingRemainder(dividingBy: 360.0)) + 360.0)
+            .truncatingRemainder(dividingBy: 360.0)
     }
 
     private func makeSnapshotLocked() -> VirtualPlayerSnapshot {
@@ -383,24 +498,35 @@ public final class VirtualPlayerEngine: @unchecked Sendable {
         } else {
             progress = 0
         }
-        let activeSpeed = (_state == .playing) ? (_baseMetersPerSecond * _speedMultiplier) : 0.0
+        let throttleFactor = _isJoystickControlled ? _joystickThrottle : 1.0
+        let effectiveSpeed = _baseMetersPerSecond * _speedMultiplier * throttleFactor
+        let activeSpeed = (_state == .playing) ? effectiveSpeed : 0.0
+        let targetKmh = _baseMetersPerSecond * _speedMultiplier * 3.6
+        let displayName: String
+        if _mode == .guidedRoute {
+            displayName = _selectedRoute.name
+        } else {
+            displayName = _isJoystickControlled ? "虛擬搖桿漫步" : "自由漫步模式"
+        }
 
         return VirtualPlayerSnapshot(
             state: _state,
             mode: _mode,
             routeID: _mode == .guidedRoute ? _selectedRoute.id : nil,
-            routeName: _mode == .guidedRoute ? _selectedRoute.name : "自由漫步模式",
+            routeName: displayName,
             currentCoordinate: _currentCoordinate,
             headingDegrees: _headingDegrees,
             speedMultiplier: _speedMultiplier,
             baseMetersPerSecond: _baseMetersPerSecond,
-            effectiveMetersPerSecond: _baseMetersPerSecond * _speedMultiplier,
+            effectiveMetersPerSecond: effectiveSpeed,
             distanceWalkedOnRoute: _distanceWalkedOnRoute,
             totalRouteDistance: _totalRouteDistance,
             routeProgress: progress,
             waypointIndex: _waypointIndex,
             currentAltitudeMeters: _currentAltitudeMeters,
-            currentSpeedMetersPerSecond: activeSpeed
+            currentSpeedMetersPerSecond: activeSpeed,
+            targetSpeedKilometersPerHour: targetKmh,
+            joystickThrottle: _isJoystickControlled ? _joystickThrottle : 0.0
         )
     }
 }

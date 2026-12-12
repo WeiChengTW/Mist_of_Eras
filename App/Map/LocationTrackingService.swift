@@ -84,6 +84,8 @@ public final class LocationTrackingService: NSObject, ObservableObject {
 
     @Published public private(set) var selectedRoute: VirtualRoute
     @Published public private(set) var speedMultiplier: Double
+    @Published public private(set) var virtualTargetSpeedKmh: Double = 9.0
+    @Published public private(set) var isJoystickActive: Bool = false
     @Published public private(set) var virtualSnapshot: VirtualPlayerSnapshot
     @Published public private(set) var powerProfile: TrackingPowerProfile
     @Published public var datumConversionMode: CoordinateConverter.DatumConversionMode = .wgs84
@@ -144,7 +146,7 @@ public final class LocationTrackingService: NSObject, ObservableObject {
     // MARK: - Initialization
 
     public init(
-        initialMode: TrackingMode = .virtual,
+        initialMode: TrackingMode = .gps,
         virtualPlayer: VirtualPlayerEngine = VirtualPlayerEngine(),
         fogEngine: FogOfWarEngine? = nil,
         geofenceManager: HeritageGeofenceManager? = nil
@@ -161,6 +163,8 @@ public final class LocationTrackingService: NSObject, ObservableObject {
         self.virtualSnapshot = initialSnapshot
         self.selectedRoute = VirtualRouteCatalog.route(id: initialSnapshot.routeID ?? "") ?? VirtualRouteCatalog.taipeiHeritageExpress
         self.speedMultiplier = initialSnapshot.speedMultiplier
+        self.virtualTargetSpeedKmh = initialSnapshot.targetSpeedKilometersPerHour
+        self.isJoystickActive = virtualPlayer.isJoystickControlled
         self.powerProfile = fogEngine?.powerProfile ?? .balanced
 
         super.init()
@@ -252,6 +256,8 @@ public final class LocationTrackingService: NSObject, ObservableObject {
 
         switch mode {
         case .gps:
+            isJoystickActive = false
+            virtualPlayer.setJoystickInput(headingDegrees: headingDegrees, throttle: 0)
             speedMetersPerSecond = 0
             requestAuthorization()
             if wasActive {
@@ -266,11 +272,15 @@ public final class LocationTrackingService: NSObject, ObservableObject {
             virtualSnapshot = snap
             currentCoordinate = snap.currentCoordinate
             headingDegrees = snap.headingDegrees
-            speedMetersPerSecond = wasActive ? snap.effectiveMetersPerSecond : 0
+            speedMetersPerSecond = (wasActive && !isJoystickActive) ? snap.effectiveMetersPerSecond : 0
             if wasActive {
                 virtualPlayer.play()
-                emitCurrentVirtualPosition(isInitialStep: true)
-                startVirtualLoop()
+                if !isJoystickActive {
+                    emitCurrentVirtualPosition(isInitialStep: true)
+                    startVirtualLoop(interval: 0.25)
+                } else if snap.joystickThrottle > 0 {
+                    startVirtualLoop(interval: 0.1)
+                }
                 trackingStatus = .active
             } else {
                 trackingStatus = .idle
@@ -292,6 +302,15 @@ public final class LocationTrackingService: NSObject, ObservableObject {
             trackingStatus = .active
 
         case .virtual:
+            if isJoystickActive {
+                virtualPlayer.play()
+                syncVirtualSnapshot()
+                trackingStatus = .active
+                if virtualSnapshot.joystickThrottle > 0 {
+                    startVirtualLoop(interval: 0.1)
+                }
+                return
+            }
             if virtualPlayer.snapshot.state == .completed {
                 virtualPlayer.reset()
                 sessionDistanceMeters = 0
@@ -303,7 +322,7 @@ public final class LocationTrackingService: NSObject, ObservableObject {
             virtualPlayer.play()
             syncVirtualSnapshot()
             emitCurrentVirtualPosition(isInitialStep: true)
-            startVirtualLoop()
+            startVirtualLoop(interval: 0.25)
             trackingStatus = .active
         }
     }
@@ -313,6 +332,9 @@ public final class LocationTrackingService: NSObject, ObservableObject {
         guard trackingStatus == .active else { return }
         stopActiveSource()
         if trackingMode == .virtual {
+            if isJoystickActive {
+                virtualPlayer.setJoystickInput(headingDegrees: headingDegrees, throttle: 0)
+            }
             virtualPlayer.pause()
             syncVirtualSnapshot()
         } else {
@@ -331,7 +353,13 @@ public final class LocationTrackingService: NSObject, ObservableObject {
             if trackingMode == .virtual {
                 virtualPlayer.resume()
                 syncVirtualSnapshot()
-                startVirtualLoop()
+                if isJoystickActive {
+                    if virtualSnapshot.joystickThrottle > 0 {
+                        startVirtualLoop(interval: 0.1)
+                    }
+                } else {
+                    startVirtualLoop(interval: 0.25)
+                }
                 trackingStatus = .active
             } else {
                 lastAcceptedGPSLocation = nil
@@ -383,6 +411,7 @@ public final class LocationTrackingService: NSObject, ObservableObject {
         let wasActive = trackingStatus == .active && trackingMode == .virtual
         stopVirtualTimer()
 
+        isJoystickActive = false
         selectedRoute = route
         virtualPlayer.selectRoute(route)
         sessionDistanceMeters = 0
@@ -396,7 +425,7 @@ public final class LocationTrackingService: NSObject, ObservableObject {
             virtualPlayer.play()
             syncVirtualSnapshot()
             emitCurrentVirtualPosition(isInitialStep: true)
-            startVirtualLoop()
+            startVirtualLoop(interval: 0.25)
             trackingStatus = .active
         } else {
             trackingStatus = .idle
@@ -416,8 +445,70 @@ public final class LocationTrackingService: NSObject, ObservableObject {
         virtualPlayer.speedMultiplier = multiplier
         syncVirtualSnapshot()
         speedMultiplier = virtualSnapshot.speedMultiplier
+        virtualTargetSpeedKmh = virtualSnapshot.targetSpeedKilometersPerHour
         if trackingMode == .virtual && trackingStatus == .active {
             speedMetersPerSecond = virtualSnapshot.effectiveMetersPerSecond
+        }
+    }
+
+    /// Starts directional joystick roam standing still (`throttle = 0`) at `coordinate`.
+    public func startVirtualJoystickMode(at coordinate: GeoCoordinate? = nil) {
+        stopActiveSource()
+        trackingMode = .virtual
+        lastErrorMessage = nil
+        lastAcceptedGPSLocation = nil
+        isSystemLocationPaused = false
+        isJoystickActive = true
+        markTrackBreak()
+
+        let startCoord = coordinate ?? currentCoordinate ?? virtualPlayer.snapshot.currentCoordinate
+        virtualPlayer.startJoystickRoam(from: startCoord, speedKilometersPerHour: virtualTargetSpeedKmh)
+        syncVirtualSnapshot()
+        currentCoordinate = virtualSnapshot.currentCoordinate
+        headingDegrees = virtualSnapshot.headingDegrees
+        speedMetersPerSecond = 0
+        trackingStatus = .active
+    }
+
+    /// Updates virtual joystick direction `[0, 360)` and normalized throttle `[0, 1]`.
+    /// Automatically starts the 10Hz drive loop when pushed and stops the timer when released.
+    public func updateJoystick(headingDegrees: Double, throttle: Double) {
+        if trackingMode != .virtual || !isJoystickActive {
+            startVirtualJoystickMode(at: currentCoordinate)
+        }
+
+        virtualPlayer.setJoystickInput(headingDegrees: headingDegrees, throttle: throttle)
+        syncVirtualSnapshot()
+        self.headingDegrees = virtualSnapshot.headingDegrees
+
+        if virtualSnapshot.joystickThrottle > 0 {
+            trackingStatus = .active
+            speedMetersPerSecond = virtualSnapshot.currentSpeedMetersPerSecond
+            if virtualTimer == nil {
+                startVirtualLoop(interval: 0.1)
+            }
+        } else {
+            speedMetersPerSecond = 0
+            stopVirtualTimer()
+        }
+    }
+
+    /// Updates target simulation speed in km/h (`1.0...120.0 km/h`) and syncs to `VirtualPlayerEngine`.
+    public func setVirtualSpeed(kmh: Double) {
+        let clamped = min(120.0, max(1.0, kmh))
+        virtualTargetSpeedKmh = clamped
+        virtualPlayer.setTargetSpeedKilometersPerHour(clamped)
+        syncVirtualSnapshot()
+        speedMultiplier = virtualSnapshot.speedMultiplier
+
+        if trackingMode == .virtual && trackingStatus == .active {
+            if isJoystickActive && virtualSnapshot.joystickThrottle <= 0 {
+                speedMetersPerSecond = 0
+            } else {
+                speedMetersPerSecond = virtualSnapshot.currentSpeedMetersPerSecond > 0
+                    ? virtualSnapshot.currentSpeedMetersPerSecond
+                    : virtualSnapshot.effectiveMetersPerSecond
+            }
         }
     }
 
@@ -427,13 +518,14 @@ public final class LocationTrackingService: NSObject, ObservableObject {
             setTrackingMode(.virtual)
         }
         stopVirtualTimer()
+        isJoystickActive = false
         markTrackBreak()
         virtualPlayer.startFreeRoam(from: coordinate ?? currentCoordinate, headingDegrees: headingDegrees)
         syncVirtualSnapshot()
         currentCoordinate = virtualSnapshot.currentCoordinate
         self.headingDegrees = virtualSnapshot.headingDegrees
         emitCurrentVirtualPosition(isInitialStep: true)
-        startVirtualLoop()
+        startVirtualLoop(interval: 0.25)
         trackingStatus = .active
     }
 
@@ -484,10 +576,10 @@ public final class LocationTrackingService: NSObject, ObservableObject {
         #endif
     }
 
-    private func startVirtualLoop() {
+    private func startVirtualLoop(interval: TimeInterval = 0.25) {
         stopVirtualTimer()
         lastTickDate = Date()
-        let timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+        let timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
                 self?.handleVirtualTimerTick()
             }
@@ -508,7 +600,7 @@ public final class LocationTrackingService: NSObject, ObservableObject {
             return
         }
         let now = Date()
-        let deltaTime = min(1.0, max(0.05, now.timeIntervalSince(lastTickDate ?? now)))
+        let deltaTime = min(1.0, max(0.02, now.timeIntervalSince(lastTickDate ?? now)))
         lastTickDate = now
         advanceVirtualSimulation(deltaTime: deltaTime, timestamp: now)
     }
@@ -522,7 +614,10 @@ public final class LocationTrackingService: NSObject, ObservableObject {
         let previousCoord = virtualPlayer.snapshot.currentCoordinate
         guard let newCoord = virtualPlayer.tick(deltaTime: deltaTime) else {
             syncVirtualSnapshot()
-            if virtualSnapshot.state == .completed {
+            if isJoystickActive {
+                speedMetersPerSecond = 0
+                stopVirtualTimer()
+            } else if virtualSnapshot.state == .completed {
                 completeVirtualRoute()
             }
             return

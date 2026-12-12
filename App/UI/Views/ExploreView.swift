@@ -51,7 +51,10 @@ public struct ExploreView: View {
         if viewModel.selectedHistoricalMapLayer != .modern {
             return viewModel.selectedHistoricalMapLayer.displayName(for: lang)
         }
-        if viewModel.locationService.trackingMode == .virtual {
+        if viewModel.isSimulationModeEnabled && viewModel.locationService.trackingMode == .virtual {
+            if viewModel.locationService.isJoystickActive {
+                return L10n.tr("搖桿漫遊", lang: lang)
+            }
             return L10n.tr(viewModel.locationService.selectedRoute.region, lang: lang)
         }
         return L10n.tr("即時探索", lang: lang)
@@ -79,6 +82,7 @@ public struct ExploreView: View {
                 mapStyle: effectiveMapStyle,
                 historicalMapLayer: viewModel.selectedHistoricalMapLayer,
                 historicalMapOpacity: viewModel.historicalMapOpacity,
+                landmarkDensity: viewModel.landmarkDisplayDensity,
                 fogColor: palette.mapFogUIColor,
                 trailColor: palette.mapTrailUIColor,
                 visitHeatTintColor: palette.mapHeatTintUIColor,
@@ -129,9 +133,12 @@ public struct ExploreView: View {
                     rightVerticalToolbar
                 }
 
-                // 3. Bottom primary Start/Pause CTA + Details sheet trigger (or compact Eraser bar)
+                // 3. Bottom primary Start/Pause CTA + Details sheet trigger (or Eraser / Simulation Joystick Deck)
                 if viewModel.isEraserMode {
                     eraserBottomBar
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                } else if viewModel.isSimulationModeEnabled {
+                    simulationBottomDeck
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 } else {
                     bottomActionRow
@@ -143,6 +150,7 @@ public struct ExploreView: View {
             .padding(.bottom, 84)
             .animation(.snappy(duration: 0.24), value: viewModel.isEraScrubberVisible)
             .animation(.snappy(duration: 0.24), value: viewModel.isEraserMode)
+            .animation(.snappy(duration: 0.24), value: viewModel.isSimulationModeEnabled)
         }
         .sheet(isPresented: $isDetailSheetPresented) {
             ExploreDetailSheet(
@@ -175,7 +183,12 @@ public struct ExploreView: View {
                     viewModel.selectRoute(route)
                 },
                 onSelectFreeRoam: {
-                    viewModel.startFreeRoam()
+                    if viewModel.isSimulationModeEnabled {
+                        viewModel.switchSimulationToJoystick()
+                        viewModel.isRoutePickerPresented = false
+                    } else {
+                        viewModel.startFreeRoam()
+                    }
                 }
             )
             .environment(\.mistPalette, palette)
@@ -217,6 +230,16 @@ public struct ExploreView: View {
                                 .font(MistType.headline)
                                 .foregroundStyle(palette.primaryText)
                                 .lineLimit(1)
+
+                            if viewModel.isSimulationModeEnabled {
+                                Text(L10n.tr("模擬沙盒", lang: lang))
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(palette.accent)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(Capsule().fill(palette.accent.opacity(0.14)))
+                                    .accessibilityIdentifier("explore_sandbox_badge")
+                            }
 
                             Image(systemName: viewModel.isEraScrubberVisible ? "chevron.up" : "chevron.down")
                                 .font(MistType.caption)
@@ -279,6 +302,21 @@ public struct ExploreView: View {
                     viewModel.setFogEdgeStyle(viewModel.fogEdgeStyle == .stippledDotMatrix ? .softFeathered : .stippledDotMatrix)
                 } label: {
                     Label(L10n.fmt("迷霧筆觸：%@", lang: lang, viewModel.fogEdgeStyle.displayName(for: lang)), systemImage: "circle.grid.3x3")
+                }
+
+                Menu {
+                    ForEach(LandmarkDisplayDensity.allCases) { density in
+                        Button {
+                            viewModel.setLandmarkDisplayDensity(density)
+                        } label: {
+                            Label(
+                                L10n.tr(density.displayName, lang: lang),
+                                systemImage: viewModel.landmarkDisplayDensity == density ? "checkmark" : "mappin.and.ellipse"
+                            )
+                        }
+                    }
+                } label: {
+                    Label(L10n.fmt("景點密度：%@", lang: lang, L10n.tr(viewModel.landmarkDisplayDensity.displayName, lang: lang)), systemImage: "mappin.and.ellipse")
                 }
 
                 Divider()
@@ -547,6 +585,210 @@ public struct ExploreView: View {
         }
     }
 
+    // MARK: - Simulation Mode Joystick & Speed Deck (Visible Only When Enabled in Settings)
+
+    private var simulationBottomDeck: some View {
+        Group {
+            if viewModel.locationService.isJoystickActive {
+                HStack(alignment: .bottom, spacing: Space.m) {
+                    VirtualJoystickView(
+                        dialDiameter: 112,
+                        isCruiseLocked: $viewModel.isVirtualCruiseLocked
+                    ) { heading, throttle in
+                        viewModel.updateVirtualJoystick(headingDegrees: heading, throttle: throttle)
+                    }
+
+                    virtualSpeedControlCard(isJoystickMode: true)
+                }
+            } else {
+                VStack(spacing: Space.s) {
+                    virtualSpeedControlCard(isJoystickMode: false)
+
+                    HStack(spacing: Space.s) {
+                        Button {
+                            viewModel.toggleExploration()
+                        } label: {
+                            HStack(spacing: Space.xs) {
+                                Image(systemName: viewModel.locationService.isTrackingActive ? "pause.fill" : "play.fill")
+                                    .font(MistType.headline)
+                                Text(primaryActionTitle)
+                                    .font(MistType.headline)
+                            }
+                            .foregroundStyle(palette.accentForeground)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, Space.m)
+                            .background(
+                                RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                                    .fill(palette.accent)
+                            )
+                        }
+                        .accessibilityIdentifier("explore_start_pause_button")
+
+                        Button {
+                            MistTheme.Haptics.lightTap()
+                            isDetailSheetPresented = true
+                        } label: {
+                            HStack(spacing: Space.xs) {
+                                Image(systemName: "slider.horizontal.below.rectangle")
+                                    .font(MistType.body)
+                                Text(L10n.tr("詳細", lang: lang))
+                                    .font(MistType.body)
+                                    .fontWeight(.medium)
+                            }
+                            .foregroundStyle(palette.primaryText)
+                            .padding(.horizontal, Space.l)
+                            .padding(.vertical, Space.m)
+                            .cartographyGlass(cornerRadius: Radius.control)
+                        }
+                        .accessibilityLabel(L10n.tr("展開探索詳細設定", lang: lang))
+                        .accessibilityIdentifier("explore_details_sheet_button")
+                    }
+                }
+            }
+        }
+        .accessibilityIdentifier("simulation_control_deck")
+    }
+
+    private func virtualSpeedControlCard(isJoystickMode: Bool) -> some View {
+        let currentKmh = viewModel.locationService.virtualTargetSpeedKmh
+        let matchedPreset = viewModel.activeVirtualSpeedPreset
+
+        return VStack(alignment: .leading, spacing: Space.s) {
+            HStack(spacing: Space.xs) {
+                HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
+                    Text("\(Int(currentKmh.rounded())) km/h")
+                        .font(MistType.metricCompact)
+                        .foregroundStyle(palette.accent)
+                    if let preset = matchedPreset {
+                        Text("· \(L10n.tr(preset.displayName, lang: lang))")
+                            .font(MistType.caption)
+                            .foregroundStyle(palette.secondaryText)
+                            .lineLimit(1)
+                    }
+                }
+
+                Spacer(minLength: Space.xs)
+
+                if isJoystickMode {
+                    Button {
+                        MistTheme.Haptics.lightTap()
+                        viewModel.isRoutePickerPresented = true
+                    } label: {
+                        HStack(spacing: 3) {
+                            Image(systemName: "signpost.right")
+                                .font(.caption2.weight(.semibold))
+                            Text(L10n.tr("路線", lang: lang))
+                                .font(.caption2.weight(.semibold))
+                        }
+                        .foregroundStyle(palette.primaryText)
+                        .padding(.horizontal, Space.s)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(palette.elevatedSurface.opacity(0.85)))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(L10n.tr("切換為沿固定路線自動模擬", lang: lang))
+                    .accessibilityIdentifier("simulation_switch_route_button")
+
+                    Button {
+                        MistTheme.Haptics.lightTap()
+                        isDetailSheetPresented = true
+                    } label: {
+                        Image(systemName: "slider.horizontal.below.rectangle")
+                            .font(MistType.caption)
+                            .foregroundStyle(palette.primaryText)
+                            .frame(width: 28, height: 28)
+                            .background(Circle().fill(palette.elevatedSurface.opacity(0.85)))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(L10n.tr("展開探索詳細設定", lang: lang))
+                    .accessibilityIdentifier("explore_details_sheet_button")
+                } else {
+                    Button {
+                        MistTheme.Haptics.lightTap()
+                        viewModel.isRoutePickerPresented = true
+                    } label: {
+                        HStack(spacing: 3) {
+                            Image(systemName: "signpost.right")
+                                .font(.caption2.weight(.semibold))
+                            Text(L10n.tr(viewModel.locationService.selectedRoute.name, lang: lang))
+                                .font(.caption2.weight(.semibold))
+                                .lineLimit(1)
+                        }
+                        .foregroundStyle(palette.primaryText)
+                        .padding(.horizontal, Space.s)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(palette.elevatedSurface.opacity(0.85)))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("explore_route_picker_button")
+
+                    Button {
+                        viewModel.switchSimulationToJoystick()
+                    } label: {
+                        HStack(spacing: 3) {
+                            Image(systemName: "gamecontroller.fill")
+                                .font(.caption2.weight(.semibold))
+                            Text(L10n.tr("搖桿", lang: lang))
+                                .font(.caption2.weight(.semibold))
+                        }
+                        .foregroundStyle(palette.accentForeground)
+                        .padding(.horizontal, Space.s)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(palette.accent))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(L10n.tr("切換回虛擬搖桿自由操控", lang: lang))
+                    .accessibilityIdentifier("simulation_switch_joystick_button")
+                }
+            }
+
+            // 5 Quick Speed Presets (4 / 9 / 20 / 60 / 120 km/h)
+            HStack(spacing: Space.xs) {
+                ForEach(VirtualSpeedPreset.allCases) { preset in
+                    let isSelected = matchedPreset == preset
+                    Button {
+                        viewModel.selectVirtualSpeedPreset(preset)
+                    } label: {
+                        VStack(spacing: 1) {
+                            Text(L10n.tr(preset.displayName, lang: lang))
+                                .font(.caption2.weight(isSelected ? .semibold : .regular))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
+                            Text("\(Int(preset.kilometersPerHour))")
+                                .font(.caption2.monospacedDigit().weight(.semibold))
+                        }
+                        .foregroundStyle(isSelected ? palette.accentForeground : palette.primaryText)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 5)
+                        .background(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(isSelected ? palette.accent : palette.elevatedSurface.opacity(0.75))
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(L10n.fmt("設定模擬速度為%@，時速 %d 公里", lang: lang, L10n.tr(preset.displayName, lang: lang), Int(preset.kilometersPerHour)))
+                    .accessibilityIdentifier("virtual_speed_preset_\(preset.rawValue)")
+                }
+            }
+
+            // Smooth 1...120 km/h Fine Speed Slider
+            Slider(
+                value: Binding(
+                    get: { viewModel.locationService.virtualTargetSpeedKmh },
+                    set: { viewModel.setVirtualTargetSpeed(kmh: $0) }
+                ),
+                in: 1.0...120.0,
+                step: 1.0
+            )
+            .tint(palette.accent)
+            .accessibilityLabel(L10n.tr("調整模擬移動速度", lang: lang))
+            .accessibilityIdentifier("virtual_speed_slider")
+        }
+        .padding(Space.m)
+        .frame(maxWidth: .infinity)
+        .cartographyGlass(cornerRadius: Radius.card)
+    }
+
     // MARK: - Compact Eraser Bottom Bar (Same 3-block restraint)
 
     private var eraserBottomBar: some View {
@@ -648,76 +890,107 @@ private struct ExploreDetailSheet: View {
 
                 Divider()
 
-                // Tracking Mode & Speed Controls
+                // Tracking Mode & Map Display Controls
                 VStack(alignment: .leading, spacing: Space.m) {
-                    HStack(spacing: Space.s) {
-                        ForEach(TrackingMode.allCases) { mode in
-                            let selected = viewModel.locationService.trackingMode == mode
-                            Button {
-                                viewModel.setTrackingMode(mode)
-                            } label: {
-                                Text(L10n.tr(mode.displayName, lang: lang))
-                                    .font(MistType.body)
-                                    .fontWeight(selected ? .semibold : .regular)
-                                    .foregroundStyle(selected ? palette.accentForeground : palette.secondaryText)
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, Space.s)
-                                    .background(
-                                        RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
-                                            .fill(selected ? palette.accent : palette.elevatedSurface)
-                                    )
-                            }
-                            .accessibilityIdentifier("mode_\(mode.rawValue)")
-                        }
-                    }
-
-                    if viewModel.locationService.trackingMode == .virtual {
-                        HStack(spacing: Space.s) {
-                            Button(action: onOpenRoutePicker) {
-                                HStack(spacing: Space.s) {
-                                    Image(systemName: "signpost.right")
-                                        .foregroundStyle(palette.accent)
-                                    Text(viewModel.locationService.virtualSnapshot.routeName ?? viewModel.locationService.selectedRoute.name)
-                                        .font(MistType.body)
-                                        .foregroundStyle(palette.primaryText)
-                                        .lineLimit(1)
-                                    Spacer()
-                                    Image(systemName: "chevron.right")
+                    if viewModel.isSimulationModeEnabled {
+                        VStack(alignment: .leading, spacing: Space.s) {
+                            HStack {
+                                HStack(spacing: Space.xs) {
+                                    Image(systemName: "gamecontroller.fill")
                                         .font(MistType.caption)
-                                        .foregroundStyle(palette.mutedText)
+                                        .foregroundStyle(palette.accent)
+                                    Text(L10n.tr("模擬探索沙盒已開啟", lang: lang))
+                                        .font(MistType.body.weight(.semibold))
+                                        .foregroundStyle(palette.primaryText)
                                 }
-                                .padding(.horizontal, Space.m)
-                                .padding(.vertical, Space.s)
-                                .background(
-                                    RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
-                                        .fill(palette.elevatedSurface)
-                                )
+                                Spacer()
+                                Button(L10n.tr("關閉模擬", lang: lang)) {
+                                    viewModel.setSimulationModeEnabled(false)
+                                }
+                                .font(MistType.caption.weight(.semibold))
+                                .foregroundStyle(palette.sealColor)
+                                .accessibilityIdentifier("detail_disable_simulation_button")
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("explore_route_picker_button")
 
-                            HStack(spacing: Space.xs) {
-                                ForEach([1.0, 5.0, 10.0], id: \.self) { speed in
-                                    let isCurrent = abs(viewModel.locationService.speedMultiplier - speed) < 0.1
-                                    Button {
-                                        viewModel.setSpeedMultiplier(speed)
-                                    } label: {
-                                        Text("\(Int(speed))x")
-                                            .font(MistType.caption)
-                                            .fontWeight(.semibold)
-                                            .foregroundStyle(isCurrent ? palette.accentForeground : palette.primaryText)
-                                            .padding(.horizontal, Space.s)
-                                            .padding(.vertical, Space.s)
-                                            .background(
-                                                RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
-                                                    .fill(isCurrent ? palette.accent : palette.elevatedSurface)
-                                            )
-                                    }
-                                    .accessibilityIdentifier("speed_\(Int(speed))x")
+                            HStack(spacing: Space.s) {
+                                Button {
+                                    viewModel.switchSimulationToJoystick()
+                                    dismiss()
+                                } label: {
+                                    Text(L10n.tr("虛擬搖桿操控", lang: lang))
+                                        .font(MistType.caption.weight(.semibold))
+                                        .foregroundStyle(viewModel.locationService.isJoystickActive ? palette.accentForeground : palette.secondaryText)
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, Space.s)
+                                        .background(
+                                            RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                                                .fill(viewModel.locationService.isJoystickActive ? palette.accent : palette.elevatedSurface)
+                                        )
                                 }
+                                .buttonStyle(.plain)
+
+                                Button(action: onOpenRoutePicker) {
+                                    Text(L10n.tr("固定路線自動走", lang: lang))
+                                        .font(MistType.caption.weight(.semibold))
+                                        .foregroundStyle(!viewModel.locationService.isJoystickActive ? palette.accentForeground : palette.secondaryText)
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, Space.s)
+                                        .background(
+                                            RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                                                .fill(!viewModel.locationService.isJoystickActive ? palette.accent : palette.elevatedSurface)
+                                        )
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("explore_route_picker_button")
                             }
                         }
+
+                        Divider()
                     }
+
+                    // Smart Zoom-Level Landmark Density Switcher
+                    VStack(alignment: .leading, spacing: Space.s) {
+                        HStack {
+                            Text(L10n.tr("地圖景點顯示密度", lang: lang))
+                                .font(MistType.body)
+                                .foregroundStyle(palette.secondaryText)
+                            Spacer()
+                            Text(L10n.tr(viewModel.landmarkDisplayDensity.displayName, lang: lang))
+                                .font(MistType.caption.weight(.semibold))
+                                .foregroundStyle(palette.accent)
+                        }
+
+                        HStack(spacing: Space.xs) {
+                            ForEach(LandmarkDisplayDensity.allCases) { density in
+                                let isSelected = viewModel.landmarkDisplayDensity == density
+                                Button {
+                                    viewModel.setLandmarkDisplayDensity(density)
+                                } label: {
+                                    Text(densityShortLabel(density))
+                                        .font(MistType.caption.weight(isSelected ? .semibold : .regular))
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.8)
+                                        .foregroundStyle(isSelected ? palette.accentForeground : palette.primaryText)
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, Space.s)
+                                        .background(
+                                            RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                                                .fill(isSelected ? palette.accent : palette.elevatedSurface)
+                                        )
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(L10n.fmt("切換景點顯示密度：%@", lang: lang, L10n.tr(density.displayName, lang: lang)))
+                                .accessibilityIdentifier("landmark_density_\(density.rawValue)")
+                            }
+                        }
+
+                        Text(L10n.tr(viewModel.landmarkDisplayDensity.subtitle, lang: lang))
+                            .font(MistType.caption)
+                            .foregroundStyle(palette.mutedText)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    Divider()
 
                     // Power Profile Quick Picker
                     HStack {
@@ -966,6 +1239,14 @@ private struct ExploreDetailSheet: View {
             .padding(Space.l)
         }
         .background(palette.backgroundMid.ignoresSafeArea())
+    }
+
+    private func densityShortLabel(_ density: LandmarkDisplayDensity) -> String {
+        switch density {
+        case .smart: return L10n.tr("智慧分級", lang: lang)
+        case .featuredAndUnlockedOnly: return L10n.tr("精選與已解鎖", lang: lang)
+        case .allClustered: return L10n.tr("全部聚合", lang: lang)
+        }
     }
 }
 

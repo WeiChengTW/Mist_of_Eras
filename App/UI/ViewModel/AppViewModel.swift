@@ -155,6 +155,9 @@ public final class AppViewModel: ObservableObject {
     private static let fogEdgeStyleDefaultsKey = "mist_of_eras.fog_edge_style"
     private static let historicalMapLayerDefaultsKey = "mist_of_eras.historical_map_layer"
     private static let historicalMapOpacityDefaultsKey = "mist_of_eras.historical_map_opacity"
+    private static let simulationModeEnabledDefaultsKey = "mist_of_eras.simulation_mode_enabled"
+    private static let virtualTargetSpeedDefaultsKey = "mist_of_eras.virtual_target_speed_kmh"
+    private static let landmarkDensityDefaultsKey = "mist_of_eras.landmark_display_density"
     private static let activeFormalJourneyStartDefaultsKey = "mist_of_eras.active_formal_journey_started_at"
     private static let lastViewedRecapIDDefaultsKey = "mist_of_eras.last_viewed_recap_id"
 
@@ -166,6 +169,9 @@ public final class AppViewModel: ObservableObject {
     @Published public var fogEdgeStyle: FogEdgeStyle
     @Published public var selectedHistoricalMapLayer: HistoricalMapLayer
     @Published public var historicalMapOpacity: Double
+    @Published public var isSimulationModeEnabled: Bool
+    @Published public var isVirtualCruiseLocked: Bool = false
+    @Published public var landmarkDisplayDensity: LandmarkDisplayDensity
     @Published public var isFollowingUser: Bool = true
     @Published public var cameraCommand: MapCameraCommand?
     @Published public var mapStyle: MapAppearanceStyle = .darkMuted
@@ -246,6 +252,15 @@ public final class AppViewModel: ObservableObject {
             }
             return min(1.0, max(0.25, UserDefaults.standard.double(forKey: Self.historicalMapOpacityDefaultsKey)))
         }()
+        let savedSimulationEnabled = UserDefaults.standard.bool(forKey: Self.simulationModeEnabledDefaultsKey)
+        let savedVirtualSpeedKmh: Double = {
+            guard UserDefaults.standard.object(forKey: Self.virtualTargetSpeedDefaultsKey) != nil else {
+                return VirtualSpeedPreset.jog.kilometersPerHour
+            }
+            return min(120.0, max(1.0, UserDefaults.standard.double(forKey: Self.virtualTargetSpeedDefaultsKey)))
+        }()
+        let savedLandmarkDensity = UserDefaults.standard.string(forKey: Self.landmarkDensityDefaultsKey)
+            .flatMap(LandmarkDisplayDensity.init(rawValue:)) ?? .smart
         self.appLanguage = savedLanguage
         speechService.preferredLanguage = savedLanguage.resolved
         self.appearanceMode = savedAppearance
@@ -253,6 +268,8 @@ public final class AppViewModel: ObservableObject {
         self.fogEdgeStyle = savedFogEdge
         self.selectedHistoricalMapLayer = savedHistoricalLayer
         self.historicalMapOpacity = savedHistoricalOpacity
+        self.isSimulationModeEnabled = savedSimulationEnabled
+        self.landmarkDisplayDensity = savedLandmarkDensity
         self.mapStyle = (savedAppearance == .light) ? .lightMuted : .darkMuted
 
         // Load bundled dual-tier JSON landmarks (50+ real Taiwan & world heritage sites)
@@ -300,11 +317,16 @@ public final class AppViewModel: ObservableObject {
             speedMultiplier: 5.0
         )
         let service = LocationTrackingService(
-            initialMode: .virtual,
+            initialMode: savedSimulationEnabled ? .virtual : .gps,
             virtualPlayer: virtualPlayer,
             fogEngine: engine,
             geofenceManager: geofence
         )
+        service.setVirtualSpeed(kmh: savedVirtualSpeedKmh)
+        if savedSimulationEnabled {
+            engine.enterVirtualSandbox()
+            service.startVirtualJoystickMode(at: service.currentCoordinate ?? restored.routeHistory.last?.coordinate)
+        }
         self.locationService = service
 
         let initialProgress = engine.progress
@@ -638,9 +660,11 @@ public final class AppViewModel: ObservableObject {
 
     public func setTrackingMode(_ mode: TrackingMode) {
         MistTheme.Haptics.lightTap()
+        isVirtualCruiseLocked = false
         if mode == .virtual {
             enterVirtualSandboxIfNeeded()
         } else {
+            locationService.updateJoystick(headingDegrees: locationService.headingDegrees, throttle: 0)
             exitVirtualSandboxIfNeeded()
         }
         locationService.setTrackingMode(mode)
@@ -648,6 +672,91 @@ public final class AppViewModel: ObservableObject {
             isFollowingUser = true
             cameraCommand = .focusPlayer(spanMeters: 750)
         }
+    }
+
+    /// Enables or disables the settings-gated simulation sandbox (defaults to `false`).
+    /// Enabling enters the isolated virtual sandbox and prepares joystick free roam (standing still until moved);
+    /// disabling stops virtual movement, exits the sandbox cleanly, and restores real GPS tracking.
+    public func setSimulationModeEnabled(_ enabled: Bool) {
+        MistTheme.Haptics.lightTap()
+        isSimulationModeEnabled = enabled
+        isVirtualCruiseLocked = false
+        UserDefaults.standard.set(enabled, forKey: Self.simulationModeEnabledDefaultsKey)
+
+        if enabled {
+            if isEraserMode {
+                isEraserMode = false
+            }
+            enterVirtualSandboxIfNeeded()
+            locationService.setTrackingMode(.virtual)
+            let savedSpeed: Double = {
+                guard UserDefaults.standard.object(forKey: Self.virtualTargetSpeedDefaultsKey) != nil else {
+                    return locationService.virtualTargetSpeedKmh
+                }
+                return min(120.0, max(1.0, UserDefaults.standard.double(forKey: Self.virtualTargetSpeedDefaultsKey)))
+            }()
+            locationService.setVirtualSpeed(kmh: savedSpeed)
+            locationService.startVirtualJoystickMode(
+                at: locationService.currentCoordinate ?? progress.routeHistory.last?.coordinate
+            )
+            fogEngine.beginJourney()
+            isFollowingUser = true
+            cameraCommand = .focusPlayer(spanMeters: 700)
+        } else {
+            locationService.updateJoystick(headingDegrees: locationService.headingDegrees, throttle: 0)
+            locationService.pauseTracking()
+            exitVirtualSandboxIfNeeded()
+            locationService.setTrackingMode(.gps)
+        }
+    }
+
+    public func switchSimulationToJoystick() {
+        guard isSimulationModeEnabled else { return }
+        MistTheme.Haptics.lightTap()
+        isVirtualCruiseLocked = false
+        enterVirtualSandboxIfNeeded()
+        locationService.setTrackingMode(.virtual)
+        locationService.startVirtualJoystickMode(at: locationService.currentCoordinate)
+        isFollowingUser = true
+    }
+
+    public func updateVirtualJoystick(headingDegrees: Double, throttle: Double) {
+        guard isSimulationModeEnabled else { return }
+        if !fogEngine.isInVirtualSandbox {
+            enterVirtualSandboxIfNeeded()
+        }
+        if locationService.trackingMode != .virtual {
+            locationService.setTrackingMode(.virtual)
+        }
+        if !locationService.isJoystickActive {
+            locationService.startVirtualJoystickMode(at: locationService.currentCoordinate)
+        }
+        if throttle > 0.08 {
+            isFollowingUser = true
+        }
+        locationService.updateJoystick(headingDegrees: headingDegrees, throttle: throttle)
+    }
+
+    public func setVirtualTargetSpeed(kmh: Double) {
+        let clamped = min(120.0, max(1.0, kmh))
+        UserDefaults.standard.set(clamped, forKey: Self.virtualTargetSpeedDefaultsKey)
+        locationService.setVirtualSpeed(kmh: clamped)
+    }
+
+    public func selectVirtualSpeedPreset(_ preset: VirtualSpeedPreset) {
+        MistTheme.Haptics.lightTap()
+        setVirtualTargetSpeed(kmh: preset.kilometersPerHour)
+    }
+
+    public var activeVirtualSpeedPreset: VirtualSpeedPreset? {
+        let current = locationService.virtualTargetSpeedKmh
+        return VirtualSpeedPreset.allCases.first { abs($0.kilometersPerHour - current) < 0.5 }
+    }
+
+    public func setLandmarkDisplayDensity(_ density: LandmarkDisplayDensity) {
+        MistTheme.Haptics.lightTap()
+        landmarkDisplayDensity = density
+        UserDefaults.standard.set(density.rawValue, forKey: Self.landmarkDensityDefaultsKey)
     }
 
     public func setPowerProfile(_ profile: TrackingPowerProfile) {
@@ -662,6 +771,8 @@ public final class AppViewModel: ObservableObject {
 
     public func selectRoute(_ route: VirtualRoute) {
         MistTheme.Haptics.lightTap()
+        isVirtualCruiseLocked = false
+        enterVirtualSandboxIfNeeded()
         if locationService.trackingMode != .virtual {
             locationService.setTrackingMode(.virtual)
         }
@@ -1544,6 +1655,14 @@ public final class AppViewModel: ObservableObject {
             selectEraFilter(era)
         }
 
+        if arguments.contains("-enableSimulation") {
+            setSimulationModeEnabled(true)
+        }
+        if let densityIdx = arguments.firstIndex(of: "-landmarkDensity"),
+           densityIdx + 1 < arguments.count,
+           let density = LandmarkDisplayDensity.allCases.first(where: { $0.rawValue.lowercased() == arguments[densityIdx + 1].lowercased() }) {
+            setLandmarkDisplayDensity(density)
+        }
         if arguments.contains("-enableGeofence") {
             setGeofencingEnabled(true)
         }
