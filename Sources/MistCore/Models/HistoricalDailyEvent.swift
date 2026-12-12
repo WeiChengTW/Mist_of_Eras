@@ -34,6 +34,31 @@ public struct HistoricalDailyEvent: Sendable, Codable, Hashable, Identifiable {
     public var dateLabel: String {
         "\(year) 年 \(month) 月 \(day) 日"
     }
+
+    public func dateLabel(for lang: AppLanguage) -> String {
+        switch lang.resolved {
+        case .traditionalChinese, .system:
+            return dateLabel
+        case .japanese:
+            return "\(year)年\(month)月\(day)日"
+        case .english:
+            var comps = DateComponents()
+            comps.year = year
+            comps.month = month
+            comps.day = day
+            let cal = Calendar(identifier: .gregorian)
+            if let date = cal.date(from: comps) {
+                let f = DateFormatter()
+                f.locale = lang.locale
+                f.dateStyle = .medium
+                return f.string(from: date)
+            }
+            return "\(year)-\(month)-\(day)"
+        }
+    }
+
+    public func localizedTitle(for lang: AppLanguage) -> String { L10n.tr(title, lang: lang) }
+    public func localizedSummary(for lang: AppLanguage) -> String { L10n.tr(summary, lang: lang) }
 }
 
 /// Year-round curated historical events covering all 12 calendar months.

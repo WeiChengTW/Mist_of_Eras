@@ -108,29 +108,38 @@ public final class CountryResolver: Sendable {
         return nil
     }
 
-    /// Returns Traditional Chinese localized name for an ISO-3166 alpha-2 code.
-    public static func localizedCountryName(for isoCode: String) -> String {
-        let locale = Locale(identifier: "zh-Hant")
+    /// Returns localized name for an ISO-3166 alpha-2 code in the requested language.
+    public static func localizedCountryName(for isoCode: String, language: AppLanguage = .traditionalChinese) -> String {
+        let resolved = language.resolved
         let normalized = isoCode.uppercased()
-        if let localized = locale.localizedString(forRegionCode: normalized), !localized.isEmpty {
+        if normalized == "TW" {
+            switch resolved {
+            case .traditionalChinese, .system: return "臺灣"
+            case .english: return "Taiwan"
+            case .japanese: return "台湾"
+            }
+        }
+        if let localized = resolved.locale.localizedString(forRegionCode: normalized), !localized.isEmpty {
             return localized
         }
         return normalized
     }
 
-    /// Maps Natural Earth English continent labels to Traditional Chinese.
-    public static func localizedContinentName(for englishContinent: String) -> String {
+    /// Maps Natural Earth English continent labels to the requested language.
+    public static func localizedContinentName(for englishContinent: String, language: AppLanguage = .traditionalChinese) -> String {
+        let canonical: String
         switch englishContinent {
-        case "Asia": return "亞洲"
-        case "Europe": return "歐洲"
-        case "Africa": return "非洲"
-        case "North America": return "北美洲"
-        case "South America": return "南美洲"
-        case "Oceania": return "大洋洲"
-        case "Antarctica": return "南極洲"
-        case "Seven seas (open ocean)": return "海洋島嶼"
+        case "Asia": canonical = "亞洲"
+        case "Europe": canonical = "歐洲"
+        case "Africa": canonical = "非洲"
+        case "North America": canonical = "北美洲"
+        case "South America": canonical = "南美洲"
+        case "Oceania": canonical = "大洋洲"
+        case "Antarctica": canonical = "南極洲"
+        case "Seven seas (open ocean)": canonical = "海洋島嶼"
         default: return englishContinent
         }
+        return L10n.continentName(canonical, lang: language)
     }
 
     // MARK: - Ray-Casting Point-in-Polygon

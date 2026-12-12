@@ -30,6 +30,12 @@ public struct PlaceNameOrigin: Sendable, Codable, Hashable, Identifiable {
         self.originStory = originStory
         self.eraTag = eraTag
     }
+
+    public func localizedName(for lang: AppLanguage) -> String { L10n.tr(name, lang: lang) }
+    public func localizedOldName(for lang: AppLanguage) -> String { L10n.tr(oldName, lang: lang) }
+    public func localizedCity(for lang: AppLanguage) -> String { L10n.tr(city, lang: lang) }
+    public func localizedOriginStory(for lang: AppLanguage) -> String { L10n.tr(originStory, lang: lang) }
+    public func localizedEraTag(for lang: AppLanguage) -> String { L10n.tr(eraTag, lang: lang) }
 }
 
 /// Curated catalog of 12 iconic Taiwan historical toponyms and their etymological stories.

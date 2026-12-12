@@ -50,6 +50,31 @@ public struct RegionExplorationStat: Sendable, Hashable, Identifiable {
         self.unlockedLandmarkCount = unlockedLandmarkCount
         self.totalLandmarkCount = totalLandmarkCount
     }
+
+    public func localizedName(for lang: AppLanguage) -> String {
+        if lang.resolved == .traditionalChinese { return name }
+        switch scope {
+        case .continent:
+            return L10n.continentName(name, lang: lang)
+        case .country:
+            return L10n.countryName(name, lang: lang)
+        case .city, .global:
+            return L10n.tr(name, lang: lang)
+        }
+    }
+
+    public func localizedParentName(for lang: AppLanguage) -> String? {
+        guard let parentName else { return nil }
+        if lang.resolved == .traditionalChinese { return parentName }
+        switch scope {
+        case .country:
+            return L10n.continentName(parentName, lang: lang)
+        case .city:
+            return L10n.countryName(parentName, lang: lang)
+        case .continent, .global:
+            return L10n.tr(parentName, lang: lang)
+        }
+    }
 }
 
 /// Combined global, continental, national, and city-level exploration summary.
@@ -195,6 +220,20 @@ public struct HistoricalTimelineSummary: Sendable, Hashable {
         self.latestYear = latestYear
         self.spanYears = spanYears
         self.spanDescription = spanDescription
+    }
+
+    public func spanDescription(for lang: AppLanguage) -> String {
+        if lang.resolved == .traditionalChinese { return spanDescription }
+        guard let earliest = earliestYear, let latest = latestYear else {
+            return L10n.tr("尚未解鎖帶年份標記的歷史遺跡", lang: lang)
+        }
+        let fmtYear: (Int) -> String = { y in
+            L10n.formatYearBuilt(y < 0 ? "西元前 \(abs(y)) 年" : "\(y)", numeric: y, lang: lang)
+        }
+        if earliest == latest {
+            return L10n.fmt("你走過的古蹟聚焦於 %@", lang: lang, fmtYear(earliest))
+        }
+        return L10n.fmt("你走過的古蹟橫跨 %@–%@（共 %d 年）", lang: lang, fmtYear(earliest), fmtYear(latest), spanYears)
     }
 
     public static func build(

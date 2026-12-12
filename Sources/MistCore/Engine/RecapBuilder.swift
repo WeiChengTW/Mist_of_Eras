@@ -71,6 +71,92 @@ public struct RecapSummary: Sendable, Hashable {
         self.featuredNotes = featuredNotes
         self.nextExhibitionPreview = nextExhibitionPreview
     }
+
+    public func localizedPeriodLabel(for lang: AppLanguage, calendar: Calendar = Calendar(identifier: .gregorian)) -> String {
+        if lang.resolved == .traditionalChinese { return periodLabel }
+        let year = calendar.component(.year, from: interval.start)
+        let durationDays = interval.duration / 86_400.0
+        if durationDays >= 300 {
+            return L10n.fmt("%lld 年度探索特展", lang: lang, Int64(year))
+        }
+        let month = calendar.component(.month, from: interval.start)
+        let quarter = ((month - 1) / 3) + 1
+        let seasonKey: String
+        switch quarter {
+        case 1: seasonKey = "春季"
+        case 2: seasonKey = "夏季"
+        case 3: seasonKey = "秋季"
+        default: seasonKey = "冬季"
+        }
+        return L10n.fmt("%lld %@探索特展", lang: lang, Int64(year), L10n.tr(seasonKey, lang: lang))
+    }
+
+    public func localizedDistanceComparison(for lang: AppLanguage) -> String {
+        if lang.resolved == .traditionalChinese { return distanceComparisonText }
+        if totalDistanceMeters < 1_000 {
+            return L10n.fmt("累積 %.0f 公尺，相當於散步繞行古城垣一圈", lang: lang, totalDistanceMeters)
+        } else if totalDistanceMeters < 21_097 {
+            let trackLaps = totalDistanceMeters / 400.0
+            return L10n.fmt("相當於 %.0f 圈 400 公尺操場跑道", lang: lang, trackLaps)
+        } else if totalDistanceMeters < 100_000 {
+            let halfMarathons = totalDistanceMeters / 21_097.5
+            return L10n.fmt("相當於跑完 %.1f 場半程馬拉松", lang: lang, halfMarathons)
+        } else {
+            let taiwanCoastPercent = (totalDistanceMeters / 1_100_000.0) * 100.0
+            return L10n.fmt("累積 %.1f 公里，已達環島一圈距離的 %.1f%%", lang: lang, totalDistanceMeters / 1_000.0, taiwanCoastPercent)
+        }
+    }
+
+    public func localizedElevationComparison(for lang: AppLanguage) -> String {
+        if lang.resolved == .traditionalChinese { return elevationComparisonText }
+        if totalElevationGainMeters < 50 {
+            return L10n.fmt("總爬升 %.0f 公尺，平穩穿梭於城市街巷之間", lang: lang, totalElevationGainMeters)
+        } else if totalElevationGainMeters < 1_500 {
+            let taipei101Ratio = totalElevationGainMeters / 508.0
+            return L10n.fmt("相當於攀登 %.1f 座臺北 101 大樓高度", lang: lang, taipei101Ratio)
+        } else {
+            let yushanRatio = totalElevationGainMeters / 3_952.0
+            return L10n.fmt("相當於登頂 %.2f 座玉山主峰海拔", lang: lang, yushanRatio)
+        }
+    }
+
+    public func localizedPeakSlotDescription(for lang: AppLanguage) -> String {
+        if lang.resolved == .traditionalChinese { return peakSlotDescription }
+        let weekdayKeys = ["週日", "週一", "週二", "週三", "週四", "週五", "週六"]
+        let slotKeys = ["深夜 (00–05)", "清晨 (06–11)", "午後 (12–17)", "夜晚 (18–23)"]
+        var bestDay = 0
+        var bestSlot = 0
+        var bestCount = 0
+        for d in 0..<7 {
+            for s in 0..<4 where d < weekdayTimeMatrix.count && s < weekdayTimeMatrix[d].count && weekdayTimeMatrix[d][s] > bestCount {
+                bestCount = weekdayTimeMatrix[d][s]
+                bestDay = d
+                bestSlot = s
+            }
+        }
+        guard bestCount > 0 else {
+            return L10n.tr("尚無足夠探索時段紀錄", lang: lang)
+        }
+        let w = L10n.tr(weekdayKeys[bestDay], lang: lang)
+        let sl = L10n.tr(slotKeys[bestSlot], lang: lang)
+        return L10n.fmt("你最常在「%@ %@」出發探索（共 %d 趟）", lang: lang, w, sl, bestCount)
+    }
+
+    public func localizedNextExhibitionPreview(for lang: AppLanguage, progress: ExplorerProgress, landmarks: [HistoricalLandmark]) -> String {
+        if lang.resolved == .traditionalChinese { return nextExhibitionPreview }
+        let locked = landmarks.filter { progress.unlockedLandmarks[$0.id] == nil }
+        guard !locked.isEmpty else {
+            return L10n.fmt("你已點亮全部 %d 座已知歷史古蹟，期待下一期跨海新路線！", lang: lang, landmarks.count)
+        }
+        let lastCoord = progress.routeHistory.last?.coordinate
+            ?? progress.unlockedLandmarks.values.max(by: { $0.unlockedAt < $1.unlockedAt })?.unlockedCoordinate
+        if let coord = lastCoord,
+           let nearest = locked.min(by: { $0.coordinate.distance(to: coord) < $1.coordinate.distance(to: coord) }) {
+            let km = nearest.coordinate.distance(to: coord) / 1_000.0
+            return L10n.fmt("下一站推薦：「%@」（距離最近足跡約 %.1f 公里），還有 %d 座遺跡待點亮。", lang: lang, nearest.localizedName(for: lang), km, locked.count)
+        }
+        return L10n.fmt("尚有 %d 座歷史遺跡等待你撥開迷霧、收入下期特展。", lang: lang, locked.count)
+    }
 }
 
 /// Pure, stateless recap computation engine for quarterly and annual Mist of Eras exhibitions.

@@ -55,6 +55,10 @@ public enum LandmarkUnlockStage: Int, Sendable, Codable, Hashable, CaseIterable,
         }
     }
 
+    public func displayName(for lang: AppLanguage) -> String {
+        L10n.tr(displayName, lang: lang)
+    }
+
     public var sealTitle: String {
         switch self {
         case .locked: return "未解鎖"
@@ -62,6 +66,10 @@ public enum LandmarkUnlockStage: Int, Sendable, Codable, Hashable, CaseIterable,
         case .storyUnlocked: return "熟客"
         case .mastered: return "守護者"
         }
+    }
+
+    public func sealTitle(for lang: AppLanguage) -> String {
+        L10n.tr(sealTitle, lang: lang)
     }
 
     /// True once the explorer has visited the landmark at least once, unlocking full stories and fun facts immediately.

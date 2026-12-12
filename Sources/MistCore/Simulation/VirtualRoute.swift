@@ -130,6 +130,13 @@ public struct VirtualRoute: Sendable, Codable, Hashable, Identifiable {
             remainingLandmarkIDs: remaining
         )
     }
+
+    public func localizedName(for lang: AppLanguage) -> String { L10n.tr(name, lang: lang) }
+    public func localizedSubtitle(for lang: AppLanguage) -> String { L10n.tr(subtitle, lang: lang) }
+    public func localizedDescription(for lang: AppLanguage) -> String { L10n.tr(description, lang: lang) }
+    public func localizedRegion(for lang: AppLanguage) -> String { L10n.tr(region, lang: lang) }
+    public func localizedThemeTag(for lang: AppLanguage) -> String { L10n.tr(themeTag, lang: lang) }
+    public func localizedDifficultyLabel(for lang: AppLanguage) -> String { L10n.tr(difficultyLabel, lang: lang) }
 }
 
 /// Built-in curated routes passing directly through Taiwan's historical landmarks.

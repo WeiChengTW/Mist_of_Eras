@@ -180,6 +180,10 @@ public enum VisitDepthLevel: Int, Sendable, Codable, Hashable, CaseIterable, Com
         }
     }
 
+    public func displayName(for lang: AppLanguage) -> String {
+        L10n.tr(displayName, lang: lang)
+    }
+
     public var intensityNormalized: Double {
         switch self {
         case .firstVisit: return 0.25
@@ -326,5 +330,28 @@ public struct RevisitHotspot: Sendable, Codable, Hashable, Identifiable {
         self.totalVisitCount = totalVisitCount
         self.cellCount = cellCount
         self.depthLevel = depthLevel
+    }
+
+    public func localizedTitle(for lang: AppLanguage, landmarks: [HistoricalLandmark] = []) -> String {
+        if lang.resolved == .traditionalChinese { return title }
+        if let landmarkID {
+            if let lm = landmarks.first(where: { $0.id == landmarkID }) {
+                return lm.localizedName(for: lang)
+            }
+            if let copy = LandmarkLocalizationStore.shared.entry(for: landmarkID, language: lang),
+               let n = copy.n, !n.isEmpty {
+                return n
+            }
+        }
+        return L10n.tr(title, lang: lang)
+    }
+
+    public func localizedSubtitle(for lang: AppLanguage, landmarks: [HistoricalLandmark] = []) -> String {
+        if lang.resolved == .traditionalChinese { return subtitle }
+        if let landmarkID, let lm = landmarks.first(where: { $0.id == landmarkID }) {
+            let locRegion = L10n.tr(lm.region, lang: lang)
+            return "\(locRegion) • \(lm.era.shortTitle(for: lang))"
+        }
+        return subtitle
     }
 }

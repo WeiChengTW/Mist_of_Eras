@@ -16,6 +16,10 @@ public enum TrackingPowerProfile: String, Sendable, Codable, Hashable, CaseItera
         }
     }
 
+    public func displayName(for lang: AppLanguage) -> String {
+        L10n.tr(displayName, lang: lang)
+    }
+
     public var subtitle: String {
         switch self {
         case .highAccuracy: return "高頻定位・適合慢跑與密集街巷探索"
@@ -24,12 +28,20 @@ public enum TrackingPowerProfile: String, Sendable, Codable, Hashable, CaseItera
         }
     }
 
+    public func subtitle(for lang: AppLanguage) -> String {
+        L10n.tr(subtitle, lang: lang)
+    }
+
     public var batteryHint: String {
         switch self {
         case .highAccuracy: return "電量消耗：高（每 5m 採樣）"
         case .balanced: return "電量消耗：中（每 15m 採樣）"
         case .batterySaver: return "電量消耗：低（每 40m 採樣・自動補點）"
         }
+    }
+
+    public func batteryHint(for lang: AppLanguage) -> String {
+        L10n.tr(batteryHint, lang: lang)
     }
 
     /// Suggested `CLLocationManager.distanceFilter` in meters.

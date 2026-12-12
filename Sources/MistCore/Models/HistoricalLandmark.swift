@@ -37,6 +37,10 @@ public enum LandmarkContentTier: String, Sendable, Codable, Hashable, CaseIterab
         case .standard: return "史蹟登錄"
         }
     }
+
+    public func displayName(for lang: AppLanguage) -> String {
+        L10n.tr(displayName, lang: lang)
+    }
 }
 
 /// 統一的文資等級，由各資料來源的級別文字對應而來（例如「縣(市)定古蹟」「縣定古蹟」都算縣市定）。
@@ -53,6 +57,10 @@ public enum LandmarkGrade: String, Sendable, Codable, Hashable, CaseIterable, Co
         case .municipal: return "直轄市・縣市定"
         case .registered: return "歷史建築・登錄"
         }
+    }
+
+    public func displayName(for lang: AppLanguage) -> String {
+        L10n.tr(displayName, lang: lang)
     }
 
     public var rank: Int { Self.allCases.firstIndex(of: self) ?? 0 }

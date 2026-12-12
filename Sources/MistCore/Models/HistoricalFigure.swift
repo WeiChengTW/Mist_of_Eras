@@ -43,6 +43,11 @@ public struct HistoricalFigure: Sendable, Codable, Hashable, Identifiable {
             remainingLandmarkIDs: remaining
         )
     }
+
+    public func localizedName(for lang: AppLanguage) -> String { L10n.tr(name, lang: lang) }
+    public func localizedLifespan(for lang: AppLanguage) -> String { L10n.tr(lifespan, lang: lang) }
+    public func localizedTitle(for lang: AppLanguage) -> String { L10n.tr(title, lang: lang) }
+    public func localizedBiography(for lang: AppLanguage) -> String { L10n.tr(biography, lang: lang) }
 }
 
 /// Completion tracking for a single `HistoricalFigure`'s footprint trail.

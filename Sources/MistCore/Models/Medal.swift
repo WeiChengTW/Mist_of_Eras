@@ -29,6 +29,10 @@ public enum MedalTier: String, Sendable, Codable, Hashable, CaseIterable, Compar
         }
     }
 
+    public func displayName(for lang: AppLanguage) -> String {
+        L10n.tr(displayName, lang: lang)
+    }
+
     public var accentHex: String {
         switch self {
         case .bronze: return "#B87333"
@@ -66,6 +70,10 @@ public enum MedalCategory: String, Sendable, Codable, Hashable, CaseIterable, Id
         }
     }
 
+    public func displayName(for lang: AppLanguage) -> String {
+        L10n.tr(displayName, lang: lang)
+    }
+
     public var sortRank: Int {
         switch self {
         case .exploration: return 0
@@ -92,6 +100,10 @@ public enum MedalSortOption: String, Sendable, Codable, Hashable, CaseIterable, 
         case .tierDescending: return "稀有度優先"
         case .category: return "依分類檢視"
         }
+    }
+
+    public func displayName(for lang: AppLanguage) -> String {
+        L10n.tr(displayName, lang: lang)
     }
 }
 
@@ -164,6 +176,57 @@ public enum MedalCondition: Sendable, Codable, Hashable {
             return "於每年 \(month)/\(startDay)–\(month)/\(endDay) 全國古蹟日期間解鎖或造訪任一古蹟"
         }
     }
+
+    public func requirementText(for lang: AppLanguage) -> String {
+        let resolved = lang.resolved
+        if resolved == .traditionalChinese { return requirementText }
+        switch self {
+        case .exploredAreaSquareMeters(let area):
+            if area >= 1_000_000 {
+                return L10n.fmt("探索面積達 %.2f 平方公里", lang: resolved, area / 1_000_000.0)
+            } else {
+                return L10n.fmt("消除迷霧面積達 %.0f 平方公尺", lang: resolved, area)
+            }
+        case .totalDistanceMeters(let distance):
+            if distance >= 1_000 {
+                return L10n.fmt("累計探索里程達 %.1f 公里", lang: resolved, distance / 1_000.0)
+            } else {
+                return L10n.fmt("累計探索里程達 %.0f 公尺", lang: resolved, distance)
+            }
+        case .unlockedLandmarkCount(let count):
+            return L10n.fmt("解鎖 %d 座歷史遺跡", lang: resolved, count)
+        case .unlockedLandmarks(let era, let grade, let region, let target):
+            let regionLoc = region.map { L10n.countryName($0, lang: resolved) == $0 ? L10n.tr($0, lang: resolved) : L10n.countryName($0, lang: resolved) }
+            let eraLoc = era?.displayName(for: resolved)
+            let gradeLoc = grade?.displayName(for: resolved)
+            let scope = [regionLoc, eraLoc, gradeLoc].compactMap { $0 }.joined(separator: " ")
+            if let target {
+                return L10n.fmt("解鎖 %1$d 處 %2$@", lang: resolved, target, scope)
+            } else {
+                return L10n.fmt("解鎖全部 %@", lang: resolved, scope)
+            }
+        case .singleSessionDistanceMeters(let distance):
+            if distance >= 1_000 {
+                return L10n.fmt("單次出征里程達 %.1f 公里", lang: resolved, distance / 1_000.0)
+            } else {
+                return L10n.fmt("單次出征里程達 %.0f 公尺", lang: resolved, distance)
+            }
+        case .maxCellVisitCount(let targetVisits):
+            return L10n.fmt("任一網格重訪次數達 %d 次", lang: resolved, targetVisits)
+        case .revisitedCellCount(let minVisits, let cellCount):
+            return L10n.fmt("累計 %1$d 個網格重訪達 %2$d 次以上", lang: resolved, cellCount, minVisits)
+        case .visitedCountryCount(let targetCountries):
+            return L10n.fmt("實地踏足 %d 個國家或地區", lang: resolved, targetCountries)
+        case .visitedCityCount(let targetCities):
+            return L10n.fmt("實地造訪 %d 座城市", lang: resolved, targetCities)
+        case .taiwanCitiesCompleted(let count):
+            return L10n.fmt("完成臺灣 %d 縣市全境足跡", lang: resolved, count)
+        case .maxSingleCityVisitDays(let targetDays):
+            return L10n.fmt("在同一座城市累積造訪達 %d 天", lang: resolved, targetDays)
+        case .heritageDayVisit(let month, let startDay, let endDay):
+            return L10n.fmt("於每年 %1$d/%2$d–%3$d/%4$d 全國古蹟日期間解鎖或造訪任一古蹟", lang: resolved, month, startDay, month, endDay)
+        }
+    }
 }
 
 /// An honor medal awarded for exploration milestones and thematic heritage collections.
@@ -198,6 +261,22 @@ public struct Medal: Sendable, Codable, Hashable, Identifiable {
         self.condition = condition
         self.iconName = iconName
         self.issuedCertificateTitle = issuedCertificateTitle
+    }
+
+    public func localizedTitle(for lang: AppLanguage) -> String {
+        L10n.tr(title, lang: lang)
+    }
+
+    public func localizedSubtitle(for lang: AppLanguage) -> String {
+        L10n.tr(subtitle, lang: lang)
+    }
+
+    public func localizedDescription(for lang: AppLanguage) -> String {
+        L10n.tr(description, lang: lang)
+    }
+
+    public func localizedIssuedCertificateTitle(for lang: AppLanguage) -> String {
+        L10n.tr(issuedCertificateTitle, lang: lang)
     }
 }
 

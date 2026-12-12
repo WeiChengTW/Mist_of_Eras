@@ -23,6 +23,10 @@ public enum HistoricalEra: String, Sendable, Codable, Hashable, CaseIterable, Id
         }
     }
 
+    public func displayName(for lang: AppLanguage) -> String {
+        L10n.tr(displayName, lang: lang)
+    }
+
     /// Compact era badge title.
     public var shortTitle: String {
         switch self {
@@ -35,6 +39,10 @@ public enum HistoricalEra: String, Sendable, Codable, Hashable, CaseIterable, Id
         }
     }
 
+    public func shortTitle(for lang: AppLanguage) -> String {
+        L10n.tr(shortTitle, lang: lang)
+    }
+
     /// Approximate chronological range label.
     public var timeSpanDescription: String {
         switch self {
@@ -45,6 +53,10 @@ public enum HistoricalEra: String, Sendable, Codable, Hashable, CaseIterable, Id
         case .modernHeritage: return "1945 – 當代"
         case .worldWonders: return "跨時代人類文明瑰寶"
         }
+    }
+
+    public func timeSpanDescription(for lang: AppLanguage) -> String {
+        L10n.tr(timeSpanDescription, lang: lang)
     }
 
     /// Semantic design token name for the UI theme layer.
@@ -99,6 +111,10 @@ public enum HistoricalEra: String, Sendable, Codable, Hashable, CaseIterable, Id
         case .worldWonders:
             return "橫跨歐亞與安地斯山巔的世界遺產瑰寶，見證不同文明的建築極致。"
         }
+    }
+
+    public func eraGuideSummary(for lang: AppLanguage) -> String {
+        L10n.tr(eraGuideSummary, lang: lang)
     }
 
     /// Suggested SF Symbol icon representing the era.
