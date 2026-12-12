@@ -39,6 +39,41 @@ public enum LandmarkContentTier: String, Sendable, Codable, Hashable, CaseIterab
     }
 }
 
+/// 統一的文資等級，由各資料來源的級別文字對應而來（例如「縣(市)定古蹟」「縣定古蹟」都算縣市定）。
+public enum LandmarkGrade: String, Sendable, Codable, Hashable, CaseIterable, Comparable {
+    case registered
+    case municipal
+    case national
+    case worldHeritage
+
+    public var displayName: String {
+        switch self {
+        case .worldHeritage: return "世界遺產"
+        case .national: return "國定"
+        case .municipal: return "直轄市・縣市定"
+        case .registered: return "歷史建築・登錄"
+        }
+    }
+
+    public var rank: Int { Self.allCases.firstIndex(of: self) ?? 0 }
+
+    public static func < (lhs: Self, rhs: Self) -> Bool { lhs.rank < rhs.rank }
+
+    /// 由資料來源的級別文字推出等級；不認得的一律算登錄。
+    public init(category: String?) {
+        let text = category ?? ""
+        if text.contains("世界遺產") {
+            self = .worldHeritage
+        } else if text.contains("國定") {
+            self = .national
+        } else if text.contains("古蹟") || text.contains("考古遺址") {
+            self = .municipal
+        } else {
+            self = .registered
+        }
+    }
+}
+
 /// A discoverable real-world historical site with rich editorial storytelling or verified open-data metadata.
 public struct HistoricalLandmark: Sendable, Codable, Hashable, Identifiable {
     public let id: String
@@ -54,6 +89,8 @@ public struct HistoricalLandmark: Sendable, Codable, Hashable, Identifiable {
     public let continent: String
     public let address: String?
     public let category: String?
+    /// 由 `category` 推出，讀取時算一次（勳章判斷會對全部古蹟反覆篩選）。
+    public let grade: LandmarkGrade
     public let yearBuilt: String
     public let yearBuiltNumeric: Int?
     public let sourceAttribution: String?
@@ -64,6 +101,7 @@ public struct HistoricalLandmark: Sendable, Codable, Hashable, Identifiable {
     public let eraLayers: [LandmarkEraLayer]?
     public let certificateTitle: String
     public let badgeIconName: String
+
 
     /// Backward-compatible non-optional story string (falls back to `summary` for `.standard` entries).
     public var fullStory: String {
@@ -124,6 +162,7 @@ public struct HistoricalLandmark: Sendable, Codable, Hashable, Identifiable {
         self.continent = continent
         self.address = address
         self.category = category
+        self.grade = LandmarkGrade(category: category)
         self.yearBuilt = yearBuilt
         self.yearBuiltNumeric = yearBuiltNumeric
         self.sourceAttribution = sourceAttribution
@@ -178,6 +217,7 @@ public struct HistoricalLandmark: Sendable, Codable, Hashable, Identifiable {
         self.continent = try container.decodeIfPresent(String.self, forKey: .continent) ?? "亞洲"
         self.address = try container.decodeIfPresent(String.self, forKey: .address)
         self.category = try container.decodeIfPresent(String.self, forKey: .category)
+        self.grade = LandmarkGrade(category: category)
         self.yearBuilt = try container.decode(String.self, forKey: .yearBuilt)
         self.yearBuiltNumeric = try container.decodeIfPresent(Int.self, forKey: .yearBuiltNumeric)
         self.sourceAttribution = try container.decodeIfPresent(String.self, forKey: .sourceAttribution)

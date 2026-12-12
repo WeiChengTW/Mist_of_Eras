@@ -41,14 +41,9 @@ public enum AchievementEvaluator {
             return progress.totalDistanceMeters >= targetDistance
         case .unlockedLandmarkCount(let targetCount):
             return progress.unlockedLandmarks.count >= targetCount
-        case .completedEra(let era):
-            let eraLandmarks = landmarks.filter { $0.era == era }
-            guard !eraLandmarks.isEmpty else { return false }
-            return eraLandmarks.allSatisfy { progress.unlockedLandmarks[$0.id] != nil }
-        case .completedRegion(let regionPrefix):
-            let regionLandmarks = landmarks.filter { $0.region.hasPrefix(regionPrefix) || $0.region == regionPrefix }
-            guard !regionLandmarks.isEmpty else { return false }
-            return regionLandmarks.allSatisfy { progress.unlockedLandmarks[$0.id] != nil }
+        case .unlockedLandmarks(let era, let grade, let region, let target):
+            let counts = landmarkCounts(era: era, grade: grade, region: region, target: target, progress: progress, landmarks: landmarks)
+            return counts.required > 0 && counts.unlocked >= counts.required
         case .singleSessionDistanceMeters(let targetDistance):
             return progress.currentSessionDistanceMeters >= targetDistance
         case .maxCellVisitCount(let targetVisits):
@@ -72,6 +67,47 @@ public enum AchievementEvaluator {
             return progress.landmarkLastVisitedAt.values.contains {
                 matchesDateWindow($0, month: month, startDay: startDay, endDay: endDay)
             }
+        }
+    }
+
+    /// 符合條件的古蹟中已解鎖幾座、需要幾座。目標超過現有數量時以現有數量為準。
+    static func landmarkCounts(
+        era: HistoricalEra?,
+        grade: LandmarkGrade?,
+        region: String?,
+        target: Int?,
+        progress: ExplorerProgress,
+        landmarks: [HistoricalLandmark]
+    ) -> (unlocked: Int, required: Int) {
+        let matches: (HistoricalLandmark) -> Bool = {
+            (era == nil || $0.era == era)
+                && (grade == nil || $0.grade == grade)
+                && (region.map($0.region.hasPrefix) ?? true)
+        }
+        // 每走一步都會判斷勳章：已解鎖的只有幾十筆，從那邊查；符合條件的總數則快取，不必每次掃描數千筆古蹟
+        let index = LandmarkSpatialIndex.resolved(for: landmarks)
+        let unlocked = progress.unlockedLandmarks.keys.reduce(0) { count, id in
+            count + ((index.landmark(id: id).map(matches) ?? false) ? 1 : 0)
+        }
+        let key = "\(era?.rawValue ?? "")|\(grade?.rawValue ?? "")|\(region ?? "")|\(landmarks.count)|\(landmarks.first?.id ?? "")|\(landmarks.last?.id ?? "")"
+        let total = matchingCountCache.value(for: key) { landmarks.filter(matches).count }
+        return (unlocked, min(target ?? total, total))
+    }
+
+    // ponytail: 以 count + 首尾 id 當 key，同樣長度、同樣首尾但內容不同的清單會撞 key；目前只有內建目錄和測試用的小清單
+    private static let matchingCountCache = CountCache()
+
+    private final class CountCache: @unchecked Sendable {
+        private let lock = NSLock()
+        private var storage: [String: Int] = [:]
+
+        func value(for key: String, compute: () -> Int) -> Int {
+            lock.lock()
+            defer { lock.unlock() }
+            if let hit = storage[key] { return hit }
+            let value = compute()
+            storage[key] = value
+            return value
         }
     }
 
@@ -100,16 +136,10 @@ public enum AchievementEvaluator {
             raw = progress.totalDistanceMeters / max(1.0, targetDistance)
         case .unlockedLandmarkCount(let targetCount):
             raw = Double(progress.unlockedLandmarks.count) / Double(max(1, targetCount))
-        case .completedEra(let era):
-            let eraLandmarks = landmarks.filter { $0.era == era }
-            guard !eraLandmarks.isEmpty else { return 0.0 }
-            let unlocked = eraLandmarks.filter { progress.unlockedLandmarks[$0.id] != nil }.count
-            raw = Double(unlocked) / Double(eraLandmarks.count)
-        case .completedRegion(let regionPrefix):
-            let regionLandmarks = landmarks.filter { $0.region.hasPrefix(regionPrefix) || $0.region == regionPrefix }
-            guard !regionLandmarks.isEmpty else { return 0.0 }
-            let unlocked = regionLandmarks.filter { progress.unlockedLandmarks[$0.id] != nil }.count
-            raw = Double(unlocked) / Double(regionLandmarks.count)
+        case .unlockedLandmarks(let era, let grade, let region, let target):
+            let counts = landmarkCounts(era: era, grade: grade, region: region, target: target, progress: progress, landmarks: landmarks)
+            guard counts.required > 0 else { return 0.0 }
+            raw = Double(counts.unlocked) / Double(counts.required)
         case .singleSessionDistanceMeters(let targetDistance):
             raw = progress.currentSessionDistanceMeters / max(1.0, targetDistance)
         case .maxCellVisitCount(let targetVisits):
@@ -146,14 +176,9 @@ public enum AchievementEvaluator {
             return String(format: "%.2f / %.2f km", progress.totalDistanceMeters / 1_000.0, targetDistance / 1_000.0)
         case .unlockedLandmarkCount(let targetCount):
             return "\(min(progress.unlockedLandmarks.count, targetCount)) / \(targetCount) 座"
-        case .completedEra(let era):
-            let eraLandmarks = landmarks.filter { $0.era == era }
-            let unlocked = eraLandmarks.filter { progress.unlockedLandmarks[$0.id] != nil }.count
-            return "\(unlocked) / \(eraLandmarks.count) 座"
-        case .completedRegion(let regionPrefix):
-            let regionLandmarks = landmarks.filter { $0.region.hasPrefix(regionPrefix) || $0.region == regionPrefix }
-            let unlocked = regionLandmarks.filter { progress.unlockedLandmarks[$0.id] != nil }.count
-            return "\(unlocked) / \(regionLandmarks.count) 座"
+        case .unlockedLandmarks(let era, let grade, let region, let target):
+            let counts = landmarkCounts(era: era, grade: grade, region: region, target: target, progress: progress, landmarks: landmarks)
+            return "\(min(counts.unlocked, counts.required)) / \(counts.required) 座"
         case .singleSessionDistanceMeters(let targetDistance):
             return String(format: "%.2f / %.2f km", progress.currentSessionDistanceMeters / 1_000.0, targetDistance / 1_000.0)
         case .maxCellVisitCount(let targetVisits):

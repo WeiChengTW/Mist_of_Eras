@@ -100,8 +100,8 @@ public enum MedalCondition: Sendable, Codable, Hashable {
     case exploredAreaSquareMeters(Double)
     case totalDistanceMeters(Double)
     case unlockedLandmarkCount(Int)
-    case completedEra(HistoricalEra)
-    case completedRegion(String)
+    /// 解鎖符合條件的古蹟達 `target` 座；`target` 為 nil 表示要全部解鎖。條件為 nil 表示不限。
+    case unlockedLandmarks(era: HistoricalEra? = nil, grade: LandmarkGrade? = nil, region: String? = nil, target: Int? = nil)
     case singleSessionDistanceMeters(Double)
     case maxCellVisitCount(Int)
     case revisitedCellCount(minVisits: Int, cellCount: Int)
@@ -116,7 +116,7 @@ public enum MedalCondition: Sendable, Codable, Hashable {
         switch self {
         case .exploredAreaSquareMeters, .visitedCountryCount, .visitedCityCount, .taiwanCitiesCompleted: return .exploration
         case .totalDistanceMeters, .singleSessionDistanceMeters: return .distance
-        case .unlockedLandmarkCount, .completedEra, .completedRegion, .heritageDayVisit: return .landmarks
+        case .unlockedLandmarkCount, .unlockedLandmarks, .heritageDayVisit: return .landmarks
         case .maxCellVisitCount, .revisitedCellCount, .maxSingleCityVisitDays: return .revisit
         }
     }
@@ -138,10 +138,10 @@ public enum MedalCondition: Sendable, Codable, Hashable {
             }
         case .unlockedLandmarkCount(let count):
             return "解鎖 \(count) 座歷史遺跡"
-        case .completedEra(let era):
-            return "完成「\(era.displayName)」時代全遺跡巡禮"
-        case .completedRegion(let regionPrefix):
-            return "完成「\(regionPrefix)」地區所有已知古蹟探索"
+        case .unlockedLandmarks(let era, let grade, let region, let target):
+            let scope = [region, era.map { "「\($0.displayName)」" }, grade?.displayName].compactMap { $0 }.joined()
+            let noun = grade == .worldHeritage ? "" : "古蹟"
+            return target.map { "解鎖 \($0) 座\(scope)\(noun)" } ?? "解鎖全部\(scope)\(noun)"
         case .singleSessionDistanceMeters(let distance):
             if distance >= 1_000 {
                 return String(format: "單次出征里程達 %.1f 公里", distance / 1_000.0)
@@ -277,32 +277,72 @@ public enum MedalCatalog {
         Medal(
             id: "medal-ming-qing-master",
             title: "明清風華典藏家",
-            subtitle: "走遍全數清代城門與老街商脈",
-            description: "成功解鎖目錄中所有「明清史蹟」時代的歷史遺跡，完整見證府城風華。",
+            subtitle: "走訪三十座清代城門與老街商脈",
+            description: "解鎖 30 座「明清史蹟」時代的歷史遺跡，見證府城與街庄的風華。",
             tier: .gold,
-            condition: .completedEra(.mingQing),
+            condition: .unlockedLandmarks(era: .mingQing, target: 30),
             iconName: "building.columns.fill",
             issuedCertificateTitle: "明清史蹟全覽宗師認證"
         ),
         Medal(
             id: "medal-taipei-guardian",
             title: "臺北城垣守護者",
-            subtitle: "完整踏查臺北地區全部經典史蹟",
-            description: "解鎖所有位於「臺北市」的歷史遺跡，從北門承恩門到自由廣場無一遺漏。",
+            subtitle: "踏查臺北市全部國定古蹟",
+            description: "解鎖所有位於「臺北市」的國定古蹟，從北門承恩門到總統府無一遺漏。",
             tier: .gold,
-            condition: .completedRegion("臺北市"),
+            condition: .unlockedLandmarks(grade: .national, region: "臺北市"),
             iconName: "shield.checkered",
             issuedCertificateTitle: "臺北城垣全境踏查金璽狀"
         ),
         Medal(
             id: "medal-era-legend",
             title: "時代大航海家",
-            subtitle: "跨越八座歷史名勝與廣袤迷霧",
-            description: "解鎖至少 8 座歷史遺跡，成為足以載入時代迷霧編年史的傳奇探索者。",
+            subtitle: "跨越百座歷史名勝與廣袤迷霧",
+            description: "解鎖至少 100 座歷史遺跡，成為足以載入時代迷霧編年史的傳奇探索者。",
             tier: .legendary,
-            condition: .unlockedLandmarkCount(8),
+            condition: .unlockedLandmarkCount(100),
             iconName: "crown.fill",
             issuedCertificateTitle: "時代迷霧傳奇大航海家金榜"
+        ),
+        Medal(
+            id: "medal-national-first",
+            title: "國定古蹟初訪",
+            subtitle: "第一座國家級文化資產",
+            description: "解鎖第一座國定古蹟，踏進國家級文化資產的殿堂。",
+            tier: .silver,
+            condition: .unlockedLandmarks(grade: .national, target: 1),
+            iconName: "seal.fill",
+            issuedCertificateTitle: "國定古蹟初訪認證"
+        ),
+        Medal(
+            id: "medal-national-10",
+            title: "國定古蹟巡禮者",
+            subtitle: "十座國家級文化資產",
+            description: "解鎖 10 座國定古蹟。",
+            tier: .gold,
+            condition: .unlockedLandmarks(grade: .national, target: 10),
+            iconName: "rosette",
+            issuedCertificateTitle: "國定古蹟十景巡禮金狀"
+        ),
+        Medal(
+            id: "medal-world-heritage-first",
+            title: "世界遺產初訪",
+            subtitle: "第一處人類共同的文化寶藏",
+            description: "解鎖第一處 UNESCO 世界遺產。",
+            tier: .silver,
+            condition: .unlockedLandmarks(grade: .worldHeritage, target: 1),
+            iconName: "globe.europe.africa.fill",
+            issuedCertificateTitle: "世界遺產初訪認證"
+        ),
+        Medal(
+            id: "medal-world-heritage-10",
+            title: "世界遺產收藏家",
+            subtitle: "走過十處世界遺產",
+            description: "解鎖 10 處 UNESCO 世界遺產。",
+            tier: .legendary,
+            condition: .unlockedLandmarks(grade: .worldHeritage, target: 10),
+            iconName: "globe",
+            issuedCertificateTitle: "世界遺產十景收藏家金榜"
         ),
         Medal(
             id: "medal-familiar-paths",
