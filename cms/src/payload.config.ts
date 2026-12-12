@@ -12,6 +12,7 @@ import { en } from '@payloadcms/translations/languages/en'
 import { Users } from './collections/Users'
 import { Media } from './collections/Media'
 import { Landmarks } from './collections/Landmarks'
+import { Submissions } from './collections/Submissions'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -24,7 +25,7 @@ export default buildConfig({
       baseDir: path.resolve(dirname),
     },
   },
-  collections: [Landmarks, Media, Users],
+  collections: [Submissions, Landmarks, Media, Users],
   // 後台介面預設繁體中文
   i18n: { supportedLanguages: { 'zh-TW': zhTw, en }, fallbackLanguage: 'zh-TW' },
   editor: lexicalEditor(),
