@@ -17,7 +17,9 @@ export const Users: CollectionConfig = {
   access: {
     create: isAdmin,
     delete: isAdmin,
-    read: isLoggedIn,
+    // 作者只看得到自己的帳號
+    read: ({ req }) =>
+      req.user?.role === 'admin' || (req.user ? { id: { equals: req.user.id } } : false),
     update: ({ req, id }) => req.user?.role === 'admin' || req.user?.id === id,
   },
   fields: [
