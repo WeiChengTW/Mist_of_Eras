@@ -51,6 +51,39 @@
   </tr>
 </table>
 
+### 年度與季度探索特展
+
+<table>
+  <tr>
+    <td align="center">
+      <img src="docs/screenshots/recap-01-entrance.png" width="250" alt="特展入口與典藏室" /><br />
+      <sub>特展入口與典藏室</sub>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/recap-02-quarterly-cover.png" width="250" alt="季度探索特展序幕" /><br />
+      <sub>季度探索特展序幕</sub>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/recap-03-footprint.png" width="250" alt="第二展廳・足跡尺度" /><br />
+      <sub>第二展廳・足跡尺度</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="docs/screenshots/recap-04-new-places.png" width="250" alt="第四展廳・新國家與城市" /><br />
+      <sub>第四展廳・新國家與城市</sub>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/recap-05-rhythm.png" width="250" alt="第七展廳・7×4 探索節奏" /><br />
+      <sub>第七展廳・7×4 探索節奏</sub>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/recap-06-poster.png" width="250" alt="第十一展廳・9:16 紀念海報" /><br />
+      <sub>第十一展廳・9:16 紀念海報</sub>
+    </td>
+  </tr>
+</table>
+
 ## 核心功能
 
 **探索地圖與百年古地圖疊圖**
@@ -89,7 +122,7 @@
 - **桌面小工具共享快照 (`WidgetSnapshotStore`)**：自動同步最新探索數據與最近未解鎖古蹟至共享容器，供 Widget Extension 即時讀取
 
 **多國語言、克制博物館視覺與無障礙**
-- **即時多國語言切換**：支援「跟隨系統 / 繁體中文 / English / 日本語」，於設定頁即可免重啟即時切換全介面（946 組 UI 詞條）、1,237 處世界遺產與 14 處精選故事古蹟內容、匯出獎狀／海報與語音導覽
+- **即時多國語言切換**：支援「跟隨系統 / 繁體中文 / English / 日本語」，於設定頁即可免重啟即時切換全介面（947 組 UI 詞條）、1,237 處世界遺產與 14 處精選故事古蹟內容、匯出獎狀／海報與語音導覽
 - 12 套配色主題（6 組風格 × 深色／淺色，全數符合 WCAG AA ≥ 4.5:1 對比）
 - 標題採用內嵌字型 Noto Serif CJK TC SemiBold，內文全面支援 Dynamic Type
 - 完整支援「減少動態效果 (`Reduce Motion`)」與 VoiceOver 無障礙標籤
@@ -105,7 +138,7 @@ Sources/MistCore/      純 Swift 套件（Swift 6，不依賴 UIKit／MapKit，�
   Localization/        即時多語系管理（AppLocalization）與地標多語系資料載入（LandmarkLocalizationStore）
   Simulation/          5 條主題步行路線目錄與虛擬玩家引擎
   Resources/           landmarks.json（3,550 處：臺灣文資 2,313、世界遺產 1,237）、
-                       l10n.json（946 組英／日介面詞條）、landmarks_i18n.json（1,251 處英／日地標譯文）、
+                       l10n.json（947 組英／日介面詞條）、landmarks_i18n.json（1,251 處英／日地標譯文）、
                        countries.geojson（離線國界）
 App/                   iOS App（SwiftUI + MapKit + SwiftData + HealthKit + AVSpeech）
   Map/                 地圖、迷霧渲染、百年古地圖疊圖、定位、地理圍欄、HealthKit 匯入、座標轉換
@@ -141,6 +174,9 @@ App 本體：用 Xcode 開啟 `MistOfEras.xcodeproj`，選擇 `MistOfEras` schem
 | `-resetProgress` | 清除所有進度 |
 | `-demoShowcase` | 載入臺北古蹟巡禮示範資料 |
 | `-recapShowcase` | 載入多月份旅程並直接開啟 11 展廳回顧特展 |
+| `-recapPeriod <期間>` | 指定特展期間：`annual`（年度）或 `quarter`（季度，搭配 `-recapShowcase`） |
+| `-recapGallery <編號>` | 指定特展起始展廳編號 `1`–`11`（搭配 `-recapShowcase`） |
+| `-recapEntranceOnly` | 載入特展資料後停在獎章與護照館特展入口頁（搭配 `-recapShowcase`） |
 | `-visitDepthShowcase` | 示範四階道路重訪熱度 |
 | `-importSampleGPX` | 匯入臺北範例 GPX 軌跡 |
 | `-dismissUnlock` | 略過解鎖慶祝動畫（搭配示範參數） |

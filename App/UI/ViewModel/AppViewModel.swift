@@ -191,6 +191,7 @@ public final class AppViewModel: ObservableObject {
     @Published public var selectedStoryLandmark: HistoricalLandmark?
     @Published public var selectedCertificate: Certificate?
     @Published public var presentedRecapEntry: RecapPeriodEntry?
+    @Published public var recapInitialGalleryNumber: Int? = nil
     @Published public private(set) var recapEntries: [RecapPeriodEntry] = []
     @Published public private(set) var hasUnreadRecap: Bool = false
     @Published public var isRoutePickerPresented: Bool = false
@@ -1186,6 +1187,7 @@ public final class AppViewModel: ObservableObject {
 
     public func openRecapExhibition(_ entry: RecapPeriodEntry) {
         MistTheme.Haptics.lightTap()
+        recapInitialGalleryNumber = nil
         UserDefaults.standard.set(entry.id, forKey: Self.lastViewedRecapIDDefaultsKey)
         if let latestEligible = recapEntries.first(where: { $0.summary.isEligible }), latestEligible.id == entry.id {
             hasUnreadRecap = false
@@ -1323,13 +1325,16 @@ public final class AppViewModel: ObservableObject {
 
     /// Generates a rich 1-year showcase dataset (multiple countries, cities, eras, landmarks, notes, medals)
     /// and immediately opens the 11-gallery Annual Recap Exhibition for testing and presentation.
-    public func runRecapShowcase() {
+    public func runRecapShowcase(period: String = "annual", presentExhibition: Bool = true) {
         exitVirtualSandboxIfNeeded()
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Asia/Taipei") ?? .current
         let year = calendar.component(.year, from: Date())
 
         let spots: [(month: Int, day: Int, hour: Int, tz: String, title: String, city: String, iso: String, coord: GeoCoordinate, endCoord: GeoCoordinate, altGain: Double)] = [
+            (1, 18, 16, "Asia/Taipei", "大稻埕迪化街歷史漫步", "臺北市", "TW",
+             GeoCoordinate(latitude: 25.05560, longitude: 121.50960),
+             GeoCoordinate(latitude: 25.05980, longitude: 121.50910), 15),
             (2, 14, 9, "Asia/Taipei", "臺北府城北門晨間巡禮", "臺北市", "TW",
              GeoCoordinate(latitude: 25.04775, longitude: 121.51120),
              GeoCoordinate(latitude: 25.04680, longitude: 121.51050), 28),
@@ -1427,10 +1432,25 @@ public final class AppViewModel: ObservableObject {
             calendar: calendar
         )
         let entry = RecapPeriodEntry(id: "\(year)-ANNUAL", summary: annualSummary)
-        recapEntries = [entry]
+        let q1Start = calendar.date(from: DateComponents(year: year, month: 1, day: 1)) ?? Date()
+        let q1End = calendar.date(byAdding: DateComponents(month: 3, second: -1), to: q1Start) ?? Date()
+        let q1Summary = RecapBuilder.build(
+            journeys: builtJourneys,
+            progress: progress,
+            landmarks: landmarks,
+            medals: medals,
+            interval: DateInterval(start: q1Start, end: q1End),
+            calendar: calendar
+        )
+        let springEntry = RecapPeriodEntry(id: "\(year)-Q1", summary: q1Summary)
+        recapEntries = [entry, springEntry]
         hasUnreadRecap = false
         selectedTab = .achievements
-        presentedRecapEntry = entry
+        if presentExhibition {
+            presentedRecapEntry = (period == "quarter") ? springEntry : entry
+        } else {
+            presentedRecapEntry = nil
+        }
     }
 
     /// Processes optional simulator launch arguments for automated verification and screenshots.
@@ -1451,8 +1471,20 @@ public final class AppViewModel: ObservableObject {
         if arguments.contains("-speed10x") {
             locationService.setSpeedMultiplier(10.0)
         }
+        if let galIdx = arguments.firstIndex(of: "-recapGallery"),
+           galIdx + 1 < arguments.count,
+           let galNum = Int(arguments[galIdx + 1]) {
+            recapInitialGalleryNumber = galNum
+        }
         if arguments.contains("-recapShowcase") {
-            runRecapShowcase()
+            let period: String = {
+                if let pIdx = arguments.firstIndex(of: "-recapPeriod"), pIdx + 1 < arguments.count {
+                    return arguments[pIdx + 1].lowercased()
+                }
+                return "annual"
+            }()
+            let presentExhibition = !arguments.contains("-recapEntranceOnly")
+            runRecapShowcase(period: period, presentExhibition: presentExhibition)
         } else if arguments.contains("-visitDepthShowcase") {
             runVisitDepthShowcase()
         } else if arguments.contains("-importSampleGPX") {

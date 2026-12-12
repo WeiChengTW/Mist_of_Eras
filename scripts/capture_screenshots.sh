@@ -28,5 +28,11 @@ shot 06-recap-zh          -resetProgress -recapShowcase -appLanguage zh-Hant
 shot 07-theme-studio      -resetProgress -demoShowcase -dismissUnlock -historicalMap modern -openThemeStudio -appLanguage zh-Hant
 shot 08-settings-language -resetProgress -demoShowcase -dismissUnlock -historicalMap modern -openDataSheet -appLanguage en
 shot 09-story-ja          -resetProgress -demoShowcase -dismissUnlock -historicalMap modern -openStory -appLanguage ja
+shot recap-01-entrance        -resetProgress -recapShowcase -recapEntranceOnly -appLanguage zh-Hant
+shot recap-02-quarterly-cover -resetProgress -recapShowcase -recapPeriod quarter -recapGallery 1 -appLanguage zh-Hant
+shot recap-03-footprint       -resetProgress -recapShowcase -recapPeriod annual -recapGallery 2 -appLanguage zh-Hant
+shot recap-04-new-places      -resetProgress -recapShowcase -recapPeriod annual -recapGallery 4 -appLanguage zh-Hant
+shot recap-05-rhythm          -resetProgress -recapShowcase -recapPeriod annual -recapGallery 7 -appLanguage zh-Hant
+shot recap-06-poster          -resetProgress -recapShowcase -recapPeriod annual -recapGallery 11 -appLanguage zh-Hant
 
 xcrun simctl status_bar booted clear 2>/dev/null

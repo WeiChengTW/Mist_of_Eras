@@ -68,12 +68,19 @@ public struct RecapExhibitionView: View {
         summary: RecapSummary,
         explorerName: String,
         progress: ExplorerProgress,
-        landmarksCatalog: [HistoricalLandmark]
+        landmarksCatalog: [HistoricalLandmark],
+        initialGalleryKind: GalleryKind? = nil
     ) {
         self.summary = summary
         self.explorerName = explorerName
         self.progress = progress
         self.landmarksCatalog = landmarksCatalog
+        let galleries = Self.computeActiveGalleries(for: summary)
+        if let initialGalleryKind, let idx = galleries.firstIndex(of: initialGalleryKind) {
+            _currentIndex = State(initialValue: idx)
+        } else {
+            _currentIndex = State(initialValue: 0)
+        }
     }
 
     private var periodClearedCells: [ExploredCell] {
@@ -82,6 +89,10 @@ public struct RecapExhibitionView: View {
 
     /// Automatically skips galleries with no data for this period.
     private var activeGalleries: [GalleryKind] {
+        Self.computeActiveGalleries(for: summary)
+    }
+
+    private static func computeActiveGalleries(for summary: RecapSummary) -> [GalleryKind] {
         var result: [GalleryKind] = [.cover, .footprint]
         if summary.newlyClearedCellCount > 0 {
             result.append(.litMap)
@@ -326,12 +337,13 @@ public struct RecapExhibitionView: View {
 
     // 1. Cover
     private var coverGallery: some View {
-        VStack(alignment: .leading, spacing: Space.xl) {
+        let isAnnual = summary.interval.duration / 86_400.0 >= 300
+        return VStack(alignment: .leading, spacing: Space.xl) {
             Spacer(minLength: Space.xl)
 
             CinnabarSealView(
                 titleTop: L10n.tr("時代迷霧", lang: lang),
-                titleBottom: L10n.tr("年度特展", lang: lang),
+                titleBottom: L10n.tr(isAnnual ? "年度特展" : "季度特展", lang: lang),
                 shape: .square,
                 size: 72,
                 animateDrop: !reduceMotion

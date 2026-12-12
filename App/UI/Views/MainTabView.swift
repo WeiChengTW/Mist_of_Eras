@@ -234,7 +234,8 @@ public struct MainTabView: View {
                 summary: entry.summary,
                 explorerName: viewModel.progress.explorerName,
                 progress: viewModel.progress,
-                landmarksCatalog: viewModel.landmarks
+                landmarksCatalog: viewModel.landmarks,
+                initialGalleryKind: viewModel.recapInitialGalleryNumber.flatMap(RecapExhibitionView.GalleryKind.init(rawValue:))
             )
             .environment(\.mistPalette, palette)
             .environment(\.mistLanguage, lang)
