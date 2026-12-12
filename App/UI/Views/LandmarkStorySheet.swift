@@ -167,6 +167,7 @@ public struct LandmarkStorySheet: View {
                             .symbolRenderingMode(.palette)
                             .foregroundStyle(Color.white, Color.black.opacity(0.50))
                     }
+                    .accessibilityLabel("關閉故事頁")
                     .accessibilityIdentifier("story_close_button")
                 }
             }

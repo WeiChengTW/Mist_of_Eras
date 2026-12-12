@@ -415,7 +415,6 @@ private final class GPXParserDelegate: NSObject, XMLParserDelegate {
     private var activePointKind: ActivePointKind?
     private var activeCoordinate: GeoCoordinate?
     private var activeTimestamp: Date?
-    private var currentElementName: String = ""
     private var textBuffer: String = ""
 
     init(defaultBaseDate: Date) {
@@ -439,7 +438,6 @@ private final class GPXParserDelegate: NSObject, XMLParserDelegate {
         attributes attributeDict: [String: String] = [:]
     ) {
         let tag = localTagName(elementName)
-        currentElementName = tag
         textBuffer = ""
 
         switch tag {
@@ -517,7 +515,6 @@ private final class GPXParserDelegate: NSObject, XMLParserDelegate {
         }
 
         textBuffer = ""
-        currentElementName = ""
     }
 
     func parser(_ parser: XMLParser, parseErrorOccurred parseError: Error) {

@@ -352,6 +352,7 @@ public struct HeritageAtlasView: View {
                         Image(systemName: "xmark.circle.fill")
                             .foregroundStyle(palette.mutedText)
                     }
+                    .accessibilityLabel("清除搜尋文字")
                 }
             }
             .padding(.horizontal, Space.m)
@@ -490,6 +491,7 @@ private struct LandmarkAtlasCard: View {
                                 .foregroundStyle(isWishlisted ? palette.accent : palette.mutedText)
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel(isWishlisted ? "從想去清單移除\(landmark.name)" : "將\(landmark.name)加入想去清單")
                         .accessibilityIdentifier("wishlist_toggle_\(landmark.id)")
                     }
 

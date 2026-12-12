@@ -135,47 +135,6 @@ public enum CoordinateConverter {
         )
     }
 
-    /// Converts a `GeoBoundingBox` into an `MKMapRect`.
-    public static func mapRect(for boundingBox: GeoBoundingBox) -> MKMapRect {
-        let northWest = toMKMapPoint(GeoCoordinate(latitude: boundingBox.maxLatitude, longitude: boundingBox.minLongitude))
-        let southEast = toMKMapPoint(GeoCoordinate(latitude: boundingBox.minLatitude, longitude: boundingBox.maxLongitude))
-        let minX = min(northWest.x, southEast.x)
-        let minY = min(northWest.y, southEast.y)
-        let width = max(0, abs(southEast.x - northWest.x))
-        let height = max(0, abs(southEast.y - northWest.y))
-        return MKMapRect(x: minX, y: minY, width: width, height: height)
-    }
-
-    /// Converts an `MKMapRect` into a `GeoBoundingBox`.
-    public static func boundingBox(for mapRect: MKMapRect) -> GeoBoundingBox {
-        let nw = toGeoCoordinate(MKMapPoint(x: mapRect.minX, y: mapRect.minY))
-        let se = toGeoCoordinate(MKMapPoint(x: mapRect.maxX, y: mapRect.maxY))
-        return GeoBoundingBox(
-            minLatitude: min(nw.latitude, se.latitude),
-            maxLatitude: max(nw.latitude, se.latitude),
-            minLongitude: nw.longitude,
-            maxLongitude: se.longitude
-        )
-    }
-
-    /// Returns an `MKMapRect` centered at `coordinate` expanded by `radiusMeters` in each cardinal direction.
-    public static func mapRect(around coordinate: GeoCoordinate, radiusMeters: Double) -> MKMapRect {
-        let center = toMKMapPoint(coordinate)
-        let pointsPerMeter = MKMapPointsPerMeterAtLatitude(coordinate.latitude)
-        let deltaPoints = max(1.0, radiusMeters) * pointsPerMeter
-        return MKMapRect(
-            x: center.x - deltaPoints,
-            y: center.y - deltaPoints,
-            width: deltaPoints * 2.0,
-            height: deltaPoints * 2.0
-        )
-    }
-
-    /// Converts a ground distance in meters at `latitude` to `MKMapPoint` units.
-    public static func mapPoints(forMeters meters: Double, atLatitude latitude: Double) -> Double {
-        max(0.0, meters) * MKMapPointsPerMeterAtLatitude(latitude)
-    }
-
     // MARK: - Frustum Culling (MKMapRect -> Visible Tile Grid Bounds)
 
     /// Computes visible `TileGridBounds` for `mapRect` at `zoom` (returning two intervals if spanning the 180th meridian).
@@ -227,36 +186,7 @@ public enum CoordinateConverter {
         }
     }
 
-    /// Filters `tiles` to only those intersecting `mapRect` (plus optional tile padding) for fast rendering.
-    public static func filterVisibleTiles<S: Sequence>(
-        _ tiles: S,
-        in mapRect: MKMapRect,
-        zoom: Int = WebMercatorProjection.defaultZoom,
-        paddingTiles: Int = 2
-    ) -> [FogTileKey] where S.Element == FogTileKey {
-        let boundsList = visibleTileBounds(for: mapRect, zoom: zoom, paddingTiles: paddingTiles)
-        guard !boundsList.isEmpty else { return [] }
-        return tiles.filter { key in
-            boundsList.contains { $0.contains(key) }
-        }
-    }
-
     // MARK: - Formatting Helpers
-
-    /// Formats a `GeoCoordinate` as decimal degrees, e.g. `25.04765°N 121.51115°E`.
-    public static func formatDecimal(_ coordinate: GeoCoordinate, precision: Int = 5) -> String {
-        let clampedPrecision = min(8, max(1, precision))
-        let latDir = coordinate.latitude >= 0 ? "N" : "S"
-        let lonDir = coordinate.longitude >= 0 ? "E" : "W"
-        let format = "%.\(clampedPrecision)f°%@ %.\(clampedPrecision)f°%@"
-        return String(
-            format: format,
-            abs(coordinate.latitude),
-            latDir,
-            abs(coordinate.longitude),
-            lonDir
-        )
-    }
 
     /// Formats a `GeoCoordinate` into Degrees-Minutes-Seconds (DMS), e.g. `25°02'51.5"N 121°30'40.1"E`.
     public static func formatDMS(_ coordinate: GeoCoordinate) -> String {
@@ -325,16 +255,28 @@ public enum CoordinateConverter {
     private static let gcjEccentricitySquared: Double = 0.00669342162296594323
 
     /// Returns `true` when `coordinate` falls inside the Mainland China GCJ-02 bounding region
-    /// while explicitly excluding Taiwan, Hong Kong, and Macau (which use WGS-84).
+    /// while explicitly excluding Taiwan, Penghu, Kinmen, Matsu, Hong Kong, Macau, and neighboring seas/countries.
     public static func isInMainlandChinaGCJ02Region(_ coordinate: GeoCoordinate) -> Bool {
         let lat = coordinate.latitude
         let lon = coordinate.longitude
 
-        guard lon >= 72.004 && lon <= 137.8347 && lat >= 0.8293 && lat <= 55.8271 else {
+        guard lon >= 73.50 && lon <= 135.05 && lat >= 18.15 && lat <= 53.56 else {
             return false
         }
-        // Exclude Taiwan (WGS-84)
-        if lat >= 21.5 && lat <= 25.6 && lon >= 119.3 && lon <= 122.5 {
+        // Exclude East China Sea / Korea / Japan / Okinawa east of the mainland coast south of 39°N.
+        if lat < 39.0 && lon > 122.9 {
+            return false
+        }
+        // Exclude Taiwan & Penghu (WGS-84)
+        if lat >= 21.80 && lat <= 25.45 && lon >= 119.25 && lon <= 122.10 {
+            return false
+        }
+        // Exclude Kinmen (金門, WGS-84)
+        if lat >= 24.35 && lat <= 24.56 && lon >= 118.20 && lon <= 118.50 {
+            return false
+        }
+        // Exclude Matsu (馬祖列嶼, WGS-84)
+        if lat >= 25.92 && lat <= 26.40 && lon >= 119.88 && lon <= 120.52 {
             return false
         }
         // Exclude Hong Kong & Macau (WGS-84)
@@ -431,16 +373,6 @@ public extension GeoCoordinate {
     /// Converts this `GeoCoordinate` to MapKit's `CLLocationCoordinate2D`.
     var clLocationCoordinate: CLLocationCoordinate2D {
         CoordinateConverter.toCLCoordinate(self)
-    }
-
-    /// Converts this `GeoCoordinate` to an `MKMapPoint`.
-    var mkMapPoint: MKMapPoint {
-        CoordinateConverter.toMKMapPoint(self)
-    }
-
-    /// Degrees-Minutes-Seconds formatted representation.
-    var formattedDMS: String {
-        CoordinateConverter.formatDMS(self)
     }
 }
 

@@ -97,6 +97,14 @@ public struct ExploreView: View {
                 // 1. Top compact status capsule (tap to expand Era Time-Scrubber)
                 topStatusCapsule
 
+                if viewModel.locationService.trackingMode == .gps && viewModel.locationService.isReducedAccuracy {
+                    locationAccuracyNoticeBanner
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                } else if viewModel.locationService.isSystemLocationPaused {
+                    systemLocationPausedBanner
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
+
                 if viewModel.isEraScrubberVisible {
                     eraTimeScrubberCard
                         .transition(.move(edge: .top).combined(with: .opacity))
@@ -221,6 +229,7 @@ public struct ExploreView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("切換時代篩選，目前為\(activeRegionSummary)")
             .accessibilityIdentifier("explore_era_scrubber_button")
 
             Spacer(minLength: Space.xs)
@@ -281,11 +290,61 @@ public struct ExploreView: View {
                     .frame(width: 34, height: 34)
                     .contentShape(Rectangle())
             }
+            .accessibilityLabel("更多探索選項")
             .accessibilityIdentifier("explore_tools_menu")
         }
         .padding(.horizontal, Space.l)
         .padding(.vertical, Space.m)
         .cartographyGlass(cornerRadius: Radius.card)
+    }
+
+    private var locationAccuracyNoticeBanner: some View {
+        HStack(spacing: Space.s) {
+            Image(systemName: "location.slash")
+                .font(MistType.caption)
+                .foregroundStyle(palette.accent)
+
+            Text("精確位置已關閉，建議開啟以準確消霧與解鎖古蹟")
+                .font(MistType.caption)
+                .foregroundStyle(palette.primaryText)
+                .lineLimit(2)
+
+            Spacer(minLength: Space.xs)
+
+            Button("前往設定") {
+                MistTheme.Haptics.lightTap()
+                viewModel.openSystemSettings()
+            }
+            .font(MistType.caption.weight(.semibold))
+            .foregroundStyle(palette.accentForeground)
+            .padding(.horizontal, Space.m)
+            .padding(.vertical, Space.xs + 2)
+            .background(Capsule().fill(palette.accent))
+            .accessibilityIdentifier("explore_open_settings_accuracy_button")
+        }
+        .padding(.horizontal, Space.m)
+        .padding(.vertical, Space.s)
+        .cartographyGlass(cornerRadius: Radius.control)
+        .accessibilityIdentifier("explore_reduced_accuracy_banner")
+    }
+
+    private var systemLocationPausedBanner: some View {
+        HStack(spacing: Space.s) {
+            Image(systemName: "pause.circle")
+                .font(MistType.caption)
+                .foregroundStyle(palette.accent)
+
+            Text("系統已省電暫停定位，移動後將自動恢復記錄")
+                .font(MistType.caption)
+                .foregroundStyle(palette.primaryText)
+                .lineLimit(1)
+
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, Space.m)
+        .padding(.vertical, Space.s)
+        .cartographyGlass(cornerRadius: Radius.control)
+        .accessibilityIdentifier("explore_system_paused_banner")
     }
 
     private var statusDotColor: Color {
@@ -362,6 +421,7 @@ public struct ExploreView: View {
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
+            .accessibilityLabel("切換地圖樣式，目前為\(effectiveMapStyle.displayName)")
             .accessibilityIdentifier("explore_map_style_button")
 
             Divider()
@@ -376,6 +436,7 @@ public struct ExploreView: View {
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
+            .accessibilityLabel(viewModel.isEraserMode ? "關閉迷霧橡皮擦" : "開啟迷霧橡皮擦")
             .accessibilityIdentifier("explore_eraser_toggle_button")
 
             Divider()
@@ -390,6 +451,7 @@ public struct ExploreView: View {
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
+            .accessibilityLabel("回到目前位置")
             .accessibilityIdentifier("explore_recenter_button")
         }
         .cartographyGlass(cornerRadius: Radius.control)
@@ -443,6 +505,7 @@ public struct ExploreView: View {
                 .padding(.vertical, Space.m)
                 .cartographyGlass(cornerRadius: Radius.control)
             }
+            .accessibilityLabel("展開探索詳細設定")
             .accessibilityIdentifier("explore_details_sheet_button")
         }
     }
@@ -653,7 +716,26 @@ private struct ExploreDetailSheet: View {
                             }
                             .foregroundStyle(palette.accent)
                         }
+                        .accessibilityLabel("切換定位省電精度，目前為\(viewModel.powerProfile.displayName)")
                         .accessibilityIdentifier("explore_power_profile_picker")
+                    }
+                    if viewModel.geofenceManager.isGeofencingEnabled && !viewModel.geofenceManager.hasAlwaysAuthorization {
+                        Divider()
+                        HStack(spacing: Space.s) {
+                            Image(systemName: "dot.radiowaves.left.and.right")
+                                .font(MistType.caption)
+                                .foregroundStyle(palette.accent)
+                            Text("古蹟圍欄需「永遠允許」定位權限")
+                                .font(MistType.caption)
+                                .foregroundStyle(palette.secondaryText)
+                            Spacer()
+                            Button("前往設定") {
+                                MistTheme.Haptics.lightTap()
+                                viewModel.openSystemSettings()
+                            }
+                            .font(MistType.caption.weight(.semibold))
+                            .foregroundStyle(palette.accent)
+                        }
                     }
                 }
 

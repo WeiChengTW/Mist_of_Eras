@@ -70,6 +70,8 @@ public final class LocationTrackingService: NSObject, ObservableObject {
     @Published public private(set) var trackingMode: TrackingMode
     @Published public private(set) var trackingStatus: TrackingStatus = .idle
     @Published public private(set) var authorizationStatus: CLAuthorizationStatus
+    @Published public private(set) var isReducedAccuracy: Bool = false
+    @Published public private(set) var isSystemLocationPaused: Bool = false
     @Published public private(set) var currentCoordinate: GeoCoordinate?
     @Published public private(set) var latestSample: LocationSample?
     @Published public private(set) var latestRevealResult: FogRevealResult?
@@ -87,15 +89,9 @@ public final class LocationTrackingService: NSObject, ObservableObject {
     @Published public var datumConversionMode: CoordinateConverter.DatumConversionMode = .wgs84
     @Published public private(set) var lastErrorMessage: String?
 
-    // MARK: - Streams & Callbacks
+    // MARK: - Streams
 
-    public let samplePublisher = PassthroughSubject<LocationSample, Never>()
     public let revealPublisher = PassthroughSubject<FogRevealResult, Never>()
-
-    /// Optional closure invoked for every accepted position update.
-    public var onLocationSample: ((LocationSample) -> Void)?
-    /// Optional closure invoked when `fogEngine` is attached and processes a sample.
-    public var onRevealResult: ((FogRevealResult) -> Void)?
 
     // MARK: - Derived Metrics
 
@@ -159,6 +155,7 @@ public final class LocationTrackingService: NSObject, ObservableObject {
         self.geofenceManager = geofenceManager
         self.locationManager = CLLocationManager()
         self.authorizationStatus = locationManager.authorizationStatus
+        self.isReducedAccuracy = (locationManager.accuracyAuthorization == .reducedAccuracy)
 
         let initialSnapshot = virtualPlayer.snapshot
         self.virtualSnapshot = initialSnapshot
@@ -250,6 +247,7 @@ public final class LocationTrackingService: NSObject, ObservableObject {
         trackingMode = mode
         lastErrorMessage = nil
         lastAcceptedGPSLocation = nil
+        isSystemLocationPaused = false
         markTrackBreak()
 
         switch mode {
@@ -322,6 +320,7 @@ public final class LocationTrackingService: NSObject, ObservableObject {
             markTrackBreak()
         }
         speedMetersPerSecond = 0
+        isSystemLocationPaused = false
         trackingStatus = .paused
     }
 
@@ -363,6 +362,7 @@ public final class LocationTrackingService: NSObject, ObservableObject {
         elapsedActiveSeconds = 0
         speedMetersPerSecond = 0
         lastAcceptedGPSLocation = nil
+        isSystemLocationPaused = false
         markTrackBreak()
         fogEngine?.resetSessionDistance()
 
@@ -603,7 +603,6 @@ public final class LocationTrackingService: NSObject, ObservableObject {
             )
             latestRevealResult = result
             revealPublisher.send(result)
-            onRevealResult?(result)
 
             if let geofenceManager, geofenceManager.isGeofencingEnabled {
                 geofenceManager.refreshIfNeeded(
@@ -619,9 +618,6 @@ public final class LocationTrackingService: NSObject, ObservableObject {
                 unlockedStages: [:]
             )
         }
-
-        samplePublisher.send(sample)
-        onLocationSample?(sample)
     }
 
     // MARK: - Real GPS Filtering
@@ -665,6 +661,7 @@ public final class LocationTrackingService: NSObject, ObservableObject {
         }
 
         lastAcceptedGPSLocation = location
+        isSystemLocationPaused = false
 
         let sample = LocationSample(
             coordinate: newGeo,
@@ -686,9 +683,11 @@ extension LocationTrackingService: CLLocationManagerDelegate {
 
     nonisolated public func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         let status = manager.authorizationStatus
+        let reduced = (manager.accuracyAuthorization == .reducedAccuracy)
         Task { @MainActor [weak self] in
             guard let self else { return }
             self.authorizationStatus = status
+            self.isReducedAccuracy = reduced
             if self.trackingMode == .gps && self.trackingStatus == .active {
                 #if os(iOS)
                 let isAuthorized = (status == .authorizedWhenInUse || status == .authorizedAlways)
@@ -702,6 +701,23 @@ extension LocationTrackingService: CLLocationManagerDelegate {
                     self.pauseTracking()
                 }
             }
+        }
+    }
+
+    nonisolated public func locationManagerDidPauseLocationUpdates(_ manager: CLLocationManager) {
+        Task { @MainActor [weak self] in
+            guard let self, self.trackingMode == .gps else { return }
+            self.isSystemLocationPaused = true
+            self.lastAcceptedGPSLocation = nil
+            self.speedMetersPerSecond = 0
+            self.markTrackBreak()
+        }
+    }
+
+    nonisolated public func locationManagerDidResumeLocationUpdates(_ manager: CLLocationManager) {
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            self.isSystemLocationPaused = false
         }
     }
 

@@ -459,6 +459,22 @@ public final class AppViewModel: ObservableObject {
         )
     }
 
+    public func openSystemSettings() {
+        #if canImport(UIKit)
+        guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+        UIApplication.shared.open(url)
+        #endif
+    }
+
+    /// Processes a background/foreground geofence entry event for a heritage landmark,
+    /// marking a track break first so no spurious straight line is interpolated across the map.
+    public func handleGeofenceLandmarkEntry(landmarkID: String) {
+        guard let landmark = landmarks.first(where: { $0.id == landmarkID }) else { return }
+        fogEngine.markTrackBreak()
+        let result = fogEngine.processLocation(landmark.coordinate, timestamp: Date())
+        handleRevealResult(result)
+    }
+
     // MARK: - Exploration Controls
 
     public func toggleExploration() {
@@ -971,6 +987,10 @@ public final class AppViewModel: ObservableObject {
                 self?.handleRevealResult(result)
             }
             .store(in: &cancellables)
+
+        geofenceManager.onEnterLandmarkRegion = { [weak self] landmarkID in
+            self?.handleGeofenceLandmarkEntry(landmarkID: landmarkID)
+        }
     }
 
     private func handleRevealResult(_ result: FogRevealResult) {

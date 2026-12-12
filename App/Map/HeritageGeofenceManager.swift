@@ -27,12 +27,12 @@ public final class HeritageGeofenceManager: NSObject, ObservableObject {
     @Published public private(set) var lastRefreshCoordinate: GeoCoordinate?
     @Published public private(set) var lastEnteredLandmarkID: String?
     @Published public private(set) var authorizationStatus: CLAuthorizationStatus
+    @Published public private(set) var hasAlwaysAuthorization: Bool
     @Published public private(set) var notificationAuthorized: Bool = false
     @Published public private(set) var lastStatusMessage: String?
 
-    // MARK: - Event Streams
+    // MARK: - Event Callback
 
-    public let enteredLandmarkIDPublisher = PassthroughSubject<String, Never>()
     public var onEnterLandmarkRegion: ((String) -> Void)?
 
     // MARK: - Configuration & State
@@ -49,6 +49,7 @@ public final class HeritageGeofenceManager: NSObject, ObservableObject {
         let manager = CLLocationManager()
         self.locationManager = manager
         self.authorizationStatus = manager.authorizationStatus
+        self.hasAlwaysAuthorization = (manager.authorizationStatus == .authorizedAlways)
         super.init()
         manager.delegate = self
     }
@@ -90,6 +91,12 @@ public final class HeritageGeofenceManager: NSObject, ObservableObject {
         }
 
         requestPermissionsIfNeeded()
+
+        guard hasAlwaysAuthorization else {
+            clearAllLandmarkRegions()
+            lastStatusMessage = "需「永遠允許」定位權限才能背景監測古蹟圍欄"
+            return
+        }
 
         if CLLocationManager.significantLocationChangeMonitoringAvailable() {
             locationManager.startMonitoringSignificantLocationChanges()
@@ -139,6 +146,11 @@ public final class HeritageGeofenceManager: NSObject, ObservableObject {
         lastRefreshCoordinate = currentLocation
 
         guard isGeofencingEnabled else { return }
+        guard hasAlwaysAuthorization else {
+            clearAllLandmarkRegions()
+            lastStatusMessage = "需「永遠允許」定位權限才能背景監測古蹟圍欄"
+            return
+        }
         guard CLLocationManager.isMonitoringAvailable(for: CLCircularRegion.self) else {
             lastStatusMessage = "此裝置不支援地理圍欄監測"
             return
@@ -260,7 +272,6 @@ public final class HeritageGeofenceManager: NSObject, ObservableObject {
         guard identifier.hasPrefix(Self.regionIdentifierPrefix) else { return }
         let landmarkID = String(identifier.dropFirst(Self.regionIdentifierPrefix.count))
         lastEnteredLandmarkID = landmarkID
-        enteredLandmarkIDPublisher.send(landmarkID)
         onEnterLandmarkRegion?(landmarkID)
 
         let landmarkName = cachedLandmarks.first(where: { $0.id == landmarkID })?.name ?? "歷史遺跡"
@@ -292,11 +303,29 @@ extension HeritageGeofenceManager: CLLocationManagerDelegate {
         Task { @MainActor [weak self] in
             guard let self else { return }
             self.authorizationStatus = status
-            #if os(iOS)
-            if self.isGeofencingEnabled && status == .authorizedWhenInUse {
-                self.locationManager.requestAlwaysAuthorization()
+            self.hasAlwaysAuthorization = (status == .authorizedAlways)
+            if self.isGeofencingEnabled {
+                if status == .authorizedAlways {
+                    if CLLocationManager.significantLocationChangeMonitoringAvailable() {
+                        self.locationManager.startMonitoringSignificantLocationChanges()
+                    }
+                    if let coord = self.lastRefreshCoordinate, !self.cachedLandmarks.isEmpty {
+                        self.updateMonitoredRegions(
+                            around: coord,
+                            landmarks: self.cachedLandmarks,
+                            unlockedStages: self.cachedUnlockedStages
+                        )
+                    }
+                } else {
+                    self.clearAllLandmarkRegions()
+                    self.lastStatusMessage = "需「永遠允許」定位權限才能背景監測古蹟圍欄"
+                    #if os(iOS)
+                    if status == .authorizedWhenInUse {
+                        self.locationManager.requestAlwaysAuthorization()
+                    }
+                    #endif
+                }
             }
-            #endif
         }
     }
 

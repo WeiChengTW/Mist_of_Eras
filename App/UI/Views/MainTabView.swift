@@ -279,6 +279,7 @@ public struct MainTabView: View {
                     .foregroundStyle(palette.mutedText)
                     .padding(Space.xs)
             }
+            .accessibilityLabel("關閉存檔提醒")
         }
         .padding(.horizontal, Space.l)
         .padding(.vertical, Space.m)

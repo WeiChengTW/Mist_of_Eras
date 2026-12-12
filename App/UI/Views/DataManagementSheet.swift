@@ -201,19 +201,81 @@ public struct DataManagementSheet: View {
 
                 Divider().overlay(palette.subtleBorder)
 
-                HStack(spacing: Space.s) {
-                    Circle()
-                        .fill(viewModel.geofenceManager.isGeofencingEnabled ? palette.secondaryAccent : palette.mutedText)
-                        .frame(width: 7, height: 7)
-                    Text("監測中 \(viewModel.geofenceManager.monitoredRegionCount) / \(HeritageGeofenceManager.maxMonitoredRegions) 座古蹟")
-                        .font(MistType.metricCompact)
-                        .foregroundStyle(palette.primaryText)
-                    Spacer()
-                    if let statusMsg = viewModel.geofenceManager.lastStatusMessage {
-                        Text(statusMsg)
+                if viewModel.geofenceManager.isGeofencingEnabled && viewModel.geofenceManager.hasAlwaysAuthorization {
+                    HStack(spacing: Space.s) {
+                        Circle()
+                            .fill(palette.secondaryAccent)
+                            .frame(width: 7, height: 7)
+                        Text("監測中 \(viewModel.geofenceManager.monitoredRegionCount) / \(HeritageGeofenceManager.maxMonitoredRegions) 座古蹟")
+                            .font(MistType.metricCompact)
+                            .foregroundStyle(palette.primaryText)
+                        Spacer()
+                        if let statusMsg = viewModel.geofenceManager.lastStatusMessage {
+                            Text(statusMsg)
+                                .font(MistType.caption)
+                                .foregroundStyle(palette.mutedText)
+                                .lineLimit(1)
+                        }
+                    }
+                } else if viewModel.geofenceManager.isGeofencingEnabled {
+                    HStack(spacing: Space.s) {
+                        Circle()
+                            .fill(palette.accent)
+                            .frame(width: 7, height: 7)
+                        Text("需「永遠允許」定位權限才能背景監測")
+                            .font(MistType.caption)
+                            .foregroundStyle(palette.secondaryText)
+                        Spacer()
+                        Button("前往設定") {
+                            MistTheme.Haptics.lightTap()
+                            viewModel.openSystemSettings()
+                        }
+                        .font(MistType.caption.weight(.semibold))
+                        .foregroundStyle(palette.accent)
+                        .accessibilityIdentifier("settings_geofence_open_settings_button")
+                    }
+                } else {
+                    HStack(spacing: Space.s) {
+                        Circle()
+                            .fill(palette.mutedText)
+                            .frame(width: 7, height: 7)
+                        Text("尚未啟用背景古蹟圍欄")
                             .font(MistType.caption)
                             .foregroundStyle(palette.mutedText)
-                            .lineLimit(1)
+                        Spacer()
+                    }
+                }
+
+                if viewModel.locationService.isReducedAccuracy {
+                    Divider().overlay(palette.subtleBorder)
+                    HStack(spacing: Space.s) {
+                        Image(systemName: "location.slash")
+                            .font(MistType.caption)
+                            .foregroundStyle(palette.accent)
+                        Text("精確位置目前關閉，建議於系統設定開啟以準確消霧")
+                            .font(MistType.caption)
+                            .foregroundStyle(palette.secondaryText)
+                        Spacer()
+                        Button("前往設定") {
+                            MistTheme.Haptics.lightTap()
+                            viewModel.openSystemSettings()
+                        }
+                        .font(MistType.caption.weight(.semibold))
+                        .foregroundStyle(palette.accent)
+                        .accessibilityIdentifier("settings_accuracy_open_settings_button")
+                    }
+                }
+
+                if viewModel.locationService.isSystemLocationPaused {
+                    Divider().overlay(palette.subtleBorder)
+                    HStack(spacing: Space.s) {
+                        Image(systemName: "pause.circle")
+                            .font(MistType.caption)
+                            .foregroundStyle(palette.accent)
+                        Text("系統目前因省電暫停定位更新，移動後將自動恢復")
+                            .font(MistType.caption)
+                            .foregroundStyle(palette.secondaryText)
+                        Spacer()
                     }
                 }
             }

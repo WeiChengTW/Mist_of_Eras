@@ -85,6 +85,8 @@ public struct MedalMedallionView: View {
             }
         }
         .buttonStyle(.plain)
+        .accessibilityLabel("\(title)，\(isUnlocked ? "已獲得" : progressText)")
+        .accessibilityHint("點擊翻轉查看獎章詳細條件")
     }
 
     private var frontFace: some View {
