@@ -165,6 +165,9 @@ export interface Submission {
    * 標成「採用」會自動建立古蹟草稿
    */
   status: 'pending' | 'accepted' | 'rejected';
+  /**
+   * 投稿者看得到，可寫採用或不採用的原因
+   */
   reviewNote?: string | null;
   landmark?: (number | null) | Landmark;
   author?: (number | null) | User;
@@ -301,7 +304,7 @@ export interface Landmark {
 export interface User {
   id: number;
   /**
-   * 署名時顯示的名字
+   * 會顯示在 App 故事頁的「故事貢獻」，可用筆名；沒填就不會署名
    */
   name?: string | null;
   role: 'admin' | 'editor' | 'contributor';

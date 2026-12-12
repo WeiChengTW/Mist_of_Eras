@@ -208,7 +208,7 @@ export const Submissions: CollectionConfig = {
       label: '審核回覆',
       type: 'textarea',
       access: { create: adminOnly, update: adminOnly },
-      admin: { position: 'sidebar' },
+      admin: { position: 'sidebar', description: '投稿者看得到，可寫採用或不採用的原因' },
     },
     {
       name: 'landmark',

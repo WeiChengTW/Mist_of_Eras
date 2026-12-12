@@ -65,7 +65,12 @@ export const Users: CollectionConfig = {
     ],
   },
   fields: [
-    { name: 'name', label: '名稱', type: 'text', admin: { description: '署名時顯示的名字' } },
+    {
+      name: 'name',
+      label: '署名名字',
+      type: 'text',
+      admin: { description: '會顯示在 App 故事頁的「故事貢獻」，可用筆名；沒填就不會署名' },
+    },
     {
       name: 'role',
       label: '角色',
