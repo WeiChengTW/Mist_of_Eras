@@ -37,6 +37,7 @@
 		09CAE36EAEF01B96A293BB87 /* FogOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01010E3C6BA5E5FFCE4DA4AF /* FogOverlay.swift */; };
 		CF013B9FEAF3DA4094222D3D /* FogOverlayRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33635C48F4CDA8CB24BD3498 /* FogOverlayRenderer.swift */; };
 		D253D1556068A6F3E38A36E6 /* HeritageGeofenceManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 454D48ED2D9FA514515F6699 /* HeritageGeofenceManager.swift */; };
+		8A1B2C3D4E5F6A7B8C9D0E09 /* HealthKitWorkoutImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0E19 /* HealthKitWorkoutImporter.swift */; };
 		066EF1E761E0498124E9D746 /* LocationTrackingService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07660ABF02FA57B6C677B98A /* LocationTrackingService.swift */; };
 		8A1B2C3D4E5F6A7B8C9D0E04 /* PlaceGeocodingService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0E14 /* PlaceGeocodingService.swift */; };
 		BD305B238B40CA8C656DDCD2 /* AnimatedMetricText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 429CCA25B57391C747E2D166 /* AnimatedMetricText.swift */; };
@@ -46,6 +47,8 @@
 		DEFC29931AA8F0F85D24BC8A /* GoldenParticlesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6216A171E0D844F5B386655A /* GoldenParticlesView.swift */; };
 		61AF639F9364A640BA3B0CE8 /* MedalMedallionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F7F442F9609194E4849C967 /* MedalMedallionView.swift */; };
 		E9F2FCFB4BC5EC296D640537 /* JourneySwiftDataStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD7DAD1F8A864F023F06839F /* JourneySwiftDataStore.swift */; };
+		8A1B2C3D4E5F6A7B8C9D0E0A /* CloudSyncManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0E1A /* CloudSyncManager.swift */; };
+		8A1B2C3D4E5F6A7B8C9D0E0B /* StorySpeechService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0E1B /* StorySpeechService.swift */; };
 		3FFB59ED2985FFD00967648A /* MistTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44E5A56E1518013FA66417AB /* MistTheme.swift */; };
 		B73E2A054159D0B554850EFE /* AppViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2890B3B782AE9424C4257204 /* AppViewModel.swift */; };
 		F422446C3A854CA2ACF936A7 /* AchievementsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0F4E0D7FCFFD1CF609A9388 /* AchievementsView.swift */; };
@@ -118,6 +121,7 @@
 		01010E3C6BA5E5FFCE4DA4AF /* FogOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "FogOverlay.swift"; path = "App/Map/FogOverlay.swift"; sourceTree = SOURCE_ROOT; };
 		33635C48F4CDA8CB24BD3498 /* FogOverlayRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "FogOverlayRenderer.swift"; path = "App/Map/FogOverlayRenderer.swift"; sourceTree = SOURCE_ROOT; };
 		454D48ED2D9FA514515F6699 /* HeritageGeofenceManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "HeritageGeofenceManager.swift"; path = "App/Map/HeritageGeofenceManager.swift"; sourceTree = SOURCE_ROOT; };
+		8A1B2C3D4E5F6A7B8C9D0E19 /* HealthKitWorkoutImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "HealthKitWorkoutImporter.swift"; path = "App/Map/HealthKitWorkoutImporter.swift"; sourceTree = SOURCE_ROOT; };
 		07660ABF02FA57B6C677B98A /* LocationTrackingService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LocationTrackingService.swift"; path = "App/Map/LocationTrackingService.swift"; sourceTree = SOURCE_ROOT; };
 		8A1B2C3D4E5F6A7B8C9D0E14 /* PlaceGeocodingService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PlaceGeocodingService.swift"; path = "App/Map/PlaceGeocodingService.swift"; sourceTree = SOURCE_ROOT; };
 		429CCA25B57391C747E2D166 /* AnimatedMetricText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AnimatedMetricText.swift"; path = "App/UI/Components/AnimatedMetricText.swift"; sourceTree = SOURCE_ROOT; };
@@ -127,6 +131,8 @@
 		6216A171E0D844F5B386655A /* GoldenParticlesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "GoldenParticlesView.swift"; path = "App/UI/Components/GoldenParticlesView.swift"; sourceTree = SOURCE_ROOT; };
 		8F7F442F9609194E4849C967 /* MedalMedallionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MedalMedallionView.swift"; path = "App/UI/Components/MedalMedallionView.swift"; sourceTree = SOURCE_ROOT; };
 		BD7DAD1F8A864F023F06839F /* JourneySwiftDataStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "JourneySwiftDataStore.swift"; path = "App/UI/Persistence/JourneySwiftDataStore.swift"; sourceTree = SOURCE_ROOT; };
+		8A1B2C3D4E5F6A7B8C9D0E1A /* CloudSyncManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "CloudSyncManager.swift"; path = "App/UI/Persistence/CloudSyncManager.swift"; sourceTree = SOURCE_ROOT; };
+		8A1B2C3D4E5F6A7B8C9D0E1B /* StorySpeechService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "StorySpeechService.swift"; path = "App/UI/Services/StorySpeechService.swift"; sourceTree = SOURCE_ROOT; };
 		44E5A56E1518013FA66417AB /* MistTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MistTheme.swift"; path = "App/UI/Theme/MistTheme.swift"; sourceTree = SOURCE_ROOT; };
 		2890B3B782AE9424C4257204 /* AppViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AppViewModel.swift"; path = "App/UI/ViewModel/AppViewModel.swift"; sourceTree = SOURCE_ROOT; };
 		A0F4E0D7FCFFD1CF609A9388 /* AchievementsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AchievementsView.swift"; path = "App/UI/Views/AchievementsView.swift"; sourceTree = SOURCE_ROOT; };
@@ -300,6 +306,7 @@
 				01010E3C6BA5E5FFCE4DA4AF /* FogOverlay.swift */,
 				33635C48F4CDA8CB24BD3498 /* FogOverlayRenderer.swift */,
 				454D48ED2D9FA514515F6699 /* HeritageGeofenceManager.swift */,
+				8A1B2C3D4E5F6A7B8C9D0E19 /* HealthKitWorkoutImporter.swift */,
 				07660ABF02FA57B6C677B98A /* LocationTrackingService.swift */,
 				8A1B2C3D4E5F6A7B8C9D0E14 /* PlaceGeocodingService.swift */,
 			);
@@ -311,6 +318,7 @@
 			children = (
 				C11D69B22416518B2CF4B65D /* Components */,
 				9D383627AD2EBB0BDFD0C6ED /* Persistence */,
+				8A1B2C3D4E5F6A7B8C9D0E1C /* Services */,
 				5A9EF0B4D9F1785F7B09012D /* Theme */,
 				E9DC69C021DA34BFA581A7A7 /* ViewModel */,
 				083A45A8F4067DD084A767BC /* Views */,
@@ -334,9 +342,18 @@
 		9D383627AD2EBB0BDFD0C6ED /* Persistence */ = {
 			isa = PBXGroup;
 			children = (
+				8A1B2C3D4E5F6A7B8C9D0E1A /* CloudSyncManager.swift */,
 				BD7DAD1F8A864F023F06839F /* JourneySwiftDataStore.swift */,
 			);
 			name = "Persistence";
+			sourceTree = "<group>";
+		};
+		8A1B2C3D4E5F6A7B8C9D0E1C /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				8A1B2C3D4E5F6A7B8C9D0E1B /* StorySpeechService.swift */,
+			);
+			name = "Services";
 			sourceTree = "<group>";
 		};
 		5A9EF0B4D9F1785F7B09012D /* Theme */ = {
@@ -507,6 +524,7 @@
 				09CAE36EAEF01B96A293BB87 /* FogOverlay.swift in Sources */,
 				CF013B9FEAF3DA4094222D3D /* FogOverlayRenderer.swift in Sources */,
 				D253D1556068A6F3E38A36E6 /* HeritageGeofenceManager.swift in Sources */,
+				8A1B2C3D4E5F6A7B8C9D0E09 /* HealthKitWorkoutImporter.swift in Sources */,
 				066EF1E761E0498124E9D746 /* LocationTrackingService.swift in Sources */,
 				8A1B2C3D4E5F6A7B8C9D0E04 /* PlaceGeocodingService.swift in Sources */,
 				BD305B238B40CA8C656DDCD2 /* AnimatedMetricText.swift in Sources */,
@@ -516,6 +534,8 @@
 				DEFC29931AA8F0F85D24BC8A /* GoldenParticlesView.swift in Sources */,
 				61AF639F9364A640BA3B0CE8 /* MedalMedallionView.swift in Sources */,
 				E9F2FCFB4BC5EC296D640537 /* JourneySwiftDataStore.swift in Sources */,
+				8A1B2C3D4E5F6A7B8C9D0E0A /* CloudSyncManager.swift in Sources */,
+				8A1B2C3D4E5F6A7B8C9D0E0B /* StorySpeechService.swift in Sources */,
 				3FFB59ED2985FFD00967648A /* MistTheme.swift in Sources */,
 				B73E2A054159D0B554850EFE /* AppViewModel.swift in Sources */,
 				F422446C3A854CA2ACF936A7 /* AchievementsView.swift in Sources */,

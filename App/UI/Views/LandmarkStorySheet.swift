@@ -13,9 +13,14 @@ public struct LandmarkStorySheet: View {
     let certificate: Certificate?
     let isWishlisted: Bool
     let existingNote: LandmarkNote?
+    let isSpeechSpeakingThisLandmark: Bool
+    let isSpeechPaused: Bool
     let onToggleWishlist: (() -> Void)?
     let onSaveNote: ((String, String) -> Void)?
     let onDeleteNote: (() -> Void)?
+    let onSpeakStory: (() -> Void)?
+    let onToggleSpeechPause: (() -> Void)?
+    let onStopSpeech: (() -> Void)?
     let onOpenCertificate: ((Certificate) -> Void)?
     let onFlyToMap: ((HistoricalLandmark) -> Void)?
 
@@ -39,9 +44,14 @@ public struct LandmarkStorySheet: View {
         certificate: Certificate?,
         isWishlisted: Bool = false,
         existingNote: LandmarkNote? = nil,
+        isSpeechSpeakingThisLandmark: Bool = false,
+        isSpeechPaused: Bool = false,
         onToggleWishlist: (() -> Void)? = nil,
         onSaveNote: ((String, String) -> Void)? = nil,
         onDeleteNote: (() -> Void)? = nil,
+        onSpeakStory: (() -> Void)? = nil,
+        onToggleSpeechPause: (() -> Void)? = nil,
+        onStopSpeech: (() -> Void)? = nil,
         onOpenCertificate: ((Certificate) -> Void)? = nil,
         onFlyToMap: ((HistoricalLandmark) -> Void)? = nil
     ) {
@@ -52,9 +62,14 @@ public struct LandmarkStorySheet: View {
         self.certificate = certificate
         self.isWishlisted = isWishlisted
         self.existingNote = existingNote
+        self.isSpeechSpeakingThisLandmark = isSpeechSpeakingThisLandmark
+        self.isSpeechPaused = isSpeechPaused
         self.onToggleWishlist = onToggleWishlist
         self.onSaveNote = onSaveNote
         self.onDeleteNote = onDeleteNote
+        self.onSpeakStory = onSpeakStory
+        self.onToggleSpeechPause = onToggleSpeechPause
+        self.onStopSpeech = onStopSpeech
         self.onOpenCertificate = onOpenCertificate
         self.onFlyToMap = onFlyToMap
     }
@@ -86,6 +101,10 @@ public struct LandmarkStorySheet: View {
 
                         VStack(alignment: .leading, spacing: Space.xl) {
                             discoveryStampCard
+
+                            if onSpeakStory != nil {
+                                audioGuideBar
+                            }
 
                             // Editorial summary lead
                             Text(landmark.summary)
@@ -173,6 +192,80 @@ public struct LandmarkStorySheet: View {
             }
             .toolbarBackground(.hidden, for: .navigationBar)
         }
+    }
+
+    // MARK: - Restrained Museum Audio Guide Bar
+
+    private var audioGuideBar: some View {
+        HStack(spacing: Space.m) {
+            Image(systemName: isSpeechSpeakingThisLandmark && !isSpeechPaused ? "speaker.wave.2.fill" : "headphones")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(palette.accent)
+                .frame(width: 32, height: 32)
+                .background(Circle().fill(palette.accent.opacity(0.12)))
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text("語音導覽")
+                    .font(MistType.headline)
+                    .foregroundStyle(palette.primaryText)
+                Text(isSpeechSpeakingThisLandmark
+                     ? (isSpeechPaused ? "已暫停朗讀" : "正在朗讀古蹟故事…")
+                     : "繁體中文語音朗讀，自動輕壓背景音樂")
+                    .font(MistType.caption)
+                    .foregroundStyle(palette.secondaryText)
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: Space.xs)
+
+            if isSpeechSpeakingThisLandmark {
+                Button {
+                    MistTheme.Haptics.lightTap()
+                    onToggleSpeechPause?()
+                } label: {
+                    Image(systemName: isSpeechPaused ? "play.fill" : "pause.fill")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(palette.accentForeground)
+                        .frame(width: 34, height: 34)
+                        .background(Circle().fill(palette.accent))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(isSpeechPaused ? "繼續語音導覽" : "暫停語音導覽")
+                .accessibilityIdentifier("story_speech_pause_button")
+
+                Button {
+                    MistTheme.Haptics.lightTap()
+                    onStopSpeech?()
+                } label: {
+                    Image(systemName: "stop.fill")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(palette.primaryText)
+                        .frame(width: 34, height: 34)
+                        .background(Circle().fill(palette.elevatedSurface))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("停止語音導覽")
+                .accessibilityIdentifier("story_speech_stop_button")
+            } else {
+                Button {
+                    MistTheme.Haptics.lightTap()
+                    onSpeakStory?()
+                } label: {
+                    Text("朗讀")
+                        .font(MistType.caption.weight(.semibold))
+                        .foregroundStyle(palette.accentForeground)
+                        .padding(.horizontal, Space.m)
+                        .padding(.vertical, Space.s)
+                        .background(Capsule().fill(palette.accent))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("開始語音導覽朗讀\(landmark.name)")
+                .accessibilityIdentifier("story_speech_play_button")
+            }
+        }
+        .padding(Space.m)
+        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(palette.surface))
+        .overlay(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(palette.subtleBorder, lineWidth: 0.5))
     }
 
     // MARK: - Story Content & Patron Seal Progression

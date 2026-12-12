@@ -26,6 +26,8 @@
 	<string>時代迷霧需要您的位置資訊，以便在您步行或跑步探索時即時撥開地圖迷霧，並於抵達歷史遺跡時自動解鎖故事與頒發認證獎狀。</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>允許背景定位後，即使鎖定螢幕，時代迷霧仍能持續記錄您的探索足跡並消除迷霧。</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>時代迷霧僅唯讀您的步行、跑步與健行體能訓練路線，以便自動為您撥開歷史探索迷霧與解鎖沿途古蹟。</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>時代迷霧需要相簿寫入權限，以便將您的歷史遺跡認證獎狀保存為高解析度圖片。</string>
 	<key>UIAppFonts</key>

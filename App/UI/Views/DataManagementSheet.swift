@@ -33,6 +33,8 @@ public struct DataManagementSheet: View {
                         appearanceAndThemeEntryCard
                         geofencingSection
                         cityGeocodingPrivacySection
+                        audioGuideSection
+                        iCloudSyncSection
                         powerProfileSection
                         datumConversionSection
                         trackImportSection
@@ -336,6 +338,109 @@ public struct DataManagementSheet: View {
         }
     }
 
+    // MARK: - Audio Guide Narration on Arrival
+
+    private var audioGuideSection: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            sectionTitle("古蹟語音導覽", icon: "headphones")
+
+            VStack(alignment: .leading, spacing: Space.m) {
+                Toggle(isOn: Binding(
+                    get: { viewModel.speechService.autoSpeakOnUnlock },
+                    set: { viewModel.speechService.autoSpeakOnUnlock = $0 }
+                )) {
+                    VStack(alignment: .leading, spacing: Space.xs) {
+                        Text("抵達古蹟自動語音導覽")
+                            .font(MistType.headline)
+                            .foregroundStyle(palette.primaryText)
+                        Text("解鎖新古蹟時以繁體中文自動朗讀景點名稱、年代與簡介，並溫柔壓低背景音樂不中斷播放。")
+                            .font(MistType.caption)
+                            .foregroundStyle(palette.secondaryText)
+                    }
+                }
+                .tint(palette.accent)
+                .accessibilityIdentifier("settings_auto_speak_toggle")
+            }
+            .padding(Space.l)
+            .background(flatCardBackground)
+            .overlay(flatCardBorder)
+        }
+    }
+
+    // MARK: - iCloud Sync
+
+    private var iCloudSyncSection: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            sectionTitle("iCloud 跨裝置同步", icon: "icloud.fill")
+
+            VStack(alignment: .leading, spacing: Space.m) {
+                Toggle(isOn: Binding(
+                    get: { viewModel.cloudSyncManager.isCloudSyncEnabled },
+                    set: { viewModel.cloudSyncManager.isCloudSyncEnabled = $0 }
+                )) {
+                    VStack(alignment: .leading, spacing: Space.xs) {
+                        Text("啟用 iCloud 雲端備份與同步")
+                            .font(MistType.headline)
+                            .foregroundStyle(palette.primaryText)
+                        Text("透過您的專屬 iCloud Drive 容器安全同步探索迷霧、足跡旅程與外觀偏好，換機資料仍在。")
+                            .font(MistType.caption)
+                            .foregroundStyle(palette.secondaryText)
+                    }
+                }
+                .tint(palette.accent)
+                .accessibilityIdentifier("settings_icloud_sync_toggle")
+
+                Divider().overlay(palette.subtleBorder)
+
+                HStack(spacing: Space.s) {
+                    Circle()
+                        .fill(viewModel.cloudSyncManager.isCloudContainerAvailable ? palette.secondaryAccent : palette.mutedText)
+                        .frame(width: 7, height: 7)
+                    Text(viewModel.cloudSyncManager.statusMessage)
+                        .font(MistType.caption)
+                        .foregroundStyle(palette.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                }
+
+                if let lastSync = viewModel.cloudSyncManager.lastSyncedAt {
+                    Text("最後同步：\(lastSync.formatted(date: .abbreviated, time: .shortened))")
+                        .font(MistType.mono)
+                        .foregroundStyle(palette.mutedText)
+                }
+
+                Button {
+                    MistTheme.Haptics.lightTap()
+                    Task {
+                        await viewModel.syncWithICloudNow()
+                    }
+                } label: {
+                    HStack(spacing: Space.s) {
+                        if viewModel.cloudSyncManager.isSyncing {
+                            ProgressView()
+                                .controlSize(.small)
+                        } else {
+                            Image(systemName: "arrow.triangle.2.circlepath.icloud")
+                        }
+                        Text(viewModel.cloudSyncManager.isSyncing ? "同步中…" : "立即與 iCloud 同步")
+                            .font(MistType.body.weight(.semibold))
+                    }
+                    .foregroundStyle(palette.primaryText)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, Space.m)
+                    .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(palette.elevatedSurface))
+                    .overlay(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).strokeBorder(palette.subtleBorder, lineWidth: 0.5))
+                }
+                .buttonStyle(.plain)
+                .disabled(viewModel.cloudSyncManager.isSyncing)
+                .accessibilityIdentifier("settings_icloud_sync_now_button")
+            }
+            .padding(Space.l)
+            .background(flatCardBackground)
+            .overlay(flatCardBorder)
+        }
+    }
+
     // MARK: - Power & Precision Profile (Single Flat Card + Dividers)
 
     private var powerProfileSection: some View {
@@ -504,6 +609,49 @@ public struct DataManagementSheet: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("import_track_file_button")
+
+                Button {
+                    feedbackError = nil
+                    MistTheme.Haptics.lightTap()
+                    Task {
+                        await viewModel.importHealthKitWorkouts(days: 90)
+                    }
+                } label: {
+                    HStack(spacing: Space.s) {
+                        if viewModel.healthKitImporter.isImporting {
+                            ProgressView()
+                                .controlSize(.small)
+                        } else {
+                            Image(systemName: "heart.text.square.fill")
+                                .foregroundStyle(palette.accent)
+                        }
+                        Text(viewModel.healthKitImporter.isImporting ? "正在讀取健康 App 路線…" : "從 Apple 健康 App 匯入路線（近 90 天）")
+                            .font(MistType.body.weight(.semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                    }
+                    .foregroundStyle(palette.primaryText)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, Space.m)
+                    .background(
+                        RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                            .fill(palette.elevatedSurface)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                            .strokeBorder(palette.subtleBorder, lineWidth: 0.5)
+                    )
+                }
+                .buttonStyle(.plain)
+                .disabled(viewModel.healthKitImporter.isImporting)
+                .accessibilityIdentifier("import_healthkit_workouts_button")
+
+                if let hkSummary = viewModel.healthKitImporter.lastSummary {
+                    Text(hkSummary.statusMessage)
+                        .font(MistType.caption)
+                        .foregroundStyle(palette.secondaryText)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
 
                 if let report = viewModel.lastImportReport {
                     Divider().overlay(palette.subtleBorder)

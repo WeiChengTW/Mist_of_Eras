@@ -104,6 +104,9 @@ public final class AppViewModel: ObservableObject {
     public let journeyStore: JourneySwiftDataStore
     public let geofenceManager: HeritageGeofenceManager
     public let placeGeocodingService: PlaceGeocodingService
+    public let speechService: StorySpeechService
+    public let cloudSyncManager: CloudSyncManager
+    public let healthKitImporter: HealthKitWorkoutImporter
     public let locationService: LocationTrackingService
 
     private let persistenceWriter: PersistenceWriter
@@ -192,12 +195,18 @@ public final class AppViewModel: ObservableObject {
         binaryStore: FogBinaryStore = FogBinaryStore(),
         journeyStore: JourneySwiftDataStore = JourneySwiftDataStore(),
         placeGeocodingService: PlaceGeocodingService = PlaceGeocodingService(),
+        speechService: StorySpeechService = StorySpeechService(),
+        cloudSyncManager: CloudSyncManager = CloudSyncManager(),
+        healthKitImporter: HealthKitWorkoutImporter = HealthKitWorkoutImporter(),
         configuration: FogConfiguration = .default
     ) {
         self.persistence = persistence
         self.binaryStore = binaryStore
         self.journeyStore = journeyStore
         self.placeGeocodingService = placeGeocodingService
+        self.speechService = speechService
+        self.cloudSyncManager = cloudSyncManager
+        self.healthKitImporter = healthKitImporter
         self.persistenceWriter = PersistenceWriter(persistence: persistence, binaryStore: binaryStore)
 
         let savedAppearance = UserDefaults.standard.string(forKey: Self.appearanceDefaultsKey)
@@ -777,6 +786,109 @@ public final class AppViewModel: ObservableObject {
         let report = try CSVTrackImporter.importCSV(data: data, into: fogEngine)
         handleImportReport(report)
         focusOnLatestRoutePointIfAvailable()
+    }
+
+    /// Imports recent walking/running/hiking/cycling routes from Apple HealthKit through the
+    /// standard `FogOfWarEngine` + `JourneyAnalyzer` + SwiftData pipeline.
+    public func importHealthKitWorkouts(days: Int = 90) async {
+        let (routes, _) = await healthKitImporter.fetchNewWorkoutRoutes(days: days)
+        guard !routes.isEmpty else { return }
+
+        exitVirtualSandboxIfNeeded()
+        var allUnlocked: [HistoricalLandmark] = []
+        var allCerts: [Certificate] = []
+        var allMedals: [Medal] = []
+        var totalClearedCells = 0
+        var totalPoints = 0
+
+        for route in routes where !route.points.isEmpty {
+            fogEngine.markTrackBreak()
+            fogEngine.beginJourney()
+            var routeCleared = 0
+            for point in route.points {
+                let res = fogEngine.processLocation(
+                    point.coordinate,
+                    timestamp: point.timestamp,
+                    accuracy: point.horizontalAccuracy,
+                    altitudeMeters: point.altitudeMeters,
+                    speedMetersPerSecond: point.speedMetersPerSecond
+                )
+                routeCleared += res.newlyClearedCells.count
+                allUnlocked.append(contentsOf: res.newlyUnlockedLandmarks)
+                allCerts.append(contentsOf: res.newlyIssuedCertificates)
+                allMedals.append(contentsOf: res.newlyEarnedMedals)
+            }
+            totalClearedCells += routeCleared
+            totalPoints += route.points.count
+
+            let journey = JourneyAnalyzer.buildJourneyRecord(
+                title: "健康 App · \(route.activityName)",
+                source: .gpxImport,
+                routePoints: route.points,
+                newlyClearedCellCount: routeCleared,
+                landmarks: landmarks,
+                interpolationStepMeters: fogEngine.configuration.interpolationStepMeters,
+                maxSegmentJumpMeters: fogEngine.configuration.maxTrackJumpMeters
+            )
+            persistJourneyRecord(journey)
+        }
+
+        fogEngine.markTrackBreak()
+        syncSnapshotFromEngine(requiresFullFogRefresh: true)
+        if !progress.pendingGeocodeTiles.isEmpty {
+            placeGeocodingService.enqueuePendingTiles(progress.pendingGeocodeTiles)
+        }
+        flushPersistenceNow()
+        MistTheme.Haptics.celebration()
+
+        if !allUnlocked.isEmpty {
+            enqueueUnlockCelebrations(landmarks: allUnlocked, certificates: allCerts)
+        }
+        if let firstMedal = allMedals.first {
+            showMedalToast(firstMedal)
+        }
+        if totalPoints > 0 {
+            focusOnLatestRoutePointIfAvailable()
+        }
+        lastImportReport = ImportReport(
+            importedPointCount: totalPoints,
+            segmentCount: routes.count,
+            newlyClearedCellCount: totalClearedCells,
+            addedDistanceMeters: 0,
+            addedAreaSquareMeters: 0,
+            newlyUnlockedLandmarks: allUnlocked,
+            newlyEarnedMedals: allMedals,
+            newlyIssuedCertificates: allCerts,
+            warnings: []
+        )
+    }
+
+    /// Performs a safe bidirectional iCloud Drive backup merge + Key-Value Store preferences sync.
+    public func syncWithICloudNow() async {
+        exitVirtualSandboxIfNeeded()
+        _ = cloudSyncManager.syncPreferences(
+            explorerName: progress.explorerName,
+            themePresetRawValue: themePreset.rawValue
+        )
+
+        _ = await cloudSyncManager.syncBackup { [weak self] remoteData in
+            guard let self else { return Data() }
+            if let remoteData {
+                let existingJourneys = (try? self.journeyStore.fetchAllJourneyRecords()) ?? []
+                let merged = try BackupManager.restore(
+                    from: remoteData,
+                    into: self.fogEngine,
+                    mode: .mergeSafely,
+                    existingJourneys: existingJourneys
+                )
+                try self.journeyStore.replaceAllJourneys(merged.resultingJourneys)
+                self.refreshStoredJourneys()
+                self.syncSnapshotFromEngine(requiresFullFogRefresh: true)
+                self.flushPersistenceNow()
+            }
+            let latestJourneys = (try? self.journeyStore.fetchAllJourneyRecords()) ?? []
+            return try BackupManager.exportData(from: self.progress, journeys: latestJourneys)
+        }
     }
 
     public func exportCurrentGPX() -> String {
@@ -1367,6 +1479,24 @@ public final class AppViewModel: ObservableObject {
             }
             .store(in: &cancellables)
 
+        speechService.objectWillChange
+            .sink { [weak self] _ in
+                self?.objectWillChange.send()
+            }
+            .store(in: &cancellables)
+
+        cloudSyncManager.objectWillChange
+            .sink { [weak self] _ in
+                self?.objectWillChange.send()
+            }
+            .store(in: &cancellables)
+
+        healthKitImporter.objectWillChange
+            .sink { [weak self] _ in
+                self?.objectWillChange.send()
+            }
+            .store(in: &cancellables)
+
         placeGeocodingService.onResolvedPlace = { [weak self] tileKey, countryCode, adminArea, city, coordinate in
             guard let self, !self.fogEngine.isInVirtualSandbox else { return }
             let earnedMedals = self.fogEngine.recordResolvedCity(
@@ -1402,6 +1532,9 @@ public final class AppViewModel: ObservableObject {
                 landmarks: result.newlyUnlockedLandmarks,
                 certificates: result.newlyIssuedCertificates
             )
+            if speechService.autoSpeakOnUnlock, let firstUnlocked = result.newlyUnlockedLandmarks.first {
+                speechService.speak(landmark: firstUnlocked, includeFullStory: false)
+            }
         }
 
         if let firstMedal = result.newlyEarnedMedals.first {

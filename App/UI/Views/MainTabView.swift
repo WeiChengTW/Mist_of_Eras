@@ -117,6 +117,8 @@ public struct MainTabView: View {
                 certificate: viewModel.certificate(forLandmarkID: landmark.id),
                 isWishlisted: viewModel.isWishlisted(landmark.id),
                 existingNote: viewModel.note(for: landmark.id),
+                isSpeechSpeakingThisLandmark: viewModel.speechService.isSpeaking && viewModel.speechService.speakingLandmarkID == landmark.id,
+                isSpeechPaused: viewModel.speechService.isPaused,
                 onToggleWishlist: {
                     viewModel.toggleWishlist(landmarkID: landmark.id)
                 },
@@ -125,6 +127,17 @@ public struct MainTabView: View {
                 },
                 onDeleteNote: {
                     viewModel.deleteNote(for: landmark.id)
+                },
+                onSpeakStory: {
+                    let includeFull = viewModel.unlockStage(for: landmark.id).unlocksFullContent
+                        || viewModel.progress.unlockedLandmarks[landmark.id] != nil
+                    viewModel.speechService.speak(landmark: landmark, includeFullStory: includeFull)
+                },
+                onToggleSpeechPause: {
+                    viewModel.speechService.togglePause()
+                },
+                onStopSpeech: {
+                    viewModel.speechService.stop()
                 },
                 onOpenCertificate: { cert in
                     Task { @MainActor in
