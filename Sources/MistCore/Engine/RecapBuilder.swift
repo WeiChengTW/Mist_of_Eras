@@ -25,6 +25,9 @@ public struct RecapSummary: Sendable, Hashable {
     public let peakSlotDescription: String
     public let featuredNotes: [LandmarkNote]
     public let nextExhibitionPreview: String
+    public let flightCount: Int
+    public let totalFlightDistanceMeters: Double
+    public let flightRouteLabels: [String]
 
     public init(
         interval: DateInterval,
@@ -47,7 +50,10 @@ public struct RecapSummary: Sendable, Hashable {
         weekdayTimeMatrix: [[Int]],
         peakSlotDescription: String,
         featuredNotes: [LandmarkNote],
-        nextExhibitionPreview: String
+        nextExhibitionPreview: String,
+        flightCount: Int = 0,
+        totalFlightDistanceMeters: Double = 0,
+        flightRouteLabels: [String] = []
     ) {
         self.interval = interval
         self.periodLabel = periodLabel
@@ -70,6 +76,9 @@ public struct RecapSummary: Sendable, Hashable {
         self.peakSlotDescription = peakSlotDescription
         self.featuredNotes = featuredNotes
         self.nextExhibitionPreview = nextExhibitionPreview
+        self.flightCount = flightCount
+        self.totalFlightDistanceMeters = totalFlightDistanceMeters
+        self.flightRouteLabels = flightRouteLabels
     }
 
     public func localizedPeriodLabel(for lang: AppLanguage, calendar: Calendar = Calendar(identifier: .gregorian)) -> String {
@@ -264,6 +273,11 @@ public enum RecapBuilder {
             landmarks: landmarks,
             lastKnownCoord: realJourneys.last?.routePoints.last?.coordinate
         )
+        let flightsInPeriod = progress.flights
+            .filter { interval.contains($0.flightDate) }
+            .sorted { $0.flightDate < $1.flightDate }
+        let flightDistanceInPeriod = flightsInPeriod.reduce(0.0) { $0 + $1.greatCircleDistanceMeters }
+        let flightRouteLabels = flightsInPeriod.map(\.routeLabel)
 
         return RecapSummary(
             interval: interval,
@@ -286,7 +300,10 @@ public enum RecapBuilder {
             weekdayTimeMatrix: matrix,
             peakSlotDescription: peakDescription,
             featuredNotes: featuredNotes,
-            nextExhibitionPreview: nextPreview
+            nextExhibitionPreview: nextPreview,
+            flightCount: flightsInPeriod.count,
+            totalFlightDistanceMeters: flightDistanceInPeriod,
+            flightRouteLabels: flightRouteLabels
         )
     }
 

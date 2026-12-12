@@ -9,6 +9,7 @@ public struct FootprintPassportView: View {
     let progress: ExplorerProgress
     let onFlyToCoordinate: ((GeoCoordinate) -> Void)?
     let onOpenPoster: (() -> Void)?
+    let onOpenFlightLog: (() -> Void)?
 
     private func shortDateText(_ date: Date) -> String {
         let f = DateFormatter()
@@ -20,11 +21,13 @@ public struct FootprintPassportView: View {
     public init(
         progress: ExplorerProgress,
         onFlyToCoordinate: ((GeoCoordinate) -> Void)? = nil,
-        onOpenPoster: (() -> Void)? = nil
+        onOpenPoster: (() -> Void)? = nil,
+        onOpenFlightLog: (() -> Void)? = nil
     ) {
         self.progress = progress
         self.onFlyToCoordinate = onFlyToCoordinate
         self.onOpenPoster = onOpenPoster
+        self.onOpenFlightLog = onOpenFlightLog
     }
 
     private var visitedCountryCodes: Set<String> {
@@ -70,11 +73,94 @@ public struct FootprintPassportView: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: Space.xl) {
             worldMapCard
+            flightSummaryCard
             countryStampWallSection
             taiwan22CitiesSection
             citiesByCountrySection
         }
         .accessibilityIdentifier("footprint_passport_view")
+    }
+
+    // MARK: - 1.5 Great-Circle Flight Summary Card
+
+    private var flightSummaryCard: some View {
+        let flightCount = progress.flights.count
+        let totalKm = progress.totalFlightDistanceMeters / 1_000.0
+        let formattedKm = totalKm >= 100
+            ? String(format: "%.0f km", totalKm)
+            : String(format: "%.1f km", totalKm)
+
+        return VStack(alignment: .leading, spacing: Space.m) {
+            HStack {
+                HStack(spacing: Space.xs) {
+                    Image(systemName: "airplane")
+                        .font(MistType.caption)
+                        .foregroundStyle(palette.accent)
+                    Text(L10n.tr("跨海飛行航線", lang: lang))
+                        .font(MistType.title)
+                        .foregroundStyle(palette.primaryText)
+                }
+                Spacer()
+                if let onOpenFlightLog {
+                    Button {
+                        MistTheme.Haptics.lightTap()
+                        onOpenFlightLog()
+                    } label: {
+                        HStack(spacing: Space.xs) {
+                            Text(L10n.tr(flightCount > 0 ? "管理航線" : "新增航線", lang: lang))
+                                .font(MistType.caption.weight(.semibold))
+                            Image(systemName: "chevron.right")
+                                .font(.caption2.weight(.semibold))
+                        }
+                        .foregroundStyle(palette.accent)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("passport_open_flight_log_button")
+                }
+            }
+
+            if flightCount == 0 {
+                Text(L10n.tr("手動新增或匯入飛行 CSV，即可於地圖迷霧上方繪製大圓虛線航弧，並自動點亮出發與抵達國家護照（不計入步行距離與消霧面積）。", lang: lang))
+                    .font(MistType.caption)
+                    .foregroundStyle(palette.secondaryText)
+                    .lineSpacing(3)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: Space.m) {
+                    Text(L10n.fmt("跨海航線 %d 趟", lang: lang, flightCount))
+                        .font(MistType.headline)
+                        .foregroundStyle(palette.primaryText)
+                    Text("·")
+                        .foregroundStyle(palette.mutedText)
+                    Text(formattedKm)
+                        .font(MistType.metricCompact)
+                        .foregroundStyle(palette.accent)
+                    Spacer()
+                }
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: Space.s) {
+                        ForEach(progress.flights.prefix(6)) { flight in
+                            Text(flight.routeLabel)
+                                .font(MistType.mono)
+                                .foregroundStyle(palette.primaryText)
+                                .padding(.horizontal, Space.s)
+                                .padding(.vertical, 4)
+                                .background(
+                                    Capsule().fill(palette.elevatedSurface)
+                                )
+                                .overlay(
+                                    Capsule().strokeBorder(palette.subtleBorder, lineWidth: 0.5)
+                                )
+                        }
+                    }
+                }
+            }
+        }
+        .padding(Space.l)
+        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(palette.surface))
+        .overlay(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(palette.subtleBorder, lineWidth: 0.5))
+        .accessibilityIdentifier("passport_flight_summary_card")
     }
 
     // MARK: - 1. World Footprint Coloring Map
@@ -208,7 +294,7 @@ public struct FootprintPassportView: View {
                                 CinnabarSealView(
                                     titleTop: String(locCountry.prefix(4)),
                                     titleBottom: country.countryCode,
-                                    shape: .square,
+                                    grade: .passportStamp,
                                     size: 56,
                                     animateDrop: false
                                 )

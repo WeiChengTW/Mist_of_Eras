@@ -95,6 +95,9 @@ public struct BackupSummary: Sendable, Codable, Hashable {
         if !progress.landmarkNotes.isEmpty {
             mix(":notes=\(progress.landmarkNotes.count)")
         }
+        if !progress.flights.isEmpty {
+            mix(":flights=\(progress.flights.count)")
+        }
         if let journeys, !journeys.isEmpty {
             mix(":journeys=\(journeys.count)")
         }
@@ -406,6 +409,14 @@ public enum BackupManager {
                 mergedPlaceOrigins[originID] = date
             }
         }
+        var flightMap: [UUID: FlightRecord] = [:]
+        for flight in current.flights {
+            flightMap[flight.id] = flight
+        }
+        for flight in incoming.flights where flightMap[flight.id] == nil {
+            flightMap[flight.id] = flight
+        }
+        let mergedFlights = flightMap.values.sorted { $0.flightDate < $1.flightDate }
         let nextSeq = max(current.nextCertificateSequence, incoming.nextCertificateSequence, mergedCertificates.count + 1)
 
         return ExplorerProgress(
@@ -428,6 +439,7 @@ public enum BackupManager {
             resolvedGeocodeTiles: mergedResolvedTiles,
             pendingGeocodeTiles: mergedPendingTiles,
             discoveredPlaceOrigins: mergedPlaceOrigins,
+            flights: mergedFlights,
             nextCertificateSequence: nextSeq,
             lastUpdatedAt: max(current.lastUpdatedAt, incoming.lastUpdatedAt)
         )

@@ -10,28 +10,45 @@ public struct HistoryCompendiumView: View {
     let progress: ExplorerProgress
     let landmarks: [HistoricalLandmark]
     let currentCoordinate: GeoCoordinate?
+    let dailyHistoryScope: DailyHistoryScope
+    let onSelectDailyHistoryScope: ((DailyHistoryScope) -> Void)?
     let onSelectLandmark: (HistoricalLandmark) -> Void
     let onFlyToCoordinate: (GeoCoordinate) -> Void
 
     @State private var landmarksByID: [String: HistoricalLandmark] = [:]
+    @State private var localScopeSelection: DailyHistoryScope
 
     public init(
         progress: ExplorerProgress,
         landmarks: [HistoricalLandmark],
         currentCoordinate: GeoCoordinate?,
+        dailyHistoryScope: DailyHistoryScope = .local,
+        onSelectDailyHistoryScope: ((DailyHistoryScope) -> Void)? = nil,
         onSelectLandmark: @escaping (HistoricalLandmark) -> Void,
         onFlyToCoordinate: @escaping (GeoCoordinate) -> Void
     ) {
         self.progress = progress
         self.landmarks = landmarks
         self.currentCoordinate = currentCoordinate
+        self.dailyHistoryScope = dailyHistoryScope
+        self.onSelectDailyHistoryScope = onSelectDailyHistoryScope
+        self._localScopeSelection = State(initialValue: dailyHistoryScope)
         self.onSelectLandmark = onSelectLandmark
         self.onFlyToCoordinate = onFlyToCoordinate
     }
 
-    private var dailyEventResult: (event: HistoricalDailyEvent, isExactDayMatch: Bool) {
-        HistoricalEventCatalog.event(
+    private var activeScope: DailyHistoryScope {
+        onSelectDailyHistoryScope != nil ? dailyHistoryScope : localScopeSelection
+    }
+
+    private var dailyHistoryMatch: DailyHistoryMatch {
+        let currentCountryCode = currentCoordinate.flatMap { CountryResolver.shared.resolve($0)?.isoCode }
+        let visitedCodes = Set(progress.visitedCountries.map { $0.countryCode.uppercased() })
+        return HistoricalEventCatalog.match(
             for: Date(),
+            scope: activeScope,
+            currentCountryCode: currentCountryCode,
+            visitedCountryCodes: visitedCodes,
             unlockedLandmarkIDs: Set(progress.unlockedLandmarks.keys)
         )
     }
@@ -80,22 +97,42 @@ public struct HistoryCompendiumView: View {
     // MARK: - C7: On This Day in History
 
     private var dailyHistorySection: some View {
-        let result = dailyEventResult
-        let event = result.event
+        let match = dailyHistoryMatch
+        let event = match.event
         let relatedLandmark = event.relatedLandmarkID.flatMap { landmarksByID[$0] }
 
         return VStack(alignment: .leading, spacing: Space.m) {
-            HStack {
+            HStack(spacing: Space.s) {
                 Text(L10n.tr("歷史上的今天", lang: lang))
                     .font(MistType.title)
                     .foregroundStyle(palette.primaryText)
                 Spacer()
-                Text(L10n.tr(result.isExactDayMatch ? "今日史蹟" : "本月史蹟", lang: lang))
-                    .font(MistType.caption.weight(.semibold))
-                    .foregroundStyle(palette.accent)
-                    .padding(.horizontal, Space.s)
-                    .padding(.vertical, 3)
-                    .background(Capsule().fill(palette.accent.opacity(0.12)))
+                // Compact 2-segment scope toggle: Local/Visited vs Global
+                HStack(spacing: 2) {
+                    ForEach(DailyHistoryScope.allCases) { scope in
+                        let isSelected = activeScope == scope
+                        Button {
+                            MistTheme.Haptics.lightTap()
+                            localScopeSelection = scope
+                            onSelectDailyHistoryScope?(scope)
+                        } label: {
+                            Text(scope == .local ? L10n.tr("本地／已訪", lang: lang) : L10n.tr("全球", lang: lang))
+                                .font(MistType.caption.weight(isSelected ? .semibold : .regular))
+                                .foregroundStyle(isSelected ? palette.accentForeground : palette.secondaryText)
+                                .padding(.horizontal, Space.s)
+                                .padding(.vertical, 4)
+                                .background(
+                                    Capsule().fill(isSelected ? palette.accent : Color.clear)
+                                )
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(L10n.fmt("切換歷史上的今天範圍：%@", lang: lang, scope.displayName(for: lang)))
+                        .accessibilityIdentifier("daily_history_scope_\(scope.rawValue)")
+                    }
+                }
+                .padding(2)
+                .background(Capsule().fill(palette.surface))
+                .overlay(Capsule().strokeBorder(palette.subtleBorder, lineWidth: 0.5))
             }
 
             VStack(alignment: .leading, spacing: Space.m) {
@@ -110,6 +147,14 @@ public struct HistoryCompendiumView: View {
                     Text("· \(event.era.shortTitle(for: lang))")
                         .font(MistType.caption)
                         .foregroundStyle(palette.mutedText)
+                    Spacer(minLength: Space.xs)
+                    Text(match.localizedMatchedScopeLabel(for: lang))
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(palette.accent)
+                        .padding(.horizontal, Space.s)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(palette.accent.opacity(0.12)))
+                        .accessibilityIdentifier("daily_history_region_badge")
                 }
 
                 Text(event.localizedTitle(for: lang))
@@ -122,6 +167,12 @@ public struct HistoryCompendiumView: View {
                     .foregroundStyle(palette.secondaryText)
                     .lineSpacing(5)
                     .fixedSize(horizontal: false, vertical: true)
+
+                if match.didFallbackToGlobal {
+                    Text(L10n.tr("所在地區尚無對應史蹟事件，已自動呈現全球精選史蹟。", lang: lang))
+                        .font(MistType.caption)
+                        .foregroundStyle(palette.mutedText)
+                }
 
                 if let relatedLandmark {
                     Divider()

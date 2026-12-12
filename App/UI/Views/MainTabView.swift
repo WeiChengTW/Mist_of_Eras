@@ -28,7 +28,11 @@ public struct MainTabView: View {
                         timelineSummary: viewModel.cachedTimelineSummary,
                         journeys: viewModel.storedJourneys,
                         initialSection: viewModel.atlasInitialSection,
+                        dailyHistoryScope: viewModel.dailyHistoryScope,
                         currentCoordinate: viewModel.locationService.currentCoordinate,
+                        onSelectDailyHistoryScope: { scope in
+                            viewModel.setDailyHistoryScope(scope)
+                        },
                         onSelectLandmark: { landmark in
                             viewModel.openLandmarkStory(landmark)
                         },
@@ -63,8 +67,13 @@ public struct MainTabView: View {
                         },
                         onOpenPoster: {
                             viewModel.isFootprintPosterPresented = true
+                        },
+                        onOpenFlightLog: {
+                            viewModel.isFlightLogPresented = true
                         }
                     )
+                case .settings:
+                    DataManagementSheet(viewModel: viewModel, isEmbeddedInTab: true)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -229,6 +238,14 @@ public struct MainTabView: View {
             .preferredColorScheme(viewModel.appearanceMode.colorScheme)
             .tint(palette.accent)
         }
+        .sheet(isPresented: $viewModel.isFlightLogPresented) {
+            FlightLogSheet(viewModel: viewModel)
+                .environment(\.mistPalette, palette)
+                .environment(\.mistLanguage, lang)
+                .environment(\.locale, lang.locale)
+                .preferredColorScheme(viewModel.appearanceMode.colorScheme)
+                .tint(palette.accent)
+        }
         .fullScreenCover(item: $viewModel.presentedRecapEntry) { entry in
             RecapExhibitionView(
                 summary: entry.summary,
@@ -257,31 +274,29 @@ public struct MainTabView: View {
                         viewModel.selectedTab = tab
                     }
                 } label: {
-                    HStack(spacing: Space.xs + 2) {
-                        Image(systemName: tab.iconName)
-                            .font(MistType.body)
+                    VStack(spacing: 3) {
+                        ZStack(alignment: .topTrailing) {
+                            Image(systemName: tab.iconName)
+                                .font(MistType.body)
+                            if tab == .achievements && !viewModel.progress.certificates.isEmpty {
+                                Circle()
+                                    .fill(palette.accent)
+                                    .frame(width: 6, height: 6)
+                                    .offset(x: 5, y: -2)
+                            }
+                        }
                         Text(tab.title(for: lang))
-                            .font(MistType.caption)
+                            .font(.caption2)
                             .fontWeight(isSelected ? .semibold : .regular)
                             .lineLimit(1)
-                            .minimumScaleFactor(0.85)
-
-                        if tab == .achievements && !viewModel.progress.certificates.isEmpty {
-                            Text("\(viewModel.progress.certificates.count)")
-                                .font(MistType.caption)
-                                .fontWeight(.semibold)
-                                .foregroundStyle(palette.accentForeground)
-                                .padding(.horizontal, Space.xs + 2)
-                                .padding(.vertical, 1)
-                                .background(Capsule().fill(palette.accent))
-                        }
+                            .minimumScaleFactor(0.82)
                     }
                     .foregroundStyle(isSelected ? palette.accent : palette.secondaryText)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, Space.m)
+                    .padding(.vertical, Space.s)
                     .background {
                         if isSelected {
-                            Capsule()
+                            RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
                                 .fill(palette.accent.opacity(0.12))
                                 .matchedGeometryEffect(id: "activeTabPill", in: tabNamespace)
                         }

@@ -152,4 +152,50 @@ struct FogOfWarEngineTests {
         #expect(r3.addedDistanceMeters > 20)
         #expect(engine.progress.routeHistory.last?.startsNewSegment == false)
     }
+
+    @Test("Tight 35m unlock cap and explored-cell guard prevent unlocking landmarks across the street under fog")
+    func tightLandmarkUnlockRadiusRequiresClearedFog() {
+        let northGate = LandmarkCatalog.landmark(id: "taipei-north-gate")! // raw unlockRadiusMeters = 70
+        let engine = FogOfWarEngine(landmarks: [northGate])
+        let t0 = Date(timeIntervalSince1970: 1_770_000_000)
+
+        // 1. 70m away (across the street, outside 35m cap and 45m fog clear radius) -> MUST NOT unlock
+        let acrossStreet = northGate.coordinate.moved(byMeters: 70, bearingDegrees: 90)
+        let farResult = engine.processLocation(acrossStreet, timestamp: t0)
+        #expect(farResult.newlyUnlockedLandmarks.isEmpty)
+        #expect(!engine.isLandmarkUnlocked(northGate.id))
+
+        // 2. 30m away (inside 35m cap and 45m fog clear radius) -> fog covers landmark tile and unlocks
+        let nearby = northGate.coordinate.moved(byMeters: 30, bearingDegrees: 90)
+        let nearResult = engine.processLocation(nearby, timestamp: t0.addingTimeInterval(30))
+        #expect(nearResult.newlyUnlockedLandmarks.contains(where: { $0.id == northGate.id }))
+        #expect(engine.isLandmarkUnlocked(northGate.id))
+
+        // 3. Even if distance <= 35m, if clearRadiusMeters is smaller (20m) so fog cell at landmark is NOT cleared,
+        // the double-guard prevents unlocking until fog actually reaches the landmark tile.
+        let tightFogEngine = FogOfWarEngine(
+            landmarks: [northGate],
+            configuration: FogConfiguration(clearRadiusMeters: 20.0, maxLandmarkUnlockRadiusMeters: 35.0)
+        )
+        let at30mWith20mFog = northGate.coordinate.moved(byMeters: 30, bearingDegrees: 180)
+        let blockedByFog = tightFogEngine.processLocation(at30mWith20mFog, timestamp: t0)
+        #expect(blockedByFog.newlyUnlockedLandmarks.isEmpty)
+        #expect(!tightFogEngine.isLandmarkUnlocked(northGate.id))
+
+        // 4. JourneyAnalyzer also enforces the 35m threshold
+        let farJourney = JourneyAnalyzer.buildJourneyRecord(
+            source: .liveGPS,
+            routePoints: [RoutePoint(coordinate: acrossStreet, timestamp: t0)],
+            newlyClearedCellCount: 5,
+            landmarks: [northGate]
+        )
+        #expect(!farJourney.visitedLandmarkIDs.contains(northGate.id))
+        let nearJourney = JourneyAnalyzer.buildJourneyRecord(
+            source: .liveGPS,
+            routePoints: [RoutePoint(coordinate: nearby, timestamp: t0)],
+            newlyClearedCellCount: 5,
+            landmarks: [northGate]
+        )
+        #expect(nearJourney.visitedLandmarkIDs.contains(northGate.id))
+    }
 }

@@ -13,18 +13,18 @@ public struct HeritageAtlasView: View {
     }
 
     public enum QuickFilter: String, CaseIterable, Identifiable {
-        case all = "全部"
-        case featured = "精選故事"
         case unlocked = "已解鎖"
+        case featured = "精選故事"
+        case all = "全部"
         case wishlist = "想去"
 
         public var id: String { rawValue }
 
         var iconName: String {
             switch self {
-            case .all: return "square.grid.2x2"
-            case .featured: return "star"
             case .unlocked: return "checkmark.seal"
+            case .featured: return "star"
+            case .all: return "square.grid.2x2"
             case .wishlist: return "heart"
             }
         }
@@ -43,7 +43,9 @@ public struct HeritageAtlasView: View {
     let timelineSummary: HistoricalTimelineSummary?
     let journeys: [StoredJourneySnapshot]
     let initialSection: AtlasSection
+    let dailyHistoryScope: DailyHistoryScope
     let currentCoordinate: GeoCoordinate?
+    let onSelectDailyHistoryScope: ((DailyHistoryScope) -> Void)?
     let onSelectLandmark: (HistoricalLandmark) -> Void
     let onFlyToLandmark: (HistoricalLandmark) -> Void
     let onFlyToCoordinate: (GeoCoordinate) -> Void
@@ -53,7 +55,7 @@ public struct HeritageAtlasView: View {
     @State private var activeSection: AtlasSection
     @State private var selectedEra: HistoricalEra? = nil
     @State private var selectedCountryFilter: String? = nil
-    @State private var quickFilter: QuickFilter = .all
+    @State private var quickFilter: QuickFilter = .unlocked
     @State private var searchText: String = ""
 
     // Cached filtered/sorted catalog & era counts so scrolling or redrawing never re-sorts 2,000+ landmarks in `body`.
@@ -72,7 +74,9 @@ public struct HeritageAtlasView: View {
         timelineSummary: HistoricalTimelineSummary? = nil,
         journeys: [StoredJourneySnapshot] = [],
         initialSection: AtlasSection = .catalog,
+        dailyHistoryScope: DailyHistoryScope = .local,
         currentCoordinate: GeoCoordinate?,
+        onSelectDailyHistoryScope: ((DailyHistoryScope) -> Void)? = nil,
         onSelectLandmark: @escaping (HistoricalLandmark) -> Void,
         onFlyToLandmark: @escaping (HistoricalLandmark) -> Void,
         onFlyToCoordinate: @escaping (GeoCoordinate) -> Void,
@@ -87,8 +91,10 @@ public struct HeritageAtlasView: View {
         self.timelineSummary = timelineSummary
         self.journeys = journeys
         self.initialSection = initialSection
+        self.dailyHistoryScope = dailyHistoryScope
         self._activeSection = State(initialValue: initialSection)
         self.currentCoordinate = currentCoordinate
+        self.onSelectDailyHistoryScope = onSelectDailyHistoryScope
         self.onSelectLandmark = onSelectLandmark
         self.onFlyToLandmark = onFlyToLandmark
         self.onFlyToCoordinate = onFlyToCoordinate
@@ -150,7 +156,15 @@ public struct HeritageAtlasView: View {
                         }
 
                         if cachedFilteredLandmarks.isEmpty {
-                            emptyFilterState
+                            if quickFilter == .unlocked
+                                && unlockedCount == 0
+                                && selectedEra == nil
+                                && selectedCountryFilter == nil
+                                && searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                emptyUnlockedState
+                            } else {
+                                emptyFilterState
+                            }
                         } else {
                             let visibleSlice = cachedFilteredLandmarks.prefix(displayLimit)
                             LazyVStack(spacing: Space.m) {
@@ -189,6 +203,8 @@ public struct HeritageAtlasView: View {
                             progress: progress,
                             landmarks: landmarks,
                             currentCoordinate: currentCoordinate,
+                            dailyHistoryScope: dailyHistoryScope,
+                            onSelectDailyHistoryScope: onSelectDailyHistoryScope,
                             onSelectLandmark: onSelectLandmark,
                             onFlyToCoordinate: onFlyToCoordinate
                         )
@@ -577,6 +593,88 @@ public struct HeritageAtlasView: View {
         .buttonStyle(.plain)
     }
 
+    private var emptyUnlockedState: some View {
+        VStack(spacing: Space.m) {
+            Image(systemName: "seal")
+                .font(MistType.display)
+                .foregroundStyle(palette.accent)
+
+            Text(L10n.tr("尚未收藏第一座歷史遺跡", lang: lang))
+                .font(MistType.title)
+                .foregroundStyle(palette.primaryText)
+
+            Text(L10n.tr("走出門探索並撥開古蹟周圍的迷霧，親臨現場即可典藏故事與認證朱印。", lang: lang))
+                .font(MistType.body)
+                .foregroundStyle(palette.secondaryText)
+                .multilineTextAlignment(.center)
+                .lineSpacing(4)
+
+            VStack(spacing: Space.s) {
+                Button {
+                    MistTheme.Haptics.lightTap()
+                    withAnimation(.snappy) {
+                        quickFilter = .featured
+                    }
+                } label: {
+                    HStack(spacing: Space.xs) {
+                        Image(systemName: "star.fill")
+                            .font(MistType.caption)
+                        Text(L10n.fmt("探索 %d 座精選故事", lang: lang, cachedFeaturedCount))
+                            .font(MistType.body.weight(.semibold))
+                    }
+                    .foregroundStyle(palette.accentForeground)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, Space.m)
+                    .background(
+                        RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                            .fill(palette.accent)
+                    )
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("atlas_empty_explore_featured_button")
+
+                Button {
+                    MistTheme.Haptics.lightTap()
+                    withAnimation(.snappy) {
+                        quickFilter = .all
+                    }
+                } label: {
+                    HStack(spacing: Space.xs) {
+                        Image(systemName: "square.grid.2x2")
+                            .font(MistType.caption)
+                        Text(L10n.fmt("瀏覽全部 %d 處", lang: lang, landmarks.count))
+                            .font(MistType.body.weight(.medium))
+                    }
+                    .foregroundStyle(palette.primaryText)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, Space.m)
+                    .background(
+                        RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                            .fill(palette.elevatedSurface)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                            .strokeBorder(palette.subtleBorder, lineWidth: 0.5)
+                    )
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("atlas_empty_browse_all_button")
+            }
+            .padding(.top, Space.xs)
+        }
+        .padding(Space.xl)
+        .frame(maxWidth: .infinity)
+        .background(
+            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                .fill(palette.surface)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                .strokeBorder(palette.subtleBorder, lineWidth: 0.5)
+        )
+        .accessibilityIdentifier("atlas_empty_unlocked_card")
+    }
+
     private var emptyFilterState: some View {
         VStack(spacing: Space.m) {
             Image(systemName: quickFilter == .wishlist ? "heart.slash" : "map")
@@ -664,7 +762,8 @@ private struct LandmarkAtlasCard: View {
                         .foregroundStyle(isUnlocked ? palette.primaryText : palette.secondaryText)
                         .lineLimit(2)
 
-                    Text(isUnlocked ? landmark.localizedSubtitle(for: lang) : L10n.fmt("提示：%1$@｜靠近 %2$d 公尺解鎖「%3$@」", lang: lang, landmark.localizedYearBuilt(for: lang), Int(landmark.unlockRadiusMeters), landmark.localizedName(for: lang)))
+                    let effectiveRadius = Int(min(landmark.unlockRadiusMeters, FogConfiguration.default.maxLandmarkUnlockRadiusMeters).rounded())
+                    Text(isUnlocked ? landmark.localizedSubtitle(for: lang) : L10n.fmt("提示：%1$@｜靠近 %2$d 公尺解鎖「%3$@」", lang: lang, landmark.localizedYearBuilt(for: lang), effectiveRadius, landmark.localizedName(for: lang)))
                         .font(MistType.caption)
                         .foregroundStyle(palette.secondaryText)
                         .lineLimit(2)

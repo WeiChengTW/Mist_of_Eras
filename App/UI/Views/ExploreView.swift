@@ -9,7 +9,6 @@ public struct ExploreView: View {
     @ObservedObject var viewModel: AppViewModel
     @Environment(\.mistPalette) private var palette
     @Environment(\.mistLanguage) private var lang
-    @State private var showResetAlert: Bool = false
     @State private var isDetailSheetPresented: Bool = false
 
     public init(viewModel: AppViewModel) {
@@ -57,6 +56,9 @@ public struct ExploreView: View {
             }
             return L10n.tr(viewModel.locationService.selectedRoute.region, lang: lang)
         }
+        if !viewModel.isAutoExplorationEnabled {
+            return L10n.tr("已暫停記錄", lang: lang)
+        }
         return L10n.tr("即時探索", lang: lang)
     }
 
@@ -100,6 +102,7 @@ public struct ExploreView: View {
                 onEndEraseStroke: {
                     viewModel.endEraseStroke()
                 },
+                flights: viewModel.progress.flights,
                 onSelectLandmark: { landmark in
                     MistTheme.Haptics.lightTap()
                     viewModel.openLandmarkStory(landmark)
@@ -199,14 +202,6 @@ public struct ExploreView: View {
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
         }
-        .alert(L10n.tr("重設探索進度？", lang: lang), isPresented: $showResetAlert) {
-            Button(L10n.tr("取消", lang: lang), role: .cancel) {}
-            Button(L10n.tr("全部清除", lang: lang), role: .destructive) {
-                viewModel.resetAllProgress()
-            }
-        } message: {
-            Text(L10n.tr("將會清除所有已消除的迷霧格點、探索軌跡、解鎖遺跡、獎章、獎狀與旅程紀錄，且無法復原。", lang: lang))
-        }
     }
 
     // MARK: - 1. Top Compact Status Capsule
@@ -239,6 +234,14 @@ public struct ExploreView: View {
                                     .padding(.vertical, 2)
                                     .background(Capsule().fill(palette.accent.opacity(0.14)))
                                     .accessibilityIdentifier("explore_sandbox_badge")
+                            } else if !viewModel.isAutoExplorationEnabled {
+                                Text(L10n.tr("已暫停", lang: lang))
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(palette.mutedText)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(Capsule().fill(palette.elevatedSurface))
+                                    .accessibilityIdentifier("explore_paused_badge")
                             }
 
                             Image(systemName: viewModel.isEraScrubberVisible ? "chevron.up" : "chevron.down")
@@ -275,15 +278,15 @@ public struct ExploreView: View {
 
             Menu {
                 Button {
-                    viewModel.isThemeStudioPresented = true
-                } label: {
-                    Label(L10n.fmt("外觀與主題工坊（%@）", lang: lang, viewModel.themePreset.displayName(for: lang)), systemImage: "paintpalette")
-                }
-
-                Button {
                     viewModel.isThemedRoutesPresented = true
                 } label: {
                     Label(L10n.fmt("主題散步路線（%d 條）", lang: lang, VirtualRouteCatalog.all.count), systemImage: "figure.walk")
+                }
+
+                Button {
+                    viewModel.isFlightLogPresented = true
+                } label: {
+                    Label(L10n.fmt("飛行大圓航線（%d 趟）", lang: lang, viewModel.progress.flights.count), systemImage: "airplane")
                 }
 
                 Button {
@@ -292,17 +295,7 @@ public struct ExploreView: View {
                     Label(L10n.tr("生成 9:16 典藏足跡海報", lang: lang), systemImage: "photo.artframe")
                 }
 
-                Button {
-                    viewModel.isDataManagementPresented = true
-                } label: {
-                    Label(L10n.tr("設定、圍欄、GPX 匯入與備份", lang: lang), systemImage: "slider.horizontal.3")
-                }
-
-                Button {
-                    viewModel.setFogEdgeStyle(viewModel.fogEdgeStyle == .stippledDotMatrix ? .softFeathered : .stippledDotMatrix)
-                } label: {
-                    Label(L10n.fmt("迷霧筆觸：%@", lang: lang, viewModel.fogEdgeStyle.displayName(for: lang)), systemImage: "circle.grid.3x3")
-                }
+                Divider()
 
                 Menu {
                     ForEach(LandmarkDisplayDensity.allCases) { density in
@@ -319,18 +312,10 @@ public struct ExploreView: View {
                     Label(L10n.fmt("景點密度：%@", lang: lang, L10n.tr(viewModel.landmarkDisplayDensity.displayName, lang: lang)), systemImage: "mappin.and.ellipse")
                 }
 
-                Divider()
-
                 Button {
-                    viewModel.runShowcaseDemo()
+                    viewModel.setFogEdgeStyle(viewModel.fogEdgeStyle == .stippledDotMatrix ? .softFeathered : .stippledDotMatrix)
                 } label: {
-                    Label(L10n.tr("一鍵體驗：臺北古蹟巡禮示範", lang: lang), systemImage: "sparkles")
-                }
-
-                Button {
-                    viewModel.importSampleTaipeiGPX()
-                } label: {
-                    Label(L10n.tr("一鍵匯入範例 GPX 歷史路線", lang: lang), systemImage: "square.and.arrow.down")
+                    Label(L10n.fmt("迷霧筆觸：%@", lang: lang, viewModel.fogEdgeStyle.displayName(for: lang)), systemImage: "circle.grid.3x3")
                 }
 
                 Button {
@@ -344,10 +329,10 @@ public struct ExploreView: View {
 
                 Divider()
 
-                Button(role: .destructive) {
-                    showResetAlert = true
+                Button {
+                    viewModel.selectedTab = .settings
                 } label: {
-                    Label(L10n.tr("重設所有探索與迷霧", lang: lang), systemImage: "trash")
+                    Label(L10n.tr("前往設定分頁", lang: lang), systemImage: "gearshape")
                 }
             } label: {
                 Image(systemName: "ellipsis")
@@ -532,28 +517,32 @@ public struct ExploreView: View {
         }
     }
 
-    // MARK: - 3. Bottom Primary CTA + Pull-Up Details Trigger
+    // MARK: - 3. Minimal Bottom Floating Details Pill (Real Exploration Auto-Records by Default)
 
     private var bottomActionRow: some View {
         HStack(spacing: Space.s) {
-            Button {
-                viewModel.toggleExploration()
-            } label: {
-                HStack(spacing: Space.s) {
-                    Image(systemName: viewModel.locationService.isTrackingActive ? "pause.fill" : "play.fill")
-                        .font(MistType.headline)
-                    Text(primaryActionTitle)
-                        .font(MistType.headline)
+            if !viewModel.isAutoExplorationEnabled {
+                Button {
+                    MistTheme.Haptics.lightTap()
+                    viewModel.selectedTab = .settings
+                } label: {
+                    HStack(spacing: Space.xs) {
+                        Image(systemName: "pause.circle")
+                            .font(MistType.caption)
+                            .foregroundStyle(palette.mutedText)
+                        Text(L10n.tr("探索已暫停 · 前往設定開啟", lang: lang))
+                            .font(MistType.caption.weight(.medium))
+                            .foregroundStyle(palette.secondaryText)
+                    }
+                    .padding(.horizontal, Space.m)
+                    .padding(.vertical, Space.s + 2)
+                    .cartographyGlass(cornerRadius: Radius.control)
                 }
-                .foregroundStyle(palette.accentForeground)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, Space.m)
-                .background(
-                    RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
-                        .fill(palette.accent)
-                )
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("explore_paused_resume_hint_button")
             }
-            .accessibilityIdentifier("explore_start_pause_button")
+
+            Spacer(minLength: Space.xs)
 
             Button {
                 MistTheme.Haptics.lightTap()
@@ -568,9 +557,10 @@ public struct ExploreView: View {
                 }
                 .foregroundStyle(palette.primaryText)
                 .padding(.horizontal, Space.l)
-                .padding(.vertical, Space.m)
+                .padding(.vertical, Space.s + 2)
                 .cartographyGlass(cornerRadius: Radius.control)
             }
+            .buttonStyle(.plain)
             .accessibilityLabel(L10n.tr("展開探索詳細設定", lang: lang))
             .accessibilityIdentifier("explore_details_sheet_button")
         }

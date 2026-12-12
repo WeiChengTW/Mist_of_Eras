@@ -344,7 +344,7 @@ public struct RecapExhibitionView: View {
             CinnabarSealView(
                 titleTop: L10n.tr("時代迷霧", lang: lang),
                 titleBottom: L10n.tr(isAnnual ? "年度特展" : "季度特展", lang: lang),
-                shape: .square,
+                grade: .passportStamp,
                 size: 72,
                 animateDrop: !reduceMotion
             )
@@ -419,6 +419,25 @@ public struct RecapExhibitionView: View {
                 Text(summary.localizedElevationComparison(for: lang))
                     .font(MistType.body)
                     .foregroundStyle(palette.secondaryText)
+
+                if summary.flightCount > 0 {
+                    Divider().overlay(palette.subtleBorder)
+
+                    HStack(alignment: .firstTextBaseline) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(L10n.tr("跨海飛行航線（獨立計量，不計入步行）", lang: lang))
+                                .font(MistType.caption)
+                                .foregroundStyle(palette.mutedText)
+                            Text(L10n.fmt("跨海航線 %1$d 趟 · %2$.0f km", lang: lang, summary.flightCount, summary.totalFlightDistanceMeters / 1_000.0))
+                                .font(MistType.metricCompact)
+                                .foregroundStyle(palette.accent)
+                        }
+                        Spacer()
+                        Image(systemName: "airplane")
+                            .font(MistType.body)
+                            .foregroundStyle(palette.accent)
+                    }
+                }
 
                 Divider().overlay(palette.subtleBorder)
 
@@ -534,13 +553,37 @@ public struct RecapExhibitionView: View {
                                     CinnabarSealView(
                                         titleTop: String(locCountry.prefix(4)),
                                         titleBottom: country.countryCode,
-                                        shape: .square,
+                                        grade: .passportStamp,
                                         size: 52,
                                         animateDrop: false
                                     )
                                     Text(locCountry)
                                         .font(MistType.caption.weight(.semibold))
                                         .foregroundStyle(palette.primaryText)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if !summary.flightRouteLabels.isEmpty {
+                    Divider().overlay(palette.subtleBorder)
+
+                    VStack(alignment: .leading, spacing: Space.xs) {
+                        Text(L10n.fmt("本期跨海航線（%1$d 趟 · %2$.0f km）", lang: lang, summary.flightCount, summary.totalFlightDistanceMeters / 1_000.0))
+                            .font(MistType.caption.weight(.semibold))
+                            .foregroundStyle(palette.mutedText)
+
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: Space.s) {
+                                ForEach(summary.flightRouteLabels.prefix(8), id: \.self) { label in
+                                    Text(label)
+                                        .font(MistType.mono)
+                                        .foregroundStyle(palette.accent)
+                                        .padding(.horizontal, Space.s)
+                                        .padding(.vertical, 4)
+                                        .background(Capsule().fill(palette.elevatedSurface))
+                                        .overlay(Capsule().strokeBorder(palette.subtleBorder, lineWidth: 0.5))
                                 }
                             }
                         }
@@ -642,7 +685,7 @@ public struct RecapExhibitionView: View {
                 CinnabarSealView(
                     titleTop: L10n.tr("史蹟", lang: lang),
                     titleBottom: L10n.tr("典藏印", lang: lang),
-                    shape: .circular,
+                    grade: .nationalMonument,
                     size: 58,
                     animateDrop: !reduceMotion
                 )
@@ -935,7 +978,7 @@ public struct RecapExhibitionView: View {
                 CinnabarSealView(
                     titleTop: L10n.tr("時代迷霧", lang: lang),
                     titleBottom: L10n.tr("特展認證", lang: lang),
-                    shape: .square,
+                    grade: .passportStamp,
                     size: 48,
                     animateDrop: false
                 )

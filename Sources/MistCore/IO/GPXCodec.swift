@@ -296,7 +296,8 @@ public enum GPXCodec {
             newlyClearedCellCount: clearedCount,
             landmarks: engine.landmarks,
             interpolationStepMeters: engine.configuration.interpolationStepMeters,
-            maxSegmentJumpMeters: engine.configuration.maxTrackJumpMeters
+            maxSegmentJumpMeters: engine.configuration.maxTrackJumpMeters,
+            maxLandmarkUnlockRadiusMeters: engine.configuration.maxLandmarkUnlockRadiusMeters
         )
 
         return ImportReport(

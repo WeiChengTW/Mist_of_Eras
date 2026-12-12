@@ -8,6 +8,7 @@ public struct FogConfiguration: Sendable, Codable, Hashable {
     public let maxTrackJumpMeters: Double
     public let referenceAreaSquareMeters: Double
     public let revisitCooldownSeconds: TimeInterval
+    public let maxLandmarkUnlockRadiusMeters: Double
 
     public static let `default` = FogConfiguration(
         zoomLevel: WebMercatorProjection.defaultZoom,
@@ -15,7 +16,8 @@ public struct FogConfiguration: Sendable, Codable, Hashable {
         interpolationStepMeters: 10.0,
         maxTrackJumpMeters: 5_000.0,
         referenceAreaSquareMeters: ExplorerProgress.defaultReferenceAreaSquareMeters,
-        revisitCooldownSeconds: 60.0
+        revisitCooldownSeconds: 60.0,
+        maxLandmarkUnlockRadiusMeters: 35.0
     )
 
     public init(
@@ -24,7 +26,8 @@ public struct FogConfiguration: Sendable, Codable, Hashable {
         interpolationStepMeters: Double = 10.0,
         maxTrackJumpMeters: Double = 5_000.0,
         referenceAreaSquareMeters: Double = ExplorerProgress.defaultReferenceAreaSquareMeters,
-        revisitCooldownSeconds: TimeInterval = 60.0
+        revisitCooldownSeconds: TimeInterval = 60.0,
+        maxLandmarkUnlockRadiusMeters: Double = 35.0
     ) {
         self.zoomLevel = min(23, max(14, zoomLevel))
         self.clearRadiusMeters = max(5.0, clearRadiusMeters)
@@ -32,6 +35,37 @@ public struct FogConfiguration: Sendable, Codable, Hashable {
         self.maxTrackJumpMeters = max(100.0, maxTrackJumpMeters)
         self.referenceAreaSquareMeters = max(1.0, referenceAreaSquareMeters)
         self.revisitCooldownSeconds = max(0.0, revisitCooldownSeconds)
+        self.maxLandmarkUnlockRadiusMeters = max(5.0, maxLandmarkUnlockRadiusMeters)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case zoomLevel
+        case clearRadiusMeters
+        case interpolationStepMeters
+        case maxTrackJumpMeters
+        case referenceAreaSquareMeters
+        case revisitCooldownSeconds
+        case maxLandmarkUnlockRadiusMeters
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let zoomLevel = try container.decode(Int.self, forKey: .zoomLevel)
+        let clearRadius = try container.decode(Double.self, forKey: .clearRadiusMeters)
+        let stepMeters = try container.decode(Double.self, forKey: .interpolationStepMeters)
+        let maxJump = try container.decode(Double.self, forKey: .maxTrackJumpMeters)
+        let refArea = try container.decode(Double.self, forKey: .referenceAreaSquareMeters)
+        let cooldown = try container.decode(TimeInterval.self, forKey: .revisitCooldownSeconds)
+        let maxUnlock = try container.decodeIfPresent(Double.self, forKey: .maxLandmarkUnlockRadiusMeters) ?? 35.0
+        self.init(
+            zoomLevel: zoomLevel,
+            clearRadiusMeters: clearRadius,
+            interpolationStepMeters: stepMeters,
+            maxTrackJumpMeters: maxJump,
+            referenceAreaSquareMeters: refArea,
+            revisitCooldownSeconds: cooldown,
+            maxLandmarkUnlockRadiusMeters: maxUnlock
+        )
     }
 }
 
@@ -70,6 +104,7 @@ public struct NearestLandmarkMatch: Sendable, Hashable, Identifiable {
 /// Tracks explored Web Mercator grid cells, interpolates paths so fast movement never leaves gaps,
 /// deduplicates explored ground area, tracks visit depth, unlocks landmarks within radius, and triggers medals/certificates.
 public final class FogOfWarEngine: @unchecked Sendable {
+    public typealias Configuration = FogConfiguration
     private let lock = NSLock()
     private var _progress: ExplorerProgress
     private var _pendingTrackBreak: Bool = false
@@ -149,7 +184,8 @@ public final class FogOfWarEngine: @unchecked Sendable {
             interpolationStepMeters: profile.interpolationStepMeters,
             maxTrackJumpMeters: configuration.maxTrackJumpMeters,
             referenceAreaSquareMeters: configuration.referenceAreaSquareMeters,
-            revisitCooldownSeconds: configuration.revisitCooldownSeconds
+            revisitCooldownSeconds: configuration.revisitCooldownSeconds,
+            maxLandmarkUnlockRadiusMeters: configuration.maxLandmarkUnlockRadiusMeters
         )
         lock.unlock()
     }
@@ -441,6 +477,121 @@ public final class FogOfWarEngine: @unchecked Sendable {
         return max(0, _progress.visitedCountryCount - beforeCount)
     }
 
+    // MARK: - Great-Circle Flight Records (Passport-Only, Zero Fog/Walking Inflation)
+
+    /// Records a flight arc into `_progress.flights` and illuminates departure/arrival countries and airport cities
+    /// in `visitedPlaces`, without clearing ground fog or adding walking distance/area.
+    @discardableResult
+    public func addFlight(_ flight: FlightRecord) -> Bool {
+        addFlights([flight]) > 0
+    }
+
+    /// Batch-records multiple flight arcs, deduplicating by `FlightRecord.id`, without clearing ground fog or inflating walking metrics.
+    @discardableResult
+    public func addFlights(_ flights: [FlightRecord]) -> Int {
+        guard !flights.isEmpty else { return 0 }
+        lock.lock()
+        defer { lock.unlock() }
+
+        var existingIDs = Set(_progress.flights.map(\.id))
+        var addedCount = 0
+        var latestCoord: GeoCoordinate?
+        var latestDate = _progress.lastUpdatedAt
+
+        for flight in flights where !existingIDs.contains(flight.id) {
+            existingIDs.insert(flight.id)
+            _progress.flights.append(flight)
+            addedCount += 1
+
+            if _formalProgressBeforeSandbox == nil {
+                recordFlightEndpointLocked(
+                    coordinate: flight.departureCoordinate,
+                    airportCode: flight.departureCode,
+                    timestamp: flight.flightDate
+                )
+                recordFlightEndpointLocked(
+                    coordinate: flight.arrivalCoordinate,
+                    airportCode: flight.arrivalCode,
+                    timestamp: flight.flightDate
+                )
+                latestCoord = flight.arrivalCoordinate
+                if flight.flightDate > latestDate {
+                    latestDate = flight.flightDate
+                }
+            }
+        }
+
+        if addedCount > 0 {
+            _progress.flights.sort { $0.flightDate < $1.flightDate }
+            if _formalProgressBeforeSandbox == nil, let latestCoord {
+                _ = AchievementEvaluator.evaluateMedals(
+                    into: &_progress,
+                    landmarks: landmarks,
+                    medals: medals,
+                    triggerCoordinate: latestCoord,
+                    timestamp: latestDate
+                )
+            }
+            _progress.lastUpdatedAt = max(_progress.lastUpdatedAt, latestDate)
+        }
+        return addedCount
+    }
+
+    /// Removes a recorded flight arc by its identifier.
+    @discardableResult
+    public func deleteFlight(id: UUID) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        let before = _progress.flights.count
+        _progress.flights.removeAll { $0.id == id }
+        let removed = _progress.flights.count < before
+        if removed {
+            _progress.lastUpdatedAt = Date()
+        }
+        return removed
+    }
+
+    private func recordFlightEndpointLocked(
+        coordinate: GeoCoordinate,
+        airportCode: String,
+        timestamp: Date
+    ) {
+        let dayKey = PlaceVisitRecord.dayKey(for: timestamp, timeZone: .current)
+        let resolvedCountry = CountryResolver.shared.resolve(coordinate)
+        let airport = AirportCatalog.airport(code: airportCode)
+        let iso = resolvedCountry?.isoCode ?? airport?.countryCode
+
+        if let iso, !iso.isEmpty {
+            let countryName = resolvedCountry?.localizedName ?? canonicalCountryName(for: iso)
+            let countryID = PlaceVisitRecord.countryID(isoCode: iso)
+            upsertPlaceLocked(
+                id: countryID,
+                level: .country,
+                name: countryName,
+                isoCode: iso,
+                parentID: nil,
+                coordinate: coordinate,
+                timestamp: timestamp,
+                dayKey: dayKey,
+                timeZone: .current
+            )
+
+            if let airportCity = airport?.city, !airportCity.isEmpty {
+                upsertPlaceLocked(
+                    id: PlaceVisitRecord.cityID(isoCode: iso, name: airportCity),
+                    level: .city,
+                    name: airportCity,
+                    isoCode: iso,
+                    parentID: countryID,
+                    coordinate: coordinate,
+                    timestamp: timestamp,
+                    dayKey: dayKey,
+                    timeZone: .current
+                )
+            }
+        }
+    }
+
     /// Starts tracking a fresh live or virtual journey segment for `finalizeCurrentJourney`.
     public func beginJourney() {
         lock.lock()
@@ -471,7 +622,8 @@ public final class FogOfWarEngine: @unchecked Sendable {
             newlyClearedCellCount: clearedCount,
             landmarks: landmarks,
             interpolationStepMeters: configuration.interpolationStepMeters,
-            maxSegmentJumpMeters: configuration.maxTrackJumpMeters
+            maxSegmentJumpMeters: configuration.maxTrackJumpMeters,
+            maxLandmarkUnlockRadiusMeters: configuration.maxLandmarkUnlockRadiusMeters
         )
     }
 
@@ -692,7 +844,7 @@ public final class FogOfWarEngine: @unchecked Sendable {
 
         // 1. Aggregate visit depth around known historical landmarks first.
         for landmark in landmarks {
-            let matchRadius = max(landmark.unlockRadiusMeters, 95.0)
+            let matchRadius = min(landmark.unlockRadiusMeters, configuration.maxLandmarkUnlockRadiusMeters)
             var matching: [ExploredCell] = []
             for cell in cells {
                 if cell.key.centerCoordinate.distance(to: landmark.coordinate) <= matchRadius {
@@ -1099,13 +1251,19 @@ public final class FogOfWarEngine: @unchecked Sendable {
         _journeyNewlyClearedCount += newlyCleared.count
 
         // Check landmark unlocks and progressive revisits across every interpolated sample point via spatial index.
+        // Double guard: distance <= min(landmark.unlockRadiusMeters, maxLandmarkUnlockRadiusMeters)
+        // AND the landmark's center fog tile must already be cleared in `_progress.exploredCells`.
         var unlockedNow: [HistoricalLandmark] = []
         var issuedCertificates: [Certificate] = []
         var hitLandmarkMap: [String: (landmark: HistoricalLandmark, hitPoint: GeoCoordinate)] = [:]
         var hitOrder: [String] = []
+        let maxUnlockRadius = configuration.maxLandmarkUnlockRadiusMeters
 
         for sample in samplePoints {
-            for landmark in landmarkIndex.landmarksContaining(sample) where hitLandmarkMap[landmark.id] == nil {
+            for landmark in landmarkIndex.landmarksContaining(sample, maxRadiusMeters: maxUnlockRadius)
+            where hitLandmarkMap[landmark.id] == nil {
+                let landmarkTileKey = WebMercatorProjection.tileKey(for: landmark.coordinate, zoom: configuration.zoomLevel)
+                guard _progress.exploredCells[landmarkTileKey] != nil else { continue }
                 hitLandmarkMap[landmark.id] = (landmark, sample)
                 hitOrder.append(landmark.id)
             }
@@ -1140,7 +1298,12 @@ public final class FogOfWarEngine: @unchecked Sendable {
                 }
             }
         }
-        _activeLandmarkIDs = Set(landmarkIndex.landmarksContaining(coordinate).map(\.id))
+        _activeLandmarkIDs = Set(
+            landmarkIndex
+                .landmarksContaining(coordinate, maxRadiusMeters: maxUnlockRadius)
+                .filter { _progress.exploredCells[WebMercatorProjection.tileKey(for: $0.coordinate, zoom: configuration.zoomLevel)] != nil }
+                .map(\.id)
+        )
 
         if _formalProgressBeforeSandbox == nil {
             if let resolved = CountryResolver.shared.resolve(coordinate) {

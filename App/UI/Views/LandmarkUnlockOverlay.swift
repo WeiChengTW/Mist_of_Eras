@@ -92,10 +92,10 @@ public struct LandmarkUnlockOverlay: View {
                         .scaleEffect(emblemScaled || reduceMotion ? 1.0 : 0.5)
 
                     CinnabarSealView(
-                        titleTop: L10n.tr("史蹟解鎖", lang: lang),
+                        titleTop: landmark.sealGrade.displayName(for: lang),
                         titleBottom: L10n.tr("認證落印", lang: lang),
-                        shape: .square,
-                        size: 54,
+                        grade: landmark.sealGrade,
+                        size: 56,
                         animateDrop: true,
                         dropDelay: 0.30
                     )

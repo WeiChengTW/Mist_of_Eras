@@ -51,13 +51,22 @@ public struct CertificateDetailView: View {
         return f.string(from: date)
     }
 
-    private var sealTopAndBottom: (String, String, CinnabarSealView.ShapeKind) {
+    private var resolvedSealGrade: SealGrade {
+        if let explicit = certificate.sealGrade {
+            return explicit
+        }
+        return (certificate.sealStyle == .cinnabarClassic || certificate.sealStyle == .imperialGold)
+            ? .nationalMonument
+            : .municipalMonument
+    }
+
+    private var sealTopAndBottom: (String, String, SealGrade) {
+        let grade = resolvedSealGrade
+        if certificate.sealGrade != nil {
+            return (grade.displayName(for: lang), L10n.tr("認證印", lang: lang), grade)
+        }
         let texts = certificate.sealStyle.sealTexts(for: lang)
-        let shape: CinnabarSealView.ShapeKind =
-            (certificate.sealStyle == .cinnabarClassic || certificate.sealStyle == .imperialGold)
-            ? .square
-            : .circular
-        return (texts.top, texts.bottom, shape)
+        return (texts.top, texts.bottom, grade)
     }
 
     public var body: some View {
@@ -71,7 +80,7 @@ public struct CertificateDetailView: View {
                             Image(systemName: "seal.fill")
                                 .font(.caption)
                                 .foregroundStyle(palette.sealColor)
-                            Text(certificate.sealStyle.displayName(for: lang))
+                            Text("\(resolvedSealGrade.displayName(for: lang)) · \(L10n.tr(resolvedSealGrade.formTitle, lang: lang))")
                                 .font(MistType.caption.weight(.semibold))
                                 .foregroundStyle(palette.accent)
                         }
@@ -195,7 +204,7 @@ public struct CertificateDetailView: View {
             coordinateText: certificate.coordinate.formattedDecimal,
             sealTopText: seal.0,
             sealBottomText: seal.1,
-            sealShape: seal.2,
+            sealGrade: seal.2,
             animateSeal: animateSeal
         )
     }

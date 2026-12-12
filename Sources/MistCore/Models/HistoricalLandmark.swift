@@ -134,6 +134,22 @@ public struct HistoricalLandmark: Sendable, Codable, Hashable, Identifiable {
         !(funFactText ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    /// Unified five-tier vermilion seal classification derived from era, grade, and category metadata.
+    public var sealGrade: SealGrade {
+        let cat = category ?? ""
+        if era == .worldWonders || grade == .worldHeritage ||
+            cat.contains("世界遺產") || cat.uppercased().contains("UNESCO") {
+            return .worldHeritage
+        }
+        if grade == .national || cat.contains("國定") {
+            return .nationalMonument
+        }
+        if grade == .municipal || cat.contains("古蹟") {
+            return .municipalMonument
+        }
+        return .historicBuilding
+    }
+
     public init(
         id: String,
         name: String,

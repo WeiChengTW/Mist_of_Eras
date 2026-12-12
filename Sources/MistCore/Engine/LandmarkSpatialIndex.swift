@@ -99,14 +99,20 @@ public struct LandmarkSpatialIndex: Sendable {
         return results
     }
 
-    /// Returns every landmark whose `unlockRadiusMeters` (+ optional `extraMarginMeters`) contains `coordinate`.
-    /// Guaranteed identical to a full linear scan over `landmarks`.
-    public func landmarksContaining(_ coordinate: GeoCoordinate, extraMarginMeters: Double = 0) -> [HistoricalLandmark] {
-        let searchRadius = maxUnlockRadiusMeters + max(0, extraMarginMeters)
+    /// Returns every landmark whose effective unlock radius (`min(landmark.unlockRadiusMeters, maxRadiusMeters ?? .infinity)` + optional `extraMarginMeters`)
+    /// contains `coordinate`.
+    public func landmarksContaining(
+        _ coordinate: GeoCoordinate,
+        extraMarginMeters: Double = 0,
+        maxRadiusMeters: Double? = nil
+    ) -> [HistoricalLandmark] {
+        let cap = maxRadiusMeters.map { max(1.0, $0) } ?? maxUnlockRadiusMeters
+        let searchRadius = min(maxUnlockRadiusMeters, cap) + max(0, extraMarginMeters)
         let nearby = candidates(near: coordinate, radiusMeters: searchRadius)
         var hits: [HistoricalLandmark] = []
         for landmark in nearby {
-            if coordinate.distance(to: landmark.coordinate) <= landmark.unlockRadiusMeters + max(0, extraMarginMeters) {
+            let effectiveRadius = min(landmark.unlockRadiusMeters, cap) + max(0, extraMarginMeters)
+            if coordinate.distance(to: landmark.coordinate) <= effectiveRadius {
                 hits.append(landmark)
             }
         }

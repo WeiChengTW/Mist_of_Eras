@@ -35,6 +35,7 @@ public struct AchievementsView: View {
     let onOpenRecap: ((RecapPeriodEntry) -> Void)?
     let onFlyToCoordinate: ((GeoCoordinate) -> Void)?
     let onOpenPoster: (() -> Void)?
+    let onOpenFlightLog: (() -> Void)?
 
     @State private var selectedSection: SectionTab = .medals
     @State private var sortOption: MedalSortOption = .completionDescending
@@ -49,7 +50,8 @@ public struct AchievementsView: View {
         onSelectCertificate: @escaping (Certificate) -> Void,
         onOpenRecap: ((RecapPeriodEntry) -> Void)? = nil,
         onFlyToCoordinate: ((GeoCoordinate) -> Void)? = nil,
-        onOpenPoster: (() -> Void)? = nil
+        onOpenPoster: (() -> Void)? = nil,
+        onOpenFlightLog: (() -> Void)? = nil
     ) {
         self.progress = progress
         self.landmarks = landmarks
@@ -60,6 +62,7 @@ public struct AchievementsView: View {
         self.onOpenRecap = onOpenRecap
         self.onFlyToCoordinate = onFlyToCoordinate
         self.onOpenPoster = onOpenPoster
+        self.onOpenFlightLog = onOpenFlightLog
     }
 
     private func shortDateText(_ date: Date) -> String {
@@ -114,7 +117,8 @@ public struct AchievementsView: View {
                             FootprintPassportView(
                                 progress: progress,
                                 onFlyToCoordinate: onFlyToCoordinate,
-                                onOpenPoster: onOpenPoster
+                                onOpenPoster: onOpenPoster,
+                                onOpenFlightLog: onOpenFlightLog
                             )
                         }
                     }
@@ -562,11 +566,14 @@ private struct CertificateGalleryCard: View {
 
                 Spacer(minLength: Space.xs)
 
+                let certGrade: SealGrade = certificate.sealGrade
+                    ?? (certificate.landmarkID.flatMap { lid in landmarks.first(where: { $0.id == lid })?.sealGrade })
+                    ?? .passportStamp
                 CinnabarSealView(
-                    titleTop: L10n.tr("時代迷霧", lang: lang),
+                    titleTop: certGrade.displayName(for: lang),
                     titleBottom: L10n.tr("認證印", lang: lang),
-                    shape: certificate.sealStyle == .cinnabarClassic || certificate.sealStyle == .imperialGold ? .square : .circular,
-                    size: 52,
+                    grade: certGrade,
+                    size: 54,
                     animateDrop: false
                 )
             }

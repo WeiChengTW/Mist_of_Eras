@@ -125,6 +125,7 @@ public struct ExplorerProgress: Sendable, Codable, Hashable {
     public var resolvedGeocodeTiles: Set<String>
     public var pendingGeocodeTiles: [String: GeoCoordinate]
     public var discoveredPlaceOrigins: [String: Date]
+    public var flights: [FlightRecord]
     public var nextCertificateSequence: Int
     public var lastUpdatedAt: Date
 
@@ -148,6 +149,7 @@ public struct ExplorerProgress: Sendable, Codable, Hashable {
         resolvedGeocodeTiles: Set<String> = [],
         pendingGeocodeTiles: [String: GeoCoordinate] = [:],
         discoveredPlaceOrigins: [String: Date] = [:],
+        flights: [FlightRecord] = [],
         nextCertificateSequence: Int = 1,
         lastUpdatedAt: Date = Date()
     ) {
@@ -170,6 +172,7 @@ public struct ExplorerProgress: Sendable, Codable, Hashable {
         self.resolvedGeocodeTiles = resolvedGeocodeTiles
         self.pendingGeocodeTiles = pendingGeocodeTiles
         self.discoveredPlaceOrigins = discoveredPlaceOrigins
+        self.flights = flights
         self.nextCertificateSequence = max(1, nextCertificateSequence)
         self.lastUpdatedAt = lastUpdatedAt
     }
@@ -262,6 +265,10 @@ public struct ExplorerProgress: Sendable, Codable, Hashable {
             .max() ?? 0
     }
 
+    public var totalFlightDistanceMeters: Double {
+        flights.reduce(0.0) { $0 + $1.greatCircleDistanceMeters }
+    }
+
     // MARK: - Codable (encodes exploredCells as a compact array for deterministic JSON)
 
     private enum CodingKeys: String, CodingKey {
@@ -284,6 +291,7 @@ public struct ExplorerProgress: Sendable, Codable, Hashable {
         case resolvedGeocodeTiles
         case pendingGeocodeTiles
         case discoveredPlaceOrigins
+        case flights
         case nextCertificateSequence
         case lastUpdatedAt
     }
@@ -315,6 +323,7 @@ public struct ExplorerProgress: Sendable, Codable, Hashable {
         self.resolvedGeocodeTiles = try container.decodeIfPresent(Set<String>.self, forKey: .resolvedGeocodeTiles) ?? []
         self.pendingGeocodeTiles = try container.decodeIfPresent([String: GeoCoordinate].self, forKey: .pendingGeocodeTiles) ?? [:]
         self.discoveredPlaceOrigins = try container.decodeIfPresent([String: Date].self, forKey: .discoveredPlaceOrigins) ?? [:]
+        self.flights = try container.decodeIfPresent([FlightRecord].self, forKey: .flights) ?? []
         self.nextCertificateSequence = max(1, try container.decode(Int.self, forKey: .nextCertificateSequence))
         self.lastUpdatedAt = try container.decode(Date.self, forKey: .lastUpdatedAt)
     }
@@ -345,6 +354,7 @@ public struct ExplorerProgress: Sendable, Codable, Hashable {
         try container.encode(Array(resolvedGeocodeTiles).sorted(), forKey: .resolvedGeocodeTiles)
         try container.encode(pendingGeocodeTiles, forKey: .pendingGeocodeTiles)
         try container.encode(discoveredPlaceOrigins, forKey: .discoveredPlaceOrigins)
+        try container.encode(flights, forKey: .flights)
         try container.encode(nextCertificateSequence, forKey: .nextCertificateSequence)
         try container.encode(lastUpdatedAt, forKey: .lastUpdatedAt)
     }

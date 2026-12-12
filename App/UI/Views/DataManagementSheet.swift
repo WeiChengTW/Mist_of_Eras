@@ -8,6 +8,7 @@ import UIKit
 /// 設定、外觀主題、地理圍欄、省電精度、GPX / CSV 匯入匯出與本機備份管理 Sheet（克制博物館單層卡片＋Divider 分隔）
 public struct DataManagementSheet: View {
     @ObservedObject var viewModel: AppViewModel
+    let isEmbeddedInTab: Bool
     @Environment(\.mistPalette) private var palette
     @Environment(\.mistLanguage) private var lang
     @Environment(\.dismiss) private var dismiss
@@ -19,9 +20,11 @@ public struct DataManagementSheet: View {
     @State private var isShowingShareSheet: Bool = false
     @State private var feedbackError: String?
     @State private var lastBackupRestoreResult: BackupRestoreResult?
+    @State private var showResetAlert: Bool = false
 
-    public init(viewModel: AppViewModel) {
+    public init(viewModel: AppViewModel, isEmbeddedInTab: Bool = false) {
         self.viewModel = viewModel
+        self.isEmbeddedInTab = isEmbeddedInTab
     }
 
     public var body: some View {
@@ -31,17 +34,18 @@ public struct DataManagementSheet: View {
 
                 ScrollView {
                     VStack(spacing: Space.xl) {
+                        explorationRecordingSection
+                        powerProfileSection
                         appearanceAndThemeEntryCard
                         languageSection
                         simulationModeSection
+                        audioGuideSection
                         geofencingSection
                         cityGeocodingPrivacySection
-                        audioGuideSection
-                        iCloudSyncSection
-                        powerProfileSection
-                        datumConversionSection
                         trackImportSection
+                        iCloudSyncSection
                         backupAndExportSection
+                        datumConversionSection
                         widgetSnapshotPreviewSection
                         dataSourcesSection
 
@@ -67,18 +71,20 @@ public struct DataManagementSheet: View {
                     }
                     .padding(.horizontal, Space.l)
                     .padding(.top, Space.m)
-                    .padding(.bottom, Space.xl)
+                    .padding(.bottom, isEmbeddedInTab ? 108 : Space.xl)
                 }
             }
-            .navigationTitle(L10n.tr("設定與資料管理", lang: lang))
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(L10n.tr(isEmbeddedInTab ? "設定" : "設定與資料管理", lang: lang))
+            .navigationBarTitleDisplayMode(isEmbeddedInTab ? .large : .inline)
             .toolbarColorScheme(palette.isDark ? .dark : .light, for: .navigationBar)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(L10n.tr("完成", lang: lang)) { dismiss() }
-                        .foregroundStyle(palette.accent)
-                        .fontWeight(.semibold)
-                        .accessibilityIdentifier("data_mgmt_done_button")
+                if !isEmbeddedInTab {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button(L10n.tr("完成", lang: lang)) { dismiss() }
+                            .foregroundStyle(palette.accent)
+                            .fontWeight(.semibold)
+                            .accessibilityIdentifier("data_mgmt_done_button")
+                    }
                 }
             }
             .fileImporter(
@@ -100,7 +106,71 @@ public struct DataManagementSheet: View {
                     ExportShareSheet(items: [exportShareURL])
                 }
             }
+            .alert(L10n.tr("重設探索進度？", lang: lang), isPresented: $showResetAlert) {
+                Button(L10n.tr("取消", lang: lang), role: .cancel) {}
+                Button(L10n.tr("全部清除", lang: lang), role: .destructive) {
+                    viewModel.resetAllProgress()
+                }
+            } message: {
+                Text(L10n.tr("將會清除所有已消除的迷霧格點、探索軌跡、解鎖遺跡、獎章、獎狀與旅程紀錄，且無法復原。", lang: lang))
+            }
         }
+    }
+
+    // MARK: - Exploration Recording Master Switch (Auto-Start Real GPS by Default)
+
+    private var explorationRecordingSection: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            sectionTitle(L10n.tr("探索記錄控制", lang: lang), icon: "location.circle.fill")
+
+            VStack(alignment: .leading, spacing: Space.m) {
+                Toggle(isOn: Binding(
+                    get: { viewModel.isAutoExplorationEnabled },
+                    set: { viewModel.setAutoExplorationEnabled($0) }
+                )) {
+                    VStack(alignment: .leading, spacing: Space.xs) {
+                        Text(L10n.tr("自動探索記錄", lang: lang))
+                            .font(MistType.headline)
+                            .foregroundStyle(palette.primaryText)
+                        Text(L10n.tr("開啟 App 時自動透過真實 GPS 撥開迷霧並記錄足跡；想暫停記錄時於此關閉，系統將自動封存本趟旅程。", lang: lang))
+                            .font(MistType.caption)
+                            .foregroundStyle(palette.secondaryText)
+                    }
+                }
+                .tint(palette.accent)
+                .accessibilityIdentifier("settings_auto_exploration_toggle")
+
+                Divider().overlay(palette.subtleBorder)
+
+                HStack(spacing: Space.s) {
+                    Circle()
+                        .fill(recordingStatusColor)
+                        .frame(width: 7, height: 7)
+                    Text(recordingStatusText)
+                        .font(MistType.caption)
+                        .foregroundStyle(palette.secondaryText)
+                    Spacer()
+                }
+            }
+            .padding(Space.l)
+            .background(flatCardBackground)
+            .overlay(flatCardBorder)
+        }
+    }
+
+    private var recordingStatusColor: Color {
+        if viewModel.isSimulationModeEnabled { return palette.accent }
+        return viewModel.isAutoExplorationEnabled ? palette.secondaryAccent : palette.mutedText
+    }
+
+    private var recordingStatusText: String {
+        if viewModel.isSimulationModeEnabled {
+            return L10n.tr("目前正使用模擬沙盒模式（關閉模擬後自動依此設定運作）", lang: lang)
+        }
+        if viewModel.isAutoExplorationEnabled {
+            return L10n.tr("探索記錄運作中 · 移動時自動撥開迷霧與解鎖古蹟", lang: lang)
+        }
+        return L10n.tr("已暫停 GPS 探索記錄 · 隨時可在此重新開啟", lang: lang)
     }
 
     // MARK: - Appearance & Theme Studio Entry
@@ -142,10 +212,14 @@ public struct DataManagementSheet: View {
 
                 Button {
                     MistTheme.Haptics.lightTap()
-                    dismiss()
-                    Task { @MainActor in
-                        try? await Task.sleep(for: .milliseconds(250))
+                    if isEmbeddedInTab {
                         viewModel.isThemeStudioPresented = true
+                    } else {
+                        dismiss()
+                        Task { @MainActor in
+                            try? await Task.sleep(for: .milliseconds(250))
+                            viewModel.isThemeStudioPresented = true
+                        }
                     }
                 } label: {
                     HStack(spacing: Space.m) {
@@ -746,6 +820,41 @@ public struct DataManagementSheet: View {
                 .accessibilityIdentifier("import_track_file_button")
 
                 Button {
+                    MistTheme.Haptics.lightTap()
+                    if isEmbeddedInTab {
+                        viewModel.isFlightLogPresented = true
+                    } else {
+                        dismiss()
+                        Task { @MainActor in
+                            try? await Task.sleep(for: .milliseconds(250))
+                            viewModel.isFlightLogPresented = true
+                        }
+                    }
+                } label: {
+                    HStack(spacing: Space.s) {
+                        Image(systemName: "airplane")
+                            .foregroundStyle(palette.accent)
+                        Text(L10n.fmt("飛行大圓航線記錄與 CSV 匯入（%d 趟）", lang: lang, viewModel.progress.flights.count))
+                            .font(MistType.body.weight(.semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                    }
+                    .foregroundStyle(palette.primaryText)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, Space.m)
+                    .background(
+                        RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                            .fill(palette.elevatedSurface)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                            .strokeBorder(palette.subtleBorder, lineWidth: 0.5)
+                    )
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("settings_open_flight_log_button")
+
+                Button {
                     feedbackError = nil
                     MistTheme.Haptics.lightTap()
                     Task {
@@ -996,6 +1105,24 @@ public struct DataManagementSheet: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
+
+                Divider().overlay(palette.subtleBorder)
+
+                Button(role: .destructive) {
+                    MistTheme.Haptics.lightTap()
+                    showResetAlert = true
+                } label: {
+                    HStack(spacing: Space.s) {
+                        Image(systemName: "trash")
+                        Text(L10n.tr("重設所有探索與迷霧", lang: lang))
+                            .font(MistType.body.weight(.medium))
+                    }
+                    .foregroundStyle(palette.sealColor)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, Space.s)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("settings_reset_all_progress_button")
             }
             .padding(Space.l)
             .background(flatCardBackground)

@@ -15,7 +15,7 @@ public struct CertificateCanvasView: View {
     let coordinateText: String
     let sealTopText: String
     let sealBottomText: String
-    let sealShape: CinnabarSealView.ShapeKind
+    let sealGrade: SealGrade
     let animateSeal: Bool
 
     public init(
@@ -28,6 +28,7 @@ public struct CertificateCanvasView: View {
         coordinateText: String,
         sealTopText: String = "時代迷霧",
         sealBottomText: String = "古蹟認證",
+        sealGrade: SealGrade? = nil,
         sealShape: CinnabarSealView.ShapeKind = .square,
         animateSeal: Bool = true
     ) {
@@ -40,7 +41,7 @@ public struct CertificateCanvasView: View {
         self.coordinateText = coordinateText
         self.sealTopText = sealTopText
         self.sealBottomText = sealBottomText
-        self.sealShape = sealShape
+        self.sealGrade = sealGrade ?? (sealShape == .square ? .nationalMonument : .municipalMonument)
         self.animateSeal = animateSeal
     }
 
@@ -148,7 +149,7 @@ public struct CertificateCanvasView: View {
                     CinnabarSealView(
                         titleTop: sealTopText,
                         titleBottom: sealBottomText,
-                        shape: sealShape,
+                        grade: sealGrade,
                         size: 72,
                         animateDrop: animateSeal,
                         dropDelay: 0.25

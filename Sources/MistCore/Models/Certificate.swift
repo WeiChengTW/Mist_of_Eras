@@ -77,6 +77,7 @@ public struct Certificate: Sendable, Codable, Hashable, Identifiable {
     public let coordinate: GeoCoordinate
     public let historicalCommentary: String
     public let sealStyle: SealStyle
+    public let sealGrade: SealGrade?
 
     public init(
         id: UUID = UUID(),
@@ -90,7 +91,8 @@ public struct Certificate: Sendable, Codable, Hashable, Identifiable {
         issuedAt: Date = Date(),
         coordinate: GeoCoordinate,
         historicalCommentary: String,
-        sealStyle: SealStyle
+        sealStyle: SealStyle,
+        sealGrade: SealGrade? = nil
     ) {
         self.id = id
         self.certificateNumber = certificateNumber
@@ -104,6 +106,40 @@ public struct Certificate: Sendable, Codable, Hashable, Identifiable {
         self.coordinate = coordinate
         self.historicalCommentary = historicalCommentary
         self.sealStyle = sealStyle
+        self.sealGrade = sealGrade
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case certificateNumber
+        case kind
+        case explorerName
+        case title
+        case subjectName
+        case landmarkID
+        case medalID
+        case issuedAt
+        case coordinate
+        case historicalCommentary
+        case sealStyle
+        case sealGrade
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try container.decode(UUID.self, forKey: .id)
+        self.certificateNumber = try container.decode(String.self, forKey: .certificateNumber)
+        self.kind = try container.decode(CertificateKind.self, forKey: .kind)
+        self.explorerName = try container.decode(String.self, forKey: .explorerName)
+        self.title = try container.decode(String.self, forKey: .title)
+        self.subjectName = try container.decode(String.self, forKey: .subjectName)
+        self.landmarkID = try container.decodeIfPresent(String.self, forKey: .landmarkID)
+        self.medalID = try container.decodeIfPresent(String.self, forKey: .medalID)
+        self.issuedAt = try container.decode(Date.self, forKey: .issuedAt)
+        self.coordinate = try container.decode(GeoCoordinate.self, forKey: .coordinate)
+        self.historicalCommentary = try container.decode(String.self, forKey: .historicalCommentary)
+        self.sealStyle = try container.decode(SealStyle.self, forKey: .sealStyle)
+        self.sealGrade = try container.decodeIfPresent(SealGrade.self, forKey: .sealGrade)
     }
 
     /// Formats a certificate serial number such as `MOE-2026-0001`.

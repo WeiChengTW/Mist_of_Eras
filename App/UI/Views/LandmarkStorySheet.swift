@@ -327,7 +327,8 @@ public struct LandmarkStorySheet: View {
                     let layerHint = (landmark.eraLayers?.isEmpty == false)
                         ? L10n.fmt("（收錄 %d 層時代地層剖面）", lang: lang, landmark.eraLayers?.count ?? 0)
                         : ""
-                    return L10n.fmt("步行或以虛擬漫步靠近「%1$@」%2$d 公尺內，第 1 次抵達即可完整解鎖歷史故事、建築亮點與冷知識%3$@，重訪可累積「初訪 → 熟客 → 守護者」印記。", lang: lang, landmark.localizedName(for: lang), Int(landmark.unlockRadiusMeters), layerHint)
+                    let effectiveRadius = Int(min(landmark.unlockRadiusMeters, FogConfiguration.default.maxLandmarkUnlockRadiusMeters).rounded())
+                    return L10n.fmt("步行或以虛擬漫步靠近「%1$@」%2$d 公尺內，第 1 次抵達即可完整解鎖歷史故事、建築亮點與冷知識%3$@，重訪可累積「初訪 → 熟客 → 守護者」印記。", lang: lang, landmark.localizedName(for: lang), effectiveRadius, layerHint)
                 }()
             )
         }
@@ -815,7 +816,8 @@ public struct LandmarkStorySheet: View {
                         .font(MistType.caption)
                         .foregroundStyle(palette.secondaryText)
                 } else {
-                    Text(L10n.fmt("解鎖半徑：距離目標 %d 公尺內自動解鎖", lang: lang, Int(landmark.unlockRadiusMeters)))
+                    let effectiveRadius = Int(min(landmark.unlockRadiusMeters, FogConfiguration.default.maxLandmarkUnlockRadiusMeters).rounded())
+                    Text(L10n.fmt("解鎖半徑：距離目標 %d 公尺內自動解鎖", lang: lang, effectiveRadius))
                         .font(MistType.caption)
                         .foregroundStyle(palette.secondaryText)
                 }
@@ -828,21 +830,22 @@ public struct LandmarkStorySheet: View {
             Spacer(minLength: Space.xs)
 
             if unlockRecord != nil {
-                let sealSpec: (top: String, bottom: String, shape: CinnabarSealView.ShapeKind) = {
+                let sealSpec: (top: String, bottom: String) = {
                     switch effectiveStage {
                     case .mastered:
-                        return (L10n.tr("古蹟", lang: lang), L10n.tr("守護者", lang: lang), .square)
+                        return (landmark.sealGrade.displayName(for: lang), L10n.tr("守護者", lang: lang))
                     case .storyUnlocked:
-                        return (L10n.tr("熟客", lang: lang), L10n.tr("印記", lang: lang), .circular)
+                        return (landmark.sealGrade.displayName(for: lang), L10n.tr("熟客", lang: lang))
                     case .summaryOnly, .locked:
-                        return (L10n.tr("初訪", lang: lang), L10n.tr("印記", lang: lang), .circular)
+                        return (landmark.sealGrade.displayName(for: lang), L10n.tr("初訪", lang: lang))
                     }
                 }()
                 CinnabarSealView(
                     titleTop: sealSpec.top,
                     titleBottom: sealSpec.bottom,
-                    shape: sealSpec.shape,
-                    size: 54,
+                    grade: landmark.sealGrade,
+                    patronStage: effectiveStage,
+                    size: 56,
                     animateDrop: false
                 )
             }

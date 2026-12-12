@@ -43,13 +43,13 @@ public struct MapCameraCommand: Equatable, Identifiable, Sendable {
         self.animated = animated
     }
 
-    public static func focusPlayer(spanMeters: Double = 650, animated: Bool = true) -> MapCameraCommand {
+    public static func focusPlayer(spanMeters: Double = 380, animated: Bool = true) -> MapCameraCommand {
         MapCameraCommand(target: .userLocation(spanMeters: spanMeters), animated: animated)
     }
 
     public static func flyToLandmark(
         _ landmark: HistoricalLandmark,
-        spanMeters: Double = 500,
+        spanMeters: Double = 350,
         animated: Bool = true
     ) -> MapCameraCommand {
         MapCameraCommand(target: .landmark(landmark, spanMeters: spanMeters), animated: animated)
@@ -130,6 +130,7 @@ public struct ExplorationMapView: UIViewRepresentable {
     public let onBeginEraseStroke: (() -> Void)?
     public let onEraseCoordinate: ((GeoCoordinate) -> Void)?
     public let onEndEraseStroke: (() -> Void)?
+    public let flights: [FlightRecord]
     public let onSelectLandmark: (HistoricalLandmark) -> Void
 
     public init(
@@ -163,6 +164,7 @@ public struct ExplorationMapView: UIViewRepresentable {
         onBeginEraseStroke: (() -> Void)? = nil,
         onEraseCoordinate: ((GeoCoordinate) -> Void)? = nil,
         onEndEraseStroke: (() -> Void)? = nil,
+        flights: [FlightRecord] = [],
         onSelectLandmark: @escaping (HistoricalLandmark) -> Void
     ) {
         self.exploredTiles = exploredTiles
@@ -205,6 +207,7 @@ public struct ExplorationMapView: UIViewRepresentable {
         self.onBeginEraseStroke = onBeginEraseStroke
         self.onEraseCoordinate = onEraseCoordinate
         self.onEndEraseStroke = onEndEraseStroke
+        self.flights = flights
         self.onSelectLandmark = onSelectLandmark
     }
 
@@ -240,6 +243,7 @@ public struct ExplorationMapView: UIViewRepresentable {
         onBeginEraseStroke: (() -> Void)? = nil,
         onEraseCoordinate: ((GeoCoordinate) -> Void)? = nil,
         onEndEraseStroke: (() -> Void)? = nil,
+        flights: [FlightRecord] = [],
         onSelectLandmark: @escaping (HistoricalLandmark) -> Void
     ) {
         self.init(
@@ -275,6 +279,7 @@ public struct ExplorationMapView: UIViewRepresentable {
             onBeginEraseStroke: onBeginEraseStroke,
             onEraseCoordinate: onEraseCoordinate,
             onEndEraseStroke: onEndEraseStroke,
+            flights: flights,
             onSelectLandmark: onSelectLandmark
         )
     }
@@ -360,6 +365,7 @@ public struct ExplorationMapView: UIViewRepresentable {
             previewRoute: previewRoute,
             on: mapView
         )
+        context.coordinator.syncFlightArcs(flights, on: mapView)
         context.coordinator.syncPlayerBeacon(
             coordinate: playerCoordinate,
             headingDegrees: playerHeadingDegrees,
@@ -422,6 +428,7 @@ public struct ExplorationMapView: UIViewRepresentable {
             previewRoute: previewRoute,
             on: mapView
         )
+        context.coordinator.syncFlightArcs(flights, on: mapView)
         context.coordinator.syncLandmarks(
             landmarks,
             unlockedIDs: unlockedLandmarkIDs,
@@ -538,6 +545,9 @@ public struct ExplorationMapView: UIViewRepresentable {
 
         private var previewRouteOverlay: MKPolyline?
         private var lastPreviewRouteID: String?
+
+        private var flightArcPolylines: [FlightArcPolyline] = []
+        private var lastFlightIDs: [UUID] = []
 
         private var landmarkAnnotations: [String: LandmarkAnnotation] = [:]
         private var spatialIndex: LandmarkSpatialIndex = LandmarkSpatialIndex(landmarks: [])
@@ -774,6 +784,13 @@ public struct ExplorationMapView: UIViewRepresentable {
                 renderer.strokeColor = palette.previewRouteColor
                 renderer.setNeedsDisplay()
             }
+            let flightColor = palette.trailColor.withAlphaComponent(0.82)
+            for arc in flightArcPolylines {
+                if let renderer = mapView.renderer(for: arc) as? MKPolylineRenderer {
+                    renderer.strokeColor = flightColor
+                    renderer.setNeedsDisplay()
+                }
+            }
         }
 
         // MARK: - Fog Sync (O(delta) Revision-Driven Incremental Redraw)
@@ -969,6 +986,35 @@ public struct ExplorationMapView: UIViewRepresentable {
                 mapView.insertOverlay(polyline, above: fogOverlay)
             } else {
                 mapView.addOverlay(polyline, level: .aboveLabels)
+            }
+        }
+
+        // MARK: - Great-Circle Flight Arcs
+
+        func syncFlightArcs(_ flights: [FlightRecord], on mapView: MKMapView) {
+            let incomingIDs = flights.map(\.id)
+            guard incomingIDs != lastFlightIDs else { return }
+            lastFlightIDs = incomingIDs
+
+            if !flightArcPolylines.isEmpty {
+                mapView.removeOverlays(flightArcPolylines)
+                flightArcPolylines.removeAll(keepingCapacity: true)
+            }
+
+            guard !flights.isEmpty else { return }
+
+            for flight in flights {
+                let segments = flight.greatCircleSegments(steps: 64)
+                for segment in segments where segment.count >= 2 {
+                    let coords = segment.map(\.clLocationCoordinate)
+                    let arc = FlightArcPolyline(coordinates: coords, count: coords.count)
+                    flightArcPolylines.append(arc)
+                    if let fogOverlay {
+                        mapView.insertOverlay(arc, above: fogOverlay)
+                    } else {
+                        mapView.addOverlay(arc, level: .aboveLabels)
+                    }
+                }
             }
         }
 
@@ -1345,6 +1391,15 @@ public struct ExplorationMapView: UIViewRepresentable {
                 return renderer
             }
 
+            if let flightArc = overlay as? FlightArcPolyline {
+                let renderer = MKPolylineRenderer(polyline: flightArc)
+                renderer.strokeColor = lastThemePalette.trailColor.withAlphaComponent(0.82)
+                renderer.lineWidth = 1.9
+                renderer.lineDashPattern = [6, 5]
+                renderer.lineCap = .round
+                return renderer
+            }
+
             return MKOverlayRenderer(overlay: overlay)
         }
 
@@ -1450,6 +1505,7 @@ public struct ExplorationMapView: UIViewRepresentable {
 
 private final class ExploredTrailPolyline: MKPolyline {}
 private final class PreviewRoutePolyline: MKPolyline {}
+private final class FlightArcPolyline: MKPolyline {}
 
 // MARK: - Eraser Brush Reticle Overlay View
 

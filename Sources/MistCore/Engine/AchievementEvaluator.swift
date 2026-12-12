@@ -311,7 +311,8 @@ public enum AchievementEvaluator {
             issuedAt: timestamp,
             coordinate: coordinate,
             historicalCommentary: "\(landmark.yearBuilt)．\(landmark.summary)",
-            sealStyle: sealStyle
+            sealStyle: sealStyle,
+            sealGrade: landmark.sealGrade
         )
         progress.certificates.append(certificate)
         return certificate
@@ -357,7 +358,8 @@ public enum AchievementEvaluator {
                 issuedAt: timestamp,
                 coordinate: triggerCoordinate,
                 historicalCommentary: medal.description,
-                sealStyle: sealStyle
+                sealStyle: sealStyle,
+                sealGrade: .passportStamp
             )
             progress.certificates.append(certificate)
             issuedCertificates.append(certificate)

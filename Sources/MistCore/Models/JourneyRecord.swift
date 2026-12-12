@@ -115,6 +115,7 @@ public enum JourneyAnalyzer {
         landmarks: [HistoricalLandmark] = LandmarkCatalog.all,
         interpolationStepMeters: Double = 15.0,
         maxSegmentJumpMeters: Double = 5_000.0,
+        maxLandmarkUnlockRadiusMeters: Double = 35.0,
         timeZoneIdentifier: String? = TimeZone.current.identifier
     ) -> JourneyRecord {
         let startedAt = routePoints.first?.timestamp ?? Date()
@@ -128,7 +129,8 @@ public enum JourneyAnalyzer {
         let spatialIndex = LandmarkSpatialIndex.resolved(for: landmarks)
 
         func checkLandmarks(at coord: GeoCoordinate) {
-            for landmark in spatialIndex.landmarksContaining(coord) where !visitedSet.contains(landmark.id) {
+            for landmark in spatialIndex.landmarksContaining(coord, maxRadiusMeters: maxLandmarkUnlockRadiusMeters)
+            where !visitedSet.contains(landmark.id) {
                 visitedSet.insert(landmark.id)
                 visitedIDs.append(landmark.id)
             }

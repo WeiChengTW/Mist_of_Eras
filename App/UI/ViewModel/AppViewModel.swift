@@ -13,6 +13,7 @@ public enum AppTab: String, CaseIterable, Identifiable, Sendable {
     case explore
     case atlas
     case achievements
+    case settings
 
     public var id: String { rawValue }
 
@@ -20,7 +21,8 @@ public enum AppTab: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .explore: return "探索地圖"
         case .atlas: return "遺跡圖鑑"
-        case .achievements: return "獎章獎狀"
+        case .achievements: return "獎章護照"
+        case .settings: return "設定"
         }
     }
 
@@ -33,6 +35,7 @@ public enum AppTab: String, CaseIterable, Identifiable, Sendable {
         case .explore: return "map.fill"
         case .atlas: return "books.vertical.fill"
         case .achievements: return "medal.fill"
+        case .settings: return "gearshape.fill"
         }
     }
 }
@@ -156,8 +159,10 @@ public final class AppViewModel: ObservableObject {
     private static let historicalMapLayerDefaultsKey = "mist_of_eras.historical_map_layer"
     private static let historicalMapOpacityDefaultsKey = "mist_of_eras.historical_map_opacity"
     private static let simulationModeEnabledDefaultsKey = "mist_of_eras.simulation_mode_enabled"
+    private static let autoExplorationEnabledDefaultsKey = "mist_of_eras.auto_exploration_enabled"
     private static let virtualTargetSpeedDefaultsKey = "mist_of_eras.virtual_target_speed_kmh"
     private static let landmarkDensityDefaultsKey = "mist_of_eras.landmark_display_density"
+    private static let dailyHistoryScopeDefaultsKey = "mist_of_eras.daily_history_scope"
     private static let activeFormalJourneyStartDefaultsKey = "mist_of_eras.active_formal_journey_started_at"
     private static let lastViewedRecapIDDefaultsKey = "mist_of_eras.last_viewed_recap_id"
 
@@ -170,8 +175,10 @@ public final class AppViewModel: ObservableObject {
     @Published public var selectedHistoricalMapLayer: HistoricalMapLayer
     @Published public var historicalMapOpacity: Double
     @Published public var isSimulationModeEnabled: Bool
+    @Published public var isAutoExplorationEnabled: Bool
     @Published public var isVirtualCruiseLocked: Bool = false
     @Published public var landmarkDisplayDensity: LandmarkDisplayDensity
+    @Published public var dailyHistoryScope: DailyHistoryScope
     @Published public var isFollowingUser: Bool = true
     @Published public var cameraCommand: MapCameraCommand?
     @Published public var mapStyle: MapAppearanceStyle = .darkMuted
@@ -203,6 +210,7 @@ public final class AppViewModel: ObservableObject {
     @Published public var isRoutePickerPresented: Bool = false
     @Published public var isThemedRoutesPresented: Bool = false
     @Published public var isFootprintPosterPresented: Bool = false
+    @Published public var isFlightLogPresented: Bool = false
     @Published public var isDataManagementPresented: Bool = false
     @Published public var isThemeStudioPresented: Bool = false
     @Published public private(set) var lastImportReport: ImportReport?
@@ -253,6 +261,12 @@ public final class AppViewModel: ObservableObject {
             return min(1.0, max(0.25, UserDefaults.standard.double(forKey: Self.historicalMapOpacityDefaultsKey)))
         }()
         let savedSimulationEnabled = UserDefaults.standard.bool(forKey: Self.simulationModeEnabledDefaultsKey)
+        let savedAutoExplorationEnabled: Bool = {
+            if UserDefaults.standard.object(forKey: Self.autoExplorationEnabledDefaultsKey) != nil {
+                return UserDefaults.standard.bool(forKey: Self.autoExplorationEnabledDefaultsKey)
+            }
+            return true
+        }()
         let savedVirtualSpeedKmh: Double = {
             guard UserDefaults.standard.object(forKey: Self.virtualTargetSpeedDefaultsKey) != nil else {
                 return VirtualSpeedPreset.jog.kilometersPerHour
@@ -261,6 +275,8 @@ public final class AppViewModel: ObservableObject {
         }()
         let savedLandmarkDensity = UserDefaults.standard.string(forKey: Self.landmarkDensityDefaultsKey)
             .flatMap(LandmarkDisplayDensity.init(rawValue:)) ?? .smart
+        let savedDailyHistoryScope = UserDefaults.standard.string(forKey: Self.dailyHistoryScopeDefaultsKey)
+            .flatMap(DailyHistoryScope.init(rawValue:)) ?? .local
         self.appLanguage = savedLanguage
         speechService.preferredLanguage = savedLanguage.resolved
         self.appearanceMode = savedAppearance
@@ -269,7 +285,9 @@ public final class AppViewModel: ObservableObject {
         self.selectedHistoricalMapLayer = savedHistoricalLayer
         self.historicalMapOpacity = savedHistoricalOpacity
         self.isSimulationModeEnabled = savedSimulationEnabled
+        self.isAutoExplorationEnabled = savedAutoExplorationEnabled
         self.landmarkDisplayDensity = savedLandmarkDensity
+        self.dailyHistoryScope = savedDailyHistoryScope
         self.mapStyle = (savedAppearance == .light) ? .lightMuted : .darkMuted
 
         // Load bundled dual-tier JSON landmarks (50+ real Taiwan & world heritage sites)
@@ -701,13 +719,47 @@ public final class AppViewModel: ObservableObject {
             )
             fogEngine.beginJourney()
             isFollowingUser = true
-            cameraCommand = .focusPlayer(spanMeters: 700)
+            cameraCommand = .focusPlayer(spanMeters: 420)
         } else {
             locationService.updateJoystick(headingDegrees: locationService.headingDegrees, throttle: 0)
             locationService.pauseTracking()
             exitVirtualSandboxIfNeeded()
             locationService.setTrackingMode(.gps)
+            if isAutoExplorationEnabled {
+                startRealGPSExplorationIfNeeded()
+            }
         }
+    }
+
+    /// Toggles automatic real-GPS exploration recording (defaults to `true`).
+    /// Turning it off immediately pauses GPS updates and archives the current journey.
+    public func setAutoExplorationEnabled(_ enabled: Bool) {
+        MistTheme.Haptics.lightTap()
+        isAutoExplorationEnabled = enabled
+        UserDefaults.standard.set(enabled, forKey: Self.autoExplorationEnabledDefaultsKey)
+
+        guard !isSimulationModeEnabled else { return }
+        if enabled {
+            startRealGPSExplorationIfNeeded()
+        } else {
+            locationService.pauseTracking()
+            finalizeAndArchiveLiveJourneyIfNeeded()
+        }
+    }
+
+    /// Starts real-GPS fog exploration automatically when enabled and not in simulation mode.
+    /// Never starts virtual player auto-walking.
+    public func startRealGPSExplorationIfNeeded() {
+        guard !isSimulationModeEnabled,
+              isAutoExplorationEnabled,
+              locationService.trackingMode == .gps,
+              !locationService.isTrackingActive else {
+            return
+        }
+        exitVirtualSandboxIfNeeded()
+        markFormalJourneyStarted()
+        fogEngine.beginJourney()
+        locationService.startTracking()
     }
 
     public func switchSimulationToJoystick() {
@@ -757,6 +809,67 @@ public final class AppViewModel: ObservableObject {
         MistTheme.Haptics.lightTap()
         landmarkDisplayDensity = density
         UserDefaults.standard.set(density.rawValue, forKey: Self.landmarkDensityDefaultsKey)
+    }
+
+    public func setDailyHistoryScope(_ scope: DailyHistoryScope) {
+        MistTheme.Haptics.lightTap()
+        dailyHistoryScope = scope
+        UserDefaults.standard.set(scope.rawValue, forKey: Self.dailyHistoryScopeDefaultsKey)
+    }
+
+    // MARK: - Great-Circle Flight Arc Records (Never Clears Fog or Inflates Walking Stats)
+
+    public func addFlight(
+        from departure: Airport,
+        to arrival: Airport,
+        date: Date = Date(),
+        flightNumber: String? = nil,
+        airline: String? = nil
+    ) {
+        MistTheme.Haptics.mediumImpact()
+        let flight = FlightRecord(
+            from: departure,
+            to: arrival,
+            flightDate: date,
+            flightNumber: flightNumber,
+            airline: airline
+        )
+        fogEngine.addFlight(flight)
+        syncSnapshotFromEngine()
+        refreshRecapsInBackground()
+        schedulePersistenceSave()
+    }
+
+    @discardableResult
+    public func importFlightCSVData(_ data: Data) throws -> Int {
+        let parsed = try FlightCSVImporter.importFlights(from: data)
+        fogEngine.addFlights(parsed)
+        syncSnapshotFromEngine()
+        refreshRecapsInBackground()
+        schedulePersistenceSave()
+        MistTheme.Haptics.mediumImpact()
+        return parsed.count
+    }
+
+    @discardableResult
+    public func importSampleFlightsCSV() -> Int {
+        guard let parsed = try? FlightCSVImporter.importFlights(from: FlightCSVImporter.sampleFlightsCSV) else {
+            return 0
+        }
+        fogEngine.addFlights(parsed)
+        syncSnapshotFromEngine()
+        refreshRecapsInBackground()
+        schedulePersistenceSave()
+        MistTheme.Haptics.mediumImpact()
+        return parsed.count
+    }
+
+    public func deleteFlight(id: UUID) {
+        MistTheme.Haptics.lightTap()
+        fogEngine.deleteFlight(id: id)
+        syncSnapshotFromEngine()
+        refreshRecapsInBackground()
+        schedulePersistenceSave()
     }
 
     public func setPowerProfile(_ profile: TrackingPowerProfile) {
@@ -862,7 +975,7 @@ public final class AppViewModel: ObservableObject {
     public func recenterOnPlayer() {
         MistTheme.Haptics.lightTap()
         isFollowingUser = true
-        cameraCommand = .focusPlayer(spanMeters: 600)
+        cameraCommand = .focusPlayer(spanMeters: 380)
     }
 
     public func fitActiveRoute() {
@@ -1663,11 +1776,17 @@ public final class AppViewModel: ObservableObject {
            let density = LandmarkDisplayDensity.allCases.first(where: { $0.rawValue.lowercased() == arguments[densityIdx + 1].lowercased() }) {
             setLandmarkDisplayDensity(density)
         }
+        if arguments.contains("-importSampleFlights") {
+            importSampleFlightsCSV()
+        }
+        if arguments.contains("-openFlightLog") {
+            isFlightLogPresented = true
+        }
         if arguments.contains("-enableGeofence") {
             setGeofencingEnabled(true)
         }
         if arguments.contains("-openDataSheet") {
-            isDataManagementPresented = true
+            selectedTab = .settings
         }
         if arguments.contains("-openThemeStudio") {
             isThemeStudioPresented = true
@@ -1706,6 +1825,17 @@ public final class AppViewModel: ObservableObject {
             if let tab = AppTab(rawValue: tabValue) {
                 selectedTab = tab
             }
+        }
+
+        // Auto-start real GPS exploration by default on normal launches (never auto-walks virtual player).
+        let isShowcaseLaunch = arguments.contains("-demoShowcase")
+            || arguments.contains("-visitDepthShowcase")
+            || arguments.contains("-recapShowcase")
+            || arguments.contains("-autoStartVirtual")
+            || arguments.contains("-enableSimulation")
+            || arguments.contains("-openEraserDemo")
+        if !isShowcaseLaunch && !isSimulationModeEnabled && isAutoExplorationEnabled {
+            startRealGPSExplorationIfNeeded()
         }
     }
 
