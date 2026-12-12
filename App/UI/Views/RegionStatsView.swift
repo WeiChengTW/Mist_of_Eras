@@ -4,6 +4,7 @@ import SwiftUI
 /// 探索數據與歷史統計總覽（克制博物館：單層卡片＋Divider 分隔、單一強調色、無千分位逗號年份、Dynamic Type）
 public struct RegionStatsView: View {
     @Environment(\.mistPalette) private var palette
+    @Environment(\.mistLanguage) private var lang
     @State private var showAll = false
 
     let progress: ExplorerProgress
@@ -84,17 +85,17 @@ public struct RegionStatsView: View {
             }
 
             if !cities.isEmpty {
-                regionListSection(title: "縣市古蹟進度", stats: cities, interactive: false)
+                regionListSection(title: L10n.tr("縣市古蹟進度", lang: lang), stats: cities, interactive: false)
             }
             if !continents.isEmpty {
-                regionListSection(title: "各洲探索分佈", stats: continents, interactive: false)
+                regionListSection(title: L10n.tr("各洲探索分佈", lang: lang), stats: continents, interactive: false)
             }
             if !countries.isEmpty {
-                regionListSection(title: "國家與地區統計", stats: countries, interactive: onSelectCountry != nil)
+                regionListSection(title: L10n.tr("國家與地區統計", lang: lang), stats: countries, interactive: onSelectCountry != nil)
             }
 
             if hasHidden {
-                Button(showAll ? "只顯示有資料的項目" : "顯示全部") {
+                Button(L10n.tr(showAll ? "只顯示有資料的項目" : "顯示全部", lang: lang)) {
                     MistTheme.Haptics.lightTap()
                     withAnimation(.easeInOut(duration: 0.2)) { showAll.toggle() }
                 }
@@ -109,12 +110,12 @@ public struct RegionStatsView: View {
     private func globalOverviewCard(_ global: RegionExplorationStat) -> some View {
         VStack(alignment: .leading, spacing: Space.m) {
             HStack {
-                Text("全球探索總覽")
+                Text(L10n.tr("全球探索總覽", lang: lang))
                     .font(MistType.title)
                     .foregroundStyle(palette.primaryText)
                 Spacer()
                 if progress.maxVisitCount > 0 {
-                    Text("\(maxVisitDepth.displayName) · \(progress.maxVisitCount)次")
+                    Text(L10n.fmt("%@ · %d次", lang: lang, maxVisitDepth.displayName(for: lang), progress.maxVisitCount))
                         .font(MistType.caption)
                         .foregroundStyle(palette.accent)
                 }
@@ -122,10 +123,10 @@ public struct RegionStatsView: View {
 
             HStack(alignment: .firstTextBaseline, spacing: Space.l) {
                 VStack(alignment: .leading, spacing: Space.xs) {
-                    Text("探索面積")
+                    Text(L10n.tr("探索面積", lang: lang))
                         .font(MistType.caption)
                         .foregroundStyle(palette.secondaryText)
-                    Text(StatFormat.area(global.exploredAreaSquareMeters))
+                    Text(StatFormat.area(global.exploredAreaSquareMeters, lang: lang))
                         .font(MistType.metric)
                         .foregroundStyle(palette.primaryText)
                         .lineLimit(1)
@@ -133,10 +134,10 @@ public struct RegionStatsView: View {
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: Space.xs) {
-                    Text("古蹟收集")
+                    Text(L10n.tr("古蹟收集", lang: lang))
                         .font(MistType.caption)
                         .foregroundStyle(palette.secondaryText)
-                    Text("\(StatFormat.count(global.unlockedLandmarkCount)) / \(StatFormat.count(global.totalLandmarkCount))")
+                    Text("\(StatFormat.count(global.unlockedLandmarkCount, lang: lang)) / \(StatFormat.count(global.totalLandmarkCount, lang: lang))")
                         .font(MistType.metric)
                         .foregroundStyle(palette.accent)
                         .lineLimit(1)
@@ -145,11 +146,11 @@ public struct RegionStatsView: View {
             }
 
             if global.exploredCellCount == 0 {
-                Text("開始探索後，這裡會出現你的足跡統計。")
+                Text(L10n.tr("開始探索後，這裡會出現你的足跡統計。", lang: lang))
                     .font(MistType.caption)
                     .foregroundStyle(palette.mutedText)
             } else {
-                Text([StatFormat.footballFields(global.exploredAreaSquareMeters), "\(StatFormat.count(global.exploredCellCount)) 格"]
+                Text([StatFormat.footballFields(global.exploredAreaSquareMeters, lang: lang), L10n.fmt("%@ 格", lang: lang, StatFormat.count(global.exploredCellCount, lang: lang))]
                     .compactMap { $0 }
                     .joined(separator: " · "))
                     .font(MistType.caption)
@@ -164,10 +165,10 @@ public struct RegionStatsView: View {
                 HStack(spacing: Space.m) {
                     if elevation > 0 {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("累計爬升")
+                            Text(L10n.tr("累計爬升", lang: lang))
                                 .font(MistType.caption)
                                 .foregroundStyle(palette.mutedText)
-                            Text("+\(StatFormat.count(elevation)) m")
+                            Text("+\(StatFormat.count(elevation, lang: lang)) m")
                                 .font(MistType.metricCompact)
                                 .foregroundStyle(palette.primaryText)
                                 .lineLimit(1)
@@ -176,7 +177,7 @@ public struct RegionStatsView: View {
                     Spacer()
                     if showLandShare {
                         VStack(alignment: .trailing, spacing: 2) {
-                            Text("全球陸地占比")
+                            Text(L10n.tr("全球陸地占比", lang: lang))
                                 .font(MistType.caption)
                                 .foregroundStyle(palette.mutedText)
                             Text(String(format: "%.2f%%", global.exploredPercentage))
@@ -195,18 +196,18 @@ public struct RegionStatsView: View {
 
     private func historicalTimelineSection(_ summary: HistoricalTimelineSummary) -> some View {
         VStack(alignment: .leading, spacing: Space.m) {
-            Text("個人歷史時間軸")
+            Text(L10n.tr("個人歷史時間軸", lang: lang))
                 .font(MistType.title)
                 .foregroundStyle(palette.primaryText)
 
             VStack(alignment: .leading, spacing: Space.m) {
-                Text(summary.spanDescription)
+                Text(summary.spanDescription(for: lang))
                     .font(MistType.editorialNumber)
                     .fontWeight(.semibold)
                     .foregroundStyle(palette.accent)
 
                 if summary.nodes.isEmpty {
-                    Text("解鎖歷史古蹟後，系統會依興建年代由古至今為你繪製文明時間軸。")
+                    Text(L10n.tr("解鎖歷史古蹟後，系統會依興建年代由古至今為你繪製文明時間軸。", lang: lang))
                         .font(MistType.body)
                         .foregroundStyle(palette.mutedText)
                 } else {
@@ -234,19 +235,19 @@ public struct RegionStatsView: View {
 
                                     VStack(alignment: .leading, spacing: 3) {
                                         HStack(spacing: Space.xs) {
-                                            Text(node.yearNumeric < 0 ? "西元前 \(String(abs(node.yearNumeric))) 年" : "\(String(node.yearNumeric)) 年")
+                                            Text(L10n.formatYearBuilt(node.yearNumeric < 0 ? "西元前 \(abs(node.yearNumeric)) 年" : "\(node.yearNumeric) 年", numeric: node.yearNumeric, lang: lang))
                                                 .font(MistType.editorialNumber)
                                                 .fontWeight(.semibold)
                                                 .foregroundStyle(palette.accent)
-                                            Text("· \(node.landmark.era.shortTitle)")
+                                            Text("· \(node.landmark.era.shortTitle(for: lang))")
                                                 .font(MistType.caption)
                                                 .foregroundStyle(palette.mutedText)
                                             Spacer()
-                                            Text("造訪 \(node.visitCount) 次")
+                                            Text(L10n.fmt("造訪 %d 次", lang: lang, node.visitCount))
                                                 .font(MistType.caption)
                                                 .foregroundStyle(palette.secondaryText)
                                         }
-                                        Text(node.landmark.name)
+                                        Text(node.landmark.localizedName(for: lang))
                                             .font(MistType.body)
                                             .fontWeight(.medium)
                                             .foregroundStyle(palette.primaryText)
@@ -257,7 +258,7 @@ public struct RegionStatsView: View {
                                                 Image(systemName: "globe.asia.australia")
                                                     .font(MistType.caption)
                                                     .foregroundStyle(palette.mutedText)
-                                                Text("同時期世界：\(worldParallel)")
+                                                Text(L10n.tr(worldParallel, lang: lang))
                                                     .font(MistType.caption)
                                                     .foregroundStyle(palette.secondaryText)
                                                     .fixedSize(horizontal: false, vertical: true)
@@ -283,7 +284,7 @@ public struct RegionStatsView: View {
     private func eraCoverageSection(_ coverage: EraCoverageReport) -> some View {
         VStack(alignment: .leading, spacing: Space.m) {
             HStack {
-                Text("時代覆蓋率")
+                Text(L10n.tr("時代覆蓋率", lang: lang))
                     .font(MistType.title)
                     .foregroundStyle(palette.primaryText)
                 Spacer()
@@ -298,11 +299,11 @@ public struct RegionStatsView: View {
                 ForEach(coverage.items.filter { showAll || $0.visitedCount > 0 }) { item in
                     VStack(alignment: .leading, spacing: Space.xs) {
                         HStack {
-                            Text(item.era.displayName)
+                            Text(item.era.displayName(for: lang))
                                 .font(MistType.body)
                                 .foregroundStyle(palette.primaryText)
                             Spacer()
-                            Text("\(item.visitedCount) / \(item.totalCount)（\(item.percentageText)）")
+                            Text("\(item.visitedCount) / \(item.totalCount) (\(item.percentageText))")
                                 .font(MistType.caption.monospacedDigit())
                                 .foregroundStyle(item.visitedCount > 0 ? palette.accent : palette.mutedText)
                                 .lineLimit(1)
@@ -323,7 +324,7 @@ public struct RegionStatsView: View {
 
                 let unvisitedEras = coverage.items.filter { $0.visitedCount == 0 }.count
                 if !showAll && unvisitedEras > 0 {
-                    Text("另有 \(unvisitedEras) 個時代尚未探索")
+                    Text(L10n.fmt("另有 %d 個時代尚未探索", lang: lang, unvisitedEras))
                         .font(MistType.caption)
                         .foregroundStyle(palette.mutedText)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -338,7 +339,7 @@ public struct RegionStatsView: View {
 
     private var revisitHotspotsSection: some View {
         VStack(alignment: .leading, spacing: Space.m) {
-            Text("常去地點回訪排行")
+            Text(L10n.tr("常去地點回訪排行", lang: lang))
                 .font(MistType.title)
                 .foregroundStyle(palette.primaryText)
 
@@ -355,12 +356,12 @@ public struct RegionStatsView: View {
                                 .frame(width: 28, alignment: .leading)
 
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(hotspot.title)
+                                Text(hotspot.localizedTitle(for: lang, landmarks: landmarks))
                                     .font(MistType.body)
                                     .fontWeight(.medium)
                                     .foregroundStyle(palette.primaryText)
                                     .lineLimit(1)
-                                Text(hotspot.subtitle)
+                                Text(hotspot.localizedSubtitle(for: lang, landmarks: landmarks))
                                     .font(MistType.caption)
                                     .foregroundStyle(palette.mutedText)
                                     .lineLimit(1)
@@ -369,10 +370,10 @@ public struct RegionStatsView: View {
                             Spacer()
 
                             VStack(alignment: .trailing, spacing: 2) {
-                                Text("\(hotspot.totalVisitCount) 次")
+                                Text(L10n.fmt("%d 次", lang: lang, hotspot.totalVisitCount))
                                     .font(MistType.metricCompact)
                                     .foregroundStyle(palette.accent)
-                                Text(hotspot.depthLevel.displayName)
+                                Text(hotspot.depthLevel.displayName(for: lang))
                                     .font(MistType.caption)
                                     .foregroundStyle(palette.secondaryText)
                             }
@@ -406,11 +407,11 @@ public struct RegionStatsView: View {
                         HStack(spacing: Space.s) {
                             VStack(alignment: .leading, spacing: 2) {
                                 HStack(spacing: Space.xs) {
-                                    Text(stat.name)
+                                    Text(stat.localizedName(for: lang))
                                         .font(MistType.body)
                                         .fontWeight(.medium)
                                         .foregroundStyle(palette.primaryText)
-                                    if let parent = stat.parentName, (stat.scope == .country || stat.scope == .city) {
+                                    if let parent = stat.localizedParentName(for: lang), (stat.scope == .country || stat.scope == .city) {
                                         Text(parent)
                                             .font(MistType.caption)
                                             .foregroundStyle(palette.mutedText)
@@ -418,8 +419,8 @@ public struct RegionStatsView: View {
                                 }
                                 Text(
                                     stat.exploredCellCount > 0
-                                        ? "已探索 \(StatFormat.area(stat.exploredAreaSquareMeters))"
-                                        : "尚未踏足"
+                                        ? L10n.fmt("已探索 %@", lang: lang, StatFormat.area(stat.exploredAreaSquareMeters, lang: lang))
+                                        : L10n.tr("尚未踏足", lang: lang)
                                 )
                                 .font(MistType.caption)
                                 .foregroundStyle(palette.secondaryText)

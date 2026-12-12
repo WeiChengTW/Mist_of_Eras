@@ -4,6 +4,7 @@ import SwiftUI
 /// SwiftData 完整旅程足跡紀錄視圖（克制博物館：扁平單層卡片＋Divider 分隔、單一強調色、Dynamic Type）
 public struct JourneysHistoryView: View {
     @Environment(\.mistPalette) private var palette
+    @Environment(\.mistLanguage) private var lang
 
     let journeys: [StoredJourneySnapshot]
     let landmarks: [HistoricalLandmark]
@@ -24,12 +25,12 @@ public struct JourneysHistoryView: View {
         self.onDeleteJourney = onDeleteJourney
     }
 
-    private static let dateFormatter: DateFormatter = {
+    private func formattedDate(_ date: Date) -> String {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "zh_Hant_TW")
+        f.locale = lang.locale
         f.dateFormat = "yyyy/MM/dd HH:mm"
-        return f
-    }()
+        return f.string(from: date)
+    }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
@@ -37,11 +38,11 @@ public struct JourneysHistoryView: View {
                 emptyStateCard
             } else {
                 HStack {
-                    Text("歷史足跡旅程（共 \(journeys.count) 趟）")
+                    Text(L10n.fmt("歷史足跡旅程（共 %d 趟）", lang: lang, journeys.count))
                         .font(MistType.title)
                         .foregroundStyle(palette.primaryText)
                     Spacer()
-                    Text("SwiftData 封存")
+                    Text(L10n.tr("SwiftData 封存", lang: lang))
                         .font(MistType.caption)
                         .foregroundStyle(palette.mutedText)
                 }
@@ -54,7 +55,7 @@ public struct JourneysHistoryView: View {
             }
         }
         .confirmationDialog(
-            "刪除此筆旅程紀錄？",
+            L10n.tr("刪除此筆旅程紀錄？", lang: lang),
             isPresented: Binding(
                 get: { journeyPendingDeletion != nil },
                 set: { if !$0 { journeyPendingDeletion = nil } }
@@ -62,15 +63,15 @@ public struct JourneysHistoryView: View {
             titleVisibility: .visible,
             presenting: journeyPendingDeletion
         ) { target in
-            Button("刪除旅程", role: .destructive) {
+            Button(L10n.tr("刪除旅程", lang: lang), role: .destructive) {
                 onDeleteJourney?(target.id)
                 journeyPendingDeletion = nil
             }
-            Button("取消", role: .cancel) {
+            Button(L10n.tr("取消", lang: lang), role: .cancel) {
                 journeyPendingDeletion = nil
             }
         } message: { target in
-            Text("「\(target.title)」將從 SwiftData 旅程封存中永久移除（不影響已撥開的地圖迷霧）。")
+            Text(L10n.fmt("「%@」將從 SwiftData 旅程封存中永久移除（不影響已撥開的地圖迷霧）。", lang: lang, target.title))
         }
     }
 
@@ -80,11 +81,11 @@ public struct JourneysHistoryView: View {
                 .font(MistType.display)
                 .foregroundStyle(palette.mutedText)
 
-            Text("尚未封存任何旅程紀錄")
+            Text(L10n.tr("尚未封存任何旅程紀錄", lang: lang))
                 .font(MistType.title)
                 .foregroundStyle(palette.primaryText)
 
-            Text("完成一趟虛擬漫步、即時探索，或在設定中匯入 GPX / CSV 軌跡後，系統會自動標註沿途經過的各時代古蹟並以 SwiftData 完整封存。")
+            Text(L10n.tr("完成一趟虛擬漫步、即時探索，或在設定中匯入 GPX / CSV 軌跡後，系統會自動標註沿途經過的各時代古蹟並以 SwiftData 完整封存。", lang: lang))
                 .font(MistType.body)
                 .foregroundStyle(palette.secondaryText)
                 .multilineTextAlignment(.center)
@@ -102,13 +103,13 @@ public struct JourneysHistoryView: View {
 
         return VStack(alignment: .leading, spacing: Space.m) {
             HStack(spacing: Space.s) {
-                Text(journey.sourceDisplayName)
+                Text(journey.sourceDisplayName(for: lang))
                     .font(MistType.caption)
                     .fontWeight(.semibold)
                     .foregroundStyle(palette.accent)
                 Text("·")
                     .foregroundStyle(palette.mutedText)
-                Text(Self.dateFormatter.string(from: journey.endedAt))
+                Text(formattedDate(journey.endedAt))
                     .font(MistType.mono)
                     .foregroundStyle(palette.mutedText)
                 Spacer()
@@ -122,7 +123,7 @@ public struct JourneysHistoryView: View {
                             .foregroundStyle(palette.sealColor)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("刪除旅程")
+                    .accessibilityLabel(L10n.tr("刪除旅程", lang: lang))
                 }
             }
 
@@ -142,9 +143,9 @@ public struct JourneysHistoryView: View {
             HStack(spacing: Space.m) {
                 Label(CoordinateConverter.formatDistance(journey.distanceMeters), systemImage: "figure.walk")
                 Label("+\(Int(journey.elevationGainMeters.rounded()))m", systemImage: "mountain.2")
-                Label("\(journey.newlyClearedCellCount) 格", systemImage: "aqi.medium")
+                Label(L10n.fmt("%d 格", lang: lang, journey.newlyClearedCellCount), systemImage: "aqi.medium")
                 Spacer()
-                Text("\(journey.routePointCount) 點")
+                Text(L10n.fmt("%d 點", lang: lang, journey.routePointCount))
                     .font(MistType.mono)
                     .foregroundStyle(palette.mutedText)
             }
@@ -159,7 +160,7 @@ public struct JourneysHistoryView: View {
                                 MistTheme.Haptics.lightTap()
                                 onTapLandmark(landmark)
                             } label: {
-                                Text(landmark.name)
+                                Text(landmark.localizedName(for: lang))
                                     .font(MistType.caption)
                                     .foregroundStyle(palette.accent)
                                     .padding(.horizontal, Space.m)

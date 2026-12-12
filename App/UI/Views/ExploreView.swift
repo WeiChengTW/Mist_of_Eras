@@ -8,6 +8,7 @@ import UIKit
 public struct ExploreView: View {
     @ObservedObject var viewModel: AppViewModel
     @Environment(\.mistPalette) private var palette
+    @Environment(\.mistLanguage) private var lang
     @State private var showResetAlert: Bool = false
     @State private var isDetailSheetPresented: Bool = false
 
@@ -42,18 +43,18 @@ public struct ExploreView: View {
 
     private var activeRegionSummary: String {
         if let era = viewModel.selectedEraFilter {
-            return era.displayName
+            return era.displayName(for: lang)
         }
         if viewModel.isEraserMode {
-            return "橡皮擦 · \(Int(viewModel.eraserRadiusMeters))m"
+            return L10n.fmt("橡皮擦 · %dm", lang: lang, Int(viewModel.eraserRadiusMeters))
         }
         if viewModel.selectedHistoricalMapLayer != .modern {
-            return viewModel.selectedHistoricalMapLayer.displayName
+            return viewModel.selectedHistoricalMapLayer.displayName(for: lang)
         }
         if viewModel.locationService.trackingMode == .virtual {
-            return viewModel.locationService.selectedRoute.region
+            return L10n.tr(viewModel.locationService.selectedRoute.region, lang: lang)
         }
-        return "即時探索"
+        return L10n.tr("即時探索", lang: lang)
     }
 
     public var body: some View {
@@ -155,6 +156,8 @@ public struct ExploreView: View {
                 }
             )
             .environment(\.mistPalette, palette)
+            .environment(\.mistLanguage, lang)
+            .environment(\.locale, lang.locale)
             .preferredColorScheme(viewModel.appearanceMode.colorScheme)
             .tint(palette.accent)
             .presentationDetents([.height(120), .medium, .large])
@@ -176,18 +179,20 @@ public struct ExploreView: View {
                 }
             )
             .environment(\.mistPalette, palette)
+            .environment(\.mistLanguage, lang)
+            .environment(\.locale, lang.locale)
             .preferredColorScheme(viewModel.appearanceMode.colorScheme)
             .tint(palette.accent)
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
         }
-        .alert("重設探索進度？", isPresented: $showResetAlert) {
-            Button("取消", role: .cancel) {}
-            Button("全部清除", role: .destructive) {
+        .alert(L10n.tr("重設探索進度？", lang: lang), isPresented: $showResetAlert) {
+            Button(L10n.tr("取消", lang: lang), role: .cancel) {}
+            Button(L10n.tr("全部清除", lang: lang), role: .destructive) {
                 viewModel.resetAllProgress()
             }
         } message: {
-            Text("將會清除所有已消除的迷霧格點、探索軌跡、解鎖遺跡、獎章、獎狀與旅程紀錄，且無法復原。")
+            Text(L10n.tr("將會清除所有已消除的迷霧格點、探索軌跡、解鎖遺跡、獎章、獎狀與旅程紀錄，且無法復原。", lang: lang))
         }
     }
 
@@ -240,7 +245,7 @@ public struct ExploreView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("切換時代篩選，目前為\(activeRegionSummary)")
+            .accessibilityLabel(L10n.fmt("切換時代篩選，目前為%@", lang: lang, activeRegionSummary))
             .accessibilityIdentifier("explore_era_scrubber_button")
 
             Spacer(minLength: Space.xs)
@@ -249,31 +254,31 @@ public struct ExploreView: View {
                 Button {
                     viewModel.isThemeStudioPresented = true
                 } label: {
-                    Label("外觀與主題工坊（\(viewModel.themePreset.displayName)）", systemImage: "paintpalette")
+                    Label(L10n.fmt("外觀與主題工坊（%@）", lang: lang, viewModel.themePreset.displayName(for: lang)), systemImage: "paintpalette")
                 }
 
                 Button {
                     viewModel.isThemedRoutesPresented = true
                 } label: {
-                    Label("主題散步路線（\(VirtualRouteCatalog.all.count) 條）", systemImage: "figure.walk")
+                    Label(L10n.fmt("主題散步路線（%d 條）", lang: lang, VirtualRouteCatalog.all.count), systemImage: "figure.walk")
                 }
 
                 Button {
                     viewModel.isFootprintPosterPresented = true
                 } label: {
-                    Label("生成 9:16 典藏足跡海報", systemImage: "photo.artframe")
+                    Label(L10n.tr("生成 9:16 典藏足跡海報", lang: lang), systemImage: "photo.artframe")
                 }
 
                 Button {
                     viewModel.isDataManagementPresented = true
                 } label: {
-                    Label("設定、圍欄、GPX 匯入與備份", systemImage: "slider.horizontal.3")
+                    Label(L10n.tr("設定、圍欄、GPX 匯入與備份", lang: lang), systemImage: "slider.horizontal.3")
                 }
 
                 Button {
                     viewModel.setFogEdgeStyle(viewModel.fogEdgeStyle == .stippledDotMatrix ? .softFeathered : .stippledDotMatrix)
                 } label: {
-                    Label("迷霧筆觸：\(viewModel.fogEdgeStyle.displayName)", systemImage: "circle.grid.3x3")
+                    Label(L10n.fmt("迷霧筆觸：%@", lang: lang, viewModel.fogEdgeStyle.displayName(for: lang)), systemImage: "circle.grid.3x3")
                 }
 
                 Divider()
@@ -281,20 +286,20 @@ public struct ExploreView: View {
                 Button {
                     viewModel.runShowcaseDemo()
                 } label: {
-                    Label("一鍵體驗：臺北古蹟巡禮示範", systemImage: "sparkles")
+                    Label(L10n.tr("一鍵體驗：臺北古蹟巡禮示範", lang: lang), systemImage: "sparkles")
                 }
 
                 Button {
                     viewModel.importSampleTaipeiGPX()
                 } label: {
-                    Label("一鍵匯入範例 GPX 歷史路線", systemImage: "square.and.arrow.down")
+                    Label(L10n.tr("一鍵匯入範例 GPX 歷史路線", lang: lang), systemImage: "square.and.arrow.down")
                 }
 
                 Button {
                     viewModel.showsVisitDepthHeat.toggle()
                 } label: {
                     Label(
-                        viewModel.showsVisitDepthHeat ? "隱藏道路重訪熱度" : "顯示道路重訪熱度",
+                        viewModel.showsVisitDepthHeat ? L10n.tr("隱藏道路重訪熱度", lang: lang) : L10n.tr("顯示道路重訪熱度", lang: lang),
                         systemImage: "flame"
                     )
                 }
@@ -304,7 +309,7 @@ public struct ExploreView: View {
                 Button(role: .destructive) {
                     showResetAlert = true
                 } label: {
-                    Label("重設所有探索與迷霧", systemImage: "trash")
+                    Label(L10n.tr("重設所有探索與迷霧", lang: lang), systemImage: "trash")
                 }
             } label: {
                 Image(systemName: "ellipsis")
@@ -313,7 +318,7 @@ public struct ExploreView: View {
                     .frame(width: 34, height: 34)
                     .contentShape(Rectangle())
             }
-            .accessibilityLabel("更多探索選項")
+            .accessibilityLabel(L10n.tr("更多探索選項", lang: lang))
             .accessibilityIdentifier("explore_tools_menu")
         }
         .padding(.horizontal, Space.l)
@@ -327,14 +332,14 @@ public struct ExploreView: View {
                 .font(MistType.caption)
                 .foregroundStyle(palette.accent)
 
-            Text("精確位置已關閉，建議開啟以準確消霧與解鎖古蹟")
+            Text(L10n.tr("精確位置已關閉，建議開啟以準確消霧與解鎖古蹟", lang: lang))
                 .font(MistType.caption)
                 .foregroundStyle(palette.primaryText)
                 .lineLimit(2)
 
             Spacer(minLength: Space.xs)
 
-            Button("前往設定") {
+            Button(L10n.tr("前往設定", lang: lang)) {
                 MistTheme.Haptics.lightTap()
                 viewModel.openSystemSettings()
             }
@@ -357,7 +362,7 @@ public struct ExploreView: View {
                 .font(MistType.caption)
                 .foregroundStyle(palette.accent)
 
-            Text("系統已省電暫停定位，移動後將自動恢復記錄")
+            Text(L10n.tr("系統已省電暫停定位，移動後將自動恢復記錄", lang: lang))
                 .font(MistType.caption)
                 .foregroundStyle(palette.primaryText)
                 .lineLimit(1)
@@ -385,11 +390,11 @@ public struct ExploreView: View {
         VStack(alignment: .leading, spacing: Space.s) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: Space.s) {
-                    eraScrubberChip(title: "全部年代", isSelected: viewModel.selectedEraFilter == nil) {
+                    eraScrubberChip(title: L10n.tr("全部年代", lang: lang), isSelected: viewModel.selectedEraFilter == nil) {
                         viewModel.selectEraFilter(nil)
                     }
                     ForEach(HistoricalEra.allCases.sorted(by: { $0.chronologicalOrder < $1.chronologicalOrder })) { era in
-                        eraScrubberChip(title: era.shortTitle, isSelected: viewModel.selectedEraFilter == era) {
+                        eraScrubberChip(title: era.shortTitle(for: lang), isSelected: viewModel.selectedEraFilter == era) {
                             viewModel.selectEraFilter(era)
                         }
                     }
@@ -399,11 +404,11 @@ public struct ExploreView: View {
             if let selectedEra = viewModel.selectedEraFilter {
                 Divider()
                 VStack(alignment: .leading, spacing: Space.xs) {
-                    Text("\(selectedEra.displayName) · \(selectedEra.timeSpanDescription)")
+                    Text("\(selectedEra.displayName(for: lang)) · \(selectedEra.timeSpanDescription(for: lang))")
                         .font(MistType.caption)
                         .fontWeight(.semibold)
                         .foregroundStyle(palette.primaryText)
-                    Text(selectedEra.eraGuideSummary)
+                    Text(selectedEra.eraGuideSummary(for: lang))
                         .font(MistType.caption)
                         .foregroundStyle(palette.secondaryText)
                         .lineLimit(2)
@@ -444,7 +449,7 @@ public struct ExploreView: View {
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
-            .accessibilityLabel("切換地圖樣式，目前為\(effectiveMapStyle.displayName)")
+            .accessibilityLabel(L10n.fmt("切換地圖樣式，目前為%@", lang: lang, L10n.tr(effectiveMapStyle.displayName, lang: lang)))
             .accessibilityIdentifier("explore_map_style_button")
 
             Divider()
@@ -459,7 +464,7 @@ public struct ExploreView: View {
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
-            .accessibilityLabel(viewModel.isEraserMode ? "關閉迷霧橡皮擦" : "開啟迷霧橡皮擦")
+            .accessibilityLabel(L10n.tr(viewModel.isEraserMode ? "關閉迷霧橡皮擦" : "開啟迷霧橡皮擦", lang: lang))
             .accessibilityIdentifier("explore_eraser_toggle_button")
 
             Divider()
@@ -474,7 +479,7 @@ public struct ExploreView: View {
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
-            .accessibilityLabel("回到目前位置")
+            .accessibilityLabel(L10n.tr("回到目前位置", lang: lang))
             .accessibilityIdentifier("explore_recenter_button")
         }
         .cartographyGlass(cornerRadius: Radius.control)
@@ -519,7 +524,7 @@ public struct ExploreView: View {
                 HStack(spacing: Space.xs) {
                     Image(systemName: "slider.horizontal.below.rectangle")
                         .font(MistType.body)
-                    Text("詳細")
+                    Text(L10n.tr("詳細", lang: lang))
                         .font(MistType.body)
                         .fontWeight(.medium)
                 }
@@ -528,17 +533,17 @@ public struct ExploreView: View {
                 .padding(.vertical, Space.m)
                 .cartographyGlass(cornerRadius: Radius.control)
             }
-            .accessibilityLabel("展開探索詳細設定")
+            .accessibilityLabel(L10n.tr("展開探索詳細設定", lang: lang))
             .accessibilityIdentifier("explore_details_sheet_button")
         }
     }
 
     private var primaryActionTitle: String {
         switch viewModel.locationService.trackingStatus {
-        case .active: return "暫停探索"
-        case .paused: return "繼續探索"
-        case .completed: return "重新巡禮"
-        case .idle: return "開始探索"
+        case .active: return L10n.tr("暫停探索", lang: lang)
+        case .paused: return L10n.tr("繼續探索", lang: lang)
+        case .completed: return L10n.tr("重新巡禮", lang: lang)
+        case .idle: return L10n.tr("開始探索", lang: lang)
         }
     }
 
@@ -583,7 +588,7 @@ public struct ExploreView: View {
                 } label: {
                     HStack(spacing: Space.xs) {
                         Image(systemName: "arrow.uturn.backward")
-                        Text("復原")
+                        Text(L10n.tr("復原", lang: lang))
                     }
                     .font(MistType.caption)
                     .fontWeight(.semibold)
@@ -601,7 +606,7 @@ public struct ExploreView: View {
                 Button {
                     viewModel.toggleEraserMode()
                 } label: {
-                    Text("完成")
+                    Text(L10n.tr("完成", lang: lang))
                         .font(MistType.caption)
                         .fontWeight(.semibold)
                         .foregroundStyle(palette.accentForeground)
@@ -626,6 +631,7 @@ public struct ExploreView: View {
 private struct ExploreDetailSheet: View {
     @ObservedObject var viewModel: AppViewModel
     @Environment(\.mistPalette) private var palette
+    @Environment(\.mistLanguage) private var lang
     @Environment(\.dismiss) private var dismiss
     let onOpenRoutePicker: () -> Void
 
@@ -634,10 +640,10 @@ private struct ExploreDetailSheet: View {
             VStack(alignment: .leading, spacing: Space.l) {
                 // Key Metrics & Telemetry Row (Visible at .height(120) peek detent)
                 HStack(spacing: Space.m) {
-                    AnimatedMetricItem(icon: "aqi.medium", value: viewModel.formattedExploredArea, label: "消除面積")
-                    AnimatedMetricItem(icon: "figure.walk", value: viewModel.formattedTotalDistance, label: "累計里程")
-                    AnimatedMetricItem(icon: "mountain.2", value: viewModel.formattedAltitude, label: "目前海拔")
-                    AnimatedMetricItem(icon: "arrow.up.right", value: viewModel.formattedElevationGain, label: "累計爬升")
+                    AnimatedMetricItem(icon: "aqi.medium", value: viewModel.formattedExploredArea, label: L10n.tr("消除面積", lang: lang))
+                    AnimatedMetricItem(icon: "figure.walk", value: viewModel.formattedTotalDistance, label: L10n.tr("累計里程", lang: lang))
+                    AnimatedMetricItem(icon: "mountain.2", value: viewModel.formattedAltitude, label: L10n.tr("目前海拔", lang: lang))
+                    AnimatedMetricItem(icon: "arrow.up.right", value: viewModel.formattedElevationGain, label: L10n.tr("累計爬升", lang: lang))
                 }
 
                 Divider()
@@ -650,7 +656,7 @@ private struct ExploreDetailSheet: View {
                             Button {
                                 viewModel.setTrackingMode(mode)
                             } label: {
-                                Text(mode.displayName)
+                                Text(L10n.tr(mode.displayName, lang: lang))
                                     .font(MistType.body)
                                     .fontWeight(selected ? .semibold : .regular)
                                     .foregroundStyle(selected ? palette.accentForeground : palette.secondaryText)
@@ -715,7 +721,7 @@ private struct ExploreDetailSheet: View {
 
                     // Power Profile Quick Picker
                     HStack {
-                        Text("定位省電精度")
+                        Text(L10n.tr("定位省電精度", lang: lang))
                             .font(MistType.body)
                             .foregroundStyle(palette.secondaryText)
                         Spacer()
@@ -725,14 +731,14 @@ private struct ExploreDetailSheet: View {
                                     viewModel.setPowerProfile(profile)
                                 } label: {
                                     Label(
-                                        "\(profile.displayName)（\(profile.batteryHint)）",
+                                        "\(profile.displayName(for: lang))（\(profile.batteryHint(for: lang))）",
                                         systemImage: viewModel.powerProfile == profile ? "checkmark" : profile.symbolName
                                     )
                                 }
                             }
                         } label: {
                             HStack(spacing: Space.xs) {
-                                Text(viewModel.powerProfile.displayName)
+                                Text(viewModel.powerProfile.displayName(for: lang))
                                     .font(MistType.body)
                                     .fontWeight(.semibold)
                                 Image(systemName: "chevron.up.chevron.down")
@@ -740,7 +746,7 @@ private struct ExploreDetailSheet: View {
                             }
                             .foregroundStyle(palette.accent)
                         }
-                        .accessibilityLabel("切換定位省電精度，目前為\(viewModel.powerProfile.displayName)")
+                        .accessibilityLabel(L10n.fmt("切換定位省電精度，目前為%@", lang: lang, viewModel.powerProfile.displayName(for: lang)))
                         .accessibilityIdentifier("explore_power_profile_picker")
                     }
                     if viewModel.geofenceManager.isGeofencingEnabled && !viewModel.geofenceManager.hasAlwaysAuthorization {
@@ -749,11 +755,11 @@ private struct ExploreDetailSheet: View {
                             Image(systemName: "dot.radiowaves.left.and.right")
                                 .font(MistType.caption)
                                 .foregroundStyle(palette.accent)
-                            Text("古蹟圍欄需「永遠允許」定位權限")
+                            Text(L10n.tr("古蹟圍欄需「永遠允許」定位權限", lang: lang))
                                 .font(MistType.caption)
                                 .foregroundStyle(palette.secondaryText)
                             Spacer()
-                            Button("前往設定") {
+                            Button(L10n.tr("前往設定", lang: lang)) {
                                 MistTheme.Haptics.lightTap()
                                 viewModel.openSystemSettings()
                             }
@@ -768,11 +774,11 @@ private struct ExploreDetailSheet: View {
                     // C2: Historical Map Overlay Controls
                     VStack(alignment: .leading, spacing: Space.s) {
                         HStack {
-                            Text("百年古地圖疊圖")
+                            Text(L10n.tr("百年古地圖疊圖", lang: lang))
                                 .font(MistType.body)
                                 .foregroundStyle(palette.secondaryText)
                             Spacer()
-                            Text(viewModel.selectedHistoricalMapLayer.displayName)
+                            Text(viewModel.selectedHistoricalMapLayer.displayName(for: lang))
                                 .font(MistType.caption.weight(.semibold))
                                 .foregroundStyle(palette.accent)
                         }
@@ -785,10 +791,10 @@ private struct ExploreDetailSheet: View {
                                         viewModel.setHistoricalMapLayer(layer)
                                     } label: {
                                         VStack(alignment: .leading, spacing: 2) {
-                                            Text(layer.yearTag)
+                                            Text(layer.yearTag(for: lang))
                                                 .font(MistType.caption.weight(.semibold))
                                                 .foregroundStyle(isSelected ? palette.accentForeground.opacity(0.85) : palette.accent)
-                                            Text(layer.displayName)
+                                            Text(layer.displayName(for: lang))
                                                 .font(MistType.caption.weight(isSelected ? .semibold : .regular))
                                                 .foregroundStyle(isSelected ? palette.accentForeground : palette.primaryText)
                                                 .lineLimit(1)
@@ -805,20 +811,20 @@ private struct ExploreDetailSheet: View {
                                         )
                                     }
                                     .buttonStyle(.plain)
-                                    .accessibilityLabel("切換古地圖圖層：\(layer.displayName)")
+                                    .accessibilityLabel(L10n.fmt("切換古地圖圖層：%@", lang: lang, layer.displayName(for: lang)))
                                     .accessibilityIdentifier("historical_map_\(layer.rawValue)")
                                 }
                             }
                         }
 
                         if viewModel.selectedHistoricalMapLayer != .modern {
-                            Text(viewModel.selectedHistoricalMapLayer.subtitle)
+                            Text(viewModel.selectedHistoricalMapLayer.subtitle(for: lang))
                                 .font(MistType.caption)
                                 .foregroundStyle(palette.secondaryText)
                                 .fixedSize(horizontal: false, vertical: true)
 
                             HStack(spacing: Space.s) {
-                                Text("疊圖透明度")
+                                Text(L10n.tr("疊圖透明度", lang: lang))
                                     .font(MistType.caption)
                                     .foregroundStyle(palette.secondaryText)
                                 Slider(
@@ -829,7 +835,7 @@ private struct ExploreDetailSheet: View {
                                     in: 0.25...1.0
                                 )
                                 .tint(palette.accent)
-                                .accessibilityLabel("調整古地圖疊圖透明度")
+                                .accessibilityLabel(L10n.tr("調整古地圖疊圖透明度", lang: lang))
                                 .accessibilityIdentifier("historical_map_opacity_slider")
                                 Text("\(Int((viewModel.historicalMapOpacity * 100).rounded()))%")
                                     .font(MistType.caption.monospacedDigit())
@@ -838,10 +844,10 @@ private struct ExploreDetailSheet: View {
                             }
 
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("圖資來源：\(viewModel.selectedHistoricalMapLayer.attributionText)")
+                                Text(L10n.fmt("圖資來源：%@", lang: lang, viewModel.selectedHistoricalMapLayer.attributionText(for: lang)))
                                     .font(MistType.caption)
                                     .foregroundStyle(palette.mutedText)
-                                if let reminder = viewModel.selectedHistoricalMapLayer.licenseReminder {
+                                if let reminder = viewModel.selectedHistoricalMapLayer.licenseReminder(for: lang) {
                                     Text(reminder)
                                         .font(MistType.caption)
                                         .foregroundStyle(palette.mutedText)
@@ -855,7 +861,7 @@ private struct ExploreDetailSheet: View {
                     Divider()
 
                     HStack {
-                        Text("真實步行主題路線")
+                        Text(L10n.tr("真實步行主題路線", lang: lang))
                             .font(MistType.body)
                             .foregroundStyle(palette.secondaryText)
                         Spacer()
@@ -868,7 +874,7 @@ private struct ExploreDetailSheet: View {
                             }
                         } label: {
                             HStack(spacing: Space.xs) {
-                                Text(viewModel.activeGuidedRoute?.name ?? "挑選主題路線")
+                                Text(viewModel.activeGuidedRoute.map { L10n.tr($0.name, lang: lang) } ?? L10n.tr("挑選主題路線", lang: lang))
                                     .font(MistType.body.weight(.semibold))
                                     .lineLimit(1)
                                 Image(systemName: "chevron.right")
@@ -885,7 +891,7 @@ private struct ExploreDetailSheet: View {
                     Divider()
 
                     VStack(alignment: .leading, spacing: Space.s) {
-                        Text("附近未解鎖古蹟")
+                        Text(L10n.tr("附近未解鎖古蹟", lang: lang))
                             .font(MistType.caption)
                             .fontWeight(.semibold)
                             .foregroundStyle(palette.secondaryText)
@@ -900,12 +906,12 @@ private struct ExploreDetailSheet: View {
                                     Image(systemName: "safari")
                                         .font(MistType.caption)
                                         .foregroundStyle(palette.accent)
-                                    Text(match.landmark.name)
+                                    Text(match.landmark.localizedName(for: lang))
                                         .font(MistType.body)
                                         .foregroundStyle(palette.primaryText)
                                         .lineLimit(1)
                                     Spacer()
-                                    Text("\(match.cardinalDirection)方 · \(CoordinateConverter.formatDistance(match.distanceMeters))")
+                                    Text("\(L10n.tr(match.cardinalDirection, lang: lang)) · \(CoordinateConverter.formatDistance(match.distanceMeters))")
                                         .font(MistType.caption.monospacedDigit())
                                         .foregroundStyle(palette.accent)
                                 }
@@ -913,7 +919,7 @@ private struct ExploreDetailSheet: View {
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel("\(match.landmark.name)，位於\(match.cardinalDirection)方，距離 \(CoordinateConverter.formatDistance(match.distanceMeters))，點擊飛往定位")
+                            .accessibilityLabel(L10n.fmt("%1$@，位於%2$@方，距離 %3$@，點擊飛往定位", lang: lang, match.landmark.localizedName(for: lang), L10n.tr(match.cardinalDirection, lang: lang), CoordinateConverter.formatDistance(match.distanceMeters)))
                         }
                     }
                 }
@@ -923,7 +929,7 @@ private struct ExploreDetailSheet: View {
                     Divider()
 
                     VStack(alignment: .leading, spacing: Space.s) {
-                        Text("即將達成成就")
+                        Text(L10n.tr("即將達成成就", lang: lang))
                             .font(MistType.caption)
                             .fontWeight(.semibold)
                             .foregroundStyle(palette.secondaryText)
@@ -933,7 +939,7 @@ private struct ExploreDetailSheet: View {
                                 viewModel.selectedTab = .achievements
                             } label: {
                                 HStack(spacing: Space.s) {
-                                    Text(item.medal.title)
+                                    Text(item.medal.localizedTitle(for: lang))
                                         .font(MistType.body)
                                         .foregroundStyle(palette.primaryText)
                                         .lineLimit(1)
@@ -967,6 +973,7 @@ private struct ExploreDetailSheet: View {
 
 private struct VirtualRoutePickerSheet: View {
     @Environment(\.mistPalette) private var palette
+    @Environment(\.mistLanguage) private var lang
     let routes: [VirtualRoute]
     let selectedRouteID: String?
     let isFreeRoamActive: Bool
@@ -986,7 +993,7 @@ private struct VirtualRoutePickerSheet: View {
                         } label: {
                             VStack(alignment: .leading, spacing: Space.s) {
                                 HStack {
-                                    Text("\(route.region) · \(CoordinateConverter.formatDistance(route.totalDistanceMeters)) · 約 \(route.estimatedDurationMinutes) 分")
+                                    Text("\(L10n.tr(route.region, lang: lang)) · \(CoordinateConverter.formatDistance(route.totalDistanceMeters)) · \(L10n.fmt("約 %d 分", lang: lang, route.estimatedDurationMinutes))")
                                         .font(MistType.caption)
                                         .foregroundStyle(palette.secondaryText)
                                     Spacer()
@@ -998,15 +1005,15 @@ private struct VirtualRoutePickerSheet: View {
                                     }
                                 }
 
-                                Text(route.name)
+                                Text(L10n.tr(route.name, lang: lang))
                                     .font(MistType.title)
                                     .foregroundStyle(palette.primaryText)
 
-                                Text(route.subtitle)
+                                Text(L10n.tr(route.subtitle, lang: lang))
                                     .font(MistType.caption)
                                     .foregroundStyle(palette.accent)
 
-                                Text(route.description)
+                                Text(L10n.tr(route.description, lang: lang))
                                     .font(MistType.body)
                                     .foregroundStyle(palette.secondaryText)
                                     .multilineTextAlignment(.leading)
@@ -1036,10 +1043,10 @@ private struct VirtualRoutePickerSheet: View {
                                 .font(MistType.title)
                                 .foregroundStyle(palette.accent)
                             VStack(alignment: .leading, spacing: Space.xs) {
-                                Text("自由漫步模式")
+                                Text(L10n.tr("自由漫步模式", lang: lang))
                                     .font(MistType.headline)
                                     .foregroundStyle(palette.primaryText)
-                                Text("從目前位置自由航向出發，隨興消除四周未知迷霧。")
+                                Text(L10n.tr("從目前位置自由航向出發，隨興消除四周未知迷霧。", lang: lang))
                                     .font(MistType.caption)
                                     .foregroundStyle(palette.secondaryText)
                             }
@@ -1067,12 +1074,12 @@ private struct VirtualRoutePickerSheet: View {
                 .padding(Space.l)
             }
             .background(palette.backgroundMid.ignoresSafeArea())
-            .navigationTitle("選擇虛擬巡禮路線")
+            .navigationTitle(L10n.tr("選擇虛擬巡禮路線", lang: lang))
             .navigationBarTitleDisplayMode(.inline)
             .toolbarColorScheme(palette.isDark ? .dark : .light, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("關閉") { dismiss() }
+                    Button(L10n.tr("關閉", lang: lang)) { dismiss() }
                         .foregroundStyle(palette.accent)
                 }
             }

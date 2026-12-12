@@ -5,6 +5,7 @@ import SwiftUI
 public struct MainTabView: View {
     @ObservedObject var viewModel: AppViewModel
     @Environment(\.mistPalette) private var palette
+    @Environment(\.mistLanguage) private var lang
     @Namespace private var tabNamespace
 
     public init(viewModel: AppViewModel) {
@@ -161,6 +162,8 @@ public struct MainTabView: View {
                 }
             )
             .environment(\.mistPalette, palette)
+            .environment(\.mistLanguage, lang)
+            .environment(\.locale, lang.locale)
             .preferredColorScheme(viewModel.appearanceMode.colorScheme)
             .tint(palette.accent)
         }
@@ -173,18 +176,24 @@ public struct MainTabView: View {
                 }
             )
             .environment(\.mistPalette, palette)
+            .environment(\.mistLanguage, lang)
+            .environment(\.locale, lang.locale)
             .preferredColorScheme(viewModel.appearanceMode.colorScheme)
             .tint(palette.accent)
         }
         .sheet(isPresented: $viewModel.isDataManagementPresented) {
             DataManagementSheet(viewModel: viewModel)
                 .environment(\.mistPalette, palette)
+                .environment(\.mistLanguage, lang)
+                .environment(\.locale, lang.locale)
                 .preferredColorScheme(viewModel.appearanceMode.colorScheme)
                 .tint(palette.accent)
         }
         .sheet(isPresented: $viewModel.isThemeStudioPresented) {
             ThemeStudioView(viewModel: viewModel)
                 .environment(\.mistPalette, palette)
+                .environment(\.mistLanguage, lang)
+                .environment(\.locale, lang.locale)
                 .preferredColorScheme(viewModel.appearanceMode.colorScheme)
                 .tint(palette.accent)
         }
@@ -204,6 +213,8 @@ public struct MainTabView: View {
                 }
             )
             .environment(\.mistPalette, palette)
+            .environment(\.mistLanguage, lang)
+            .environment(\.locale, lang.locale)
             .preferredColorScheme(viewModel.appearanceMode.colorScheme)
             .tint(palette.accent)
         }
@@ -213,6 +224,8 @@ public struct MainTabView: View {
                 totalLandmarksCount: viewModel.landmarks.count
             )
             .environment(\.mistPalette, palette)
+            .environment(\.mistLanguage, lang)
+            .environment(\.locale, lang.locale)
             .preferredColorScheme(viewModel.appearanceMode.colorScheme)
             .tint(palette.accent)
         }
@@ -224,6 +237,8 @@ public struct MainTabView: View {
                 landmarksCatalog: viewModel.landmarks
             )
             .environment(\.mistPalette, palette)
+            .environment(\.mistLanguage, lang)
+            .environment(\.locale, lang.locale)
             .preferredColorScheme(viewModel.appearanceMode.colorScheme)
             .tint(palette.accent)
         }
@@ -244,7 +259,7 @@ public struct MainTabView: View {
                     HStack(spacing: Space.xs + 2) {
                         Image(systemName: tab.iconName)
                             .font(MistType.body)
-                        Text(tab.title)
+                        Text(tab.title(for: lang))
                             .font(MistType.caption)
                             .fontWeight(isSelected ? .semibold : .regular)
                             .lineLimit(1)
@@ -300,7 +315,7 @@ public struct MainTabView: View {
                     .background(Circle().fill(palette.sealColor.opacity(0.12)))
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("解鎖地名由來印記 · \(origin.city)")
+                    Text(L10n.fmt("解鎖地名由來印記 · %@", lang: lang, origin.city))
                         .font(MistType.caption)
                         .foregroundStyle(palette.sealColor)
                     Text("\(origin.name) · \(origin.oldName)")
@@ -320,7 +335,7 @@ public struct MainTabView: View {
             .cartographyGlass(cornerRadius: Radius.card)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("已解鎖地名由來印記 \(origin.name)，點擊前往史蹟誌閱讀")
+        .accessibilityLabel(L10n.fmt("已解鎖地名由來印記 %@，點擊前往史蹟誌閱讀", lang: lang, origin.name))
         .accessibilityIdentifier("place_origin_toast")
     }
 
@@ -337,10 +352,10 @@ public struct MainTabView: View {
                     .background(Circle().fill(palette.accent.opacity(0.12)))
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("榮獲\(medal.tier.displayName)獎章")
+                    Text(L10n.fmt("榮獲%@獎章", lang: lang, medal.tier.displayName(for: lang)))
                         .font(MistType.caption)
                         .foregroundStyle(palette.accent)
-                    Text(medal.title)
+                    Text(medal.localizedTitle(for: lang))
                         .font(MistType.headline)
                         .foregroundStyle(palette.primaryText)
                 }
@@ -365,7 +380,7 @@ public struct MainTabView: View {
                 .foregroundStyle(palette.sealColor)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("存檔異常提醒")
+                Text(L10n.tr("存檔異常提醒", lang: lang))
                     .font(MistType.caption)
                     .fontWeight(.semibold)
                     .foregroundStyle(palette.sealColor)
@@ -377,7 +392,7 @@ public struct MainTabView: View {
 
             Spacer(minLength: Space.xs)
 
-            Button("重試") {
+            Button(L10n.tr("重試", lang: lang)) {
                 MistTheme.Haptics.lightTap()
                 viewModel.retrySaveProgress()
             }
@@ -396,7 +411,7 @@ public struct MainTabView: View {
                     .foregroundStyle(palette.mutedText)
                     .padding(Space.xs)
             }
-            .accessibilityLabel("關閉存檔提醒")
+            .accessibilityLabel(L10n.tr("關閉存檔提醒", lang: lang))
         }
         .padding(.horizontal, Space.l)
         .padding(.vertical, Space.m)

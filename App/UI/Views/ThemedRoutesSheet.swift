@@ -4,6 +4,7 @@ import SwiftUI
 /// 真實步行主題路線挑選與跟走頁（重用 `VirtualRouteCatalog.all` 5 條歷史路線，可在 GPS 模式下直接地圖預覽跟走而不切至虛擬模式）
 public struct ThemedRoutesSheet: View {
     @Environment(\.mistPalette) private var palette
+    @Environment(\.mistLanguage) private var lang
     @Environment(\.dismiss) private var dismiss
 
     let routes: [VirtualRoute]
@@ -36,7 +37,7 @@ public struct ThemedRoutesSheet: View {
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: Space.l) {
-                        Text("選擇一條歷史主題散步路線，在地圖上疊加虛線導引，出門真實步行即可依序撥開迷霧並解鎖沿途古蹟（不會切換至虛擬漫步）。")
+                        Text(L10n.tr("選擇一條歷史主題散步路線，在地圖上疊加虛線導引，出門真實步行即可依序撥開迷霧並解鎖沿途古蹟（不會切換至虛擬漫步）。", lang: lang))
                             .font(MistType.body)
                             .foregroundStyle(palette.secondaryText)
                             .lineSpacing(4)
@@ -48,7 +49,7 @@ public struct ThemedRoutesSheet: View {
                             } label: {
                                 HStack(spacing: Space.s) {
                                     Image(systemName: "xmark.circle")
-                                    Text("結束目前地圖路線導引")
+                                    Text(L10n.tr("結束目前地圖路線導引", lang: lang))
                                         .font(MistType.caption.weight(.semibold))
                                 }
                                 .foregroundStyle(palette.sealColor)
@@ -71,12 +72,12 @@ public struct ThemedRoutesSheet: View {
                     .padding(.bottom, Space.xl)
                 }
             }
-            .navigationTitle("主題散步路線")
+            .navigationTitle(L10n.tr("主題散步路線", lang: lang))
             .navigationBarTitleDisplayMode(.inline)
             .toolbarColorScheme(palette.isDark ? .dark : .light, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("完成") { dismiss() }
+                    Button(L10n.tr("完成", lang: lang)) { dismiss() }
                         .foregroundStyle(palette.accent)
                         .fontWeight(.semibold)
                         .accessibilityIdentifier("themed_routes_done_button")
@@ -91,18 +92,18 @@ public struct ThemedRoutesSheet: View {
 
         return VStack(alignment: .leading, spacing: Space.m) {
             HStack(spacing: Space.s) {
-                Text(route.themeTag)
+                Text(route.localizedThemeTag(for: lang))
                     .font(MistType.caption.weight(.semibold))
                     .foregroundStyle(palette.accent)
                     .padding(.horizontal, Space.s)
                     .padding(.vertical, 3)
                     .background(Capsule().fill(palette.accent.opacity(0.12)))
 
-                Text(route.difficultyLabel)
+                Text(route.localizedDifficultyLabel(for: lang))
                     .font(MistType.caption)
                     .foregroundStyle(palette.secondaryText)
 
-                Text("· 約 \(route.estimatedMinutes) 分鐘")
+                Text(L10n.fmt("· 約 %d 分鐘", lang: lang, route.estimatedMinutes))
                     .font(MistType.caption)
                     .foregroundStyle(palette.mutedText)
 
@@ -113,23 +114,23 @@ public struct ThemedRoutesSheet: View {
                         Circle()
                             .fill(palette.secondaryAccent)
                             .frame(width: 6, height: 6)
-                        Text("已完成")
+                        Text(L10n.tr("已完成", lang: lang))
                             .font(MistType.caption.weight(.semibold))
                             .foregroundStyle(palette.primaryText)
                     }
                 } else if isActive {
-                    Text("跟走中")
+                    Text(L10n.tr("跟走中", lang: lang))
                         .font(MistType.caption.weight(.semibold))
                         .foregroundStyle(palette.accent)
                 }
             }
 
             VStack(alignment: .leading, spacing: Space.xs) {
-                Text(route.name)
+                Text(route.localizedName(for: lang))
                     .font(MistType.title)
                     .foregroundStyle(palette.primaryText)
 
-                Text(route.description)
+                Text(route.localizedDescription(for: lang))
                     .font(MistType.caption)
                     .foregroundStyle(palette.secondaryText)
                     .lineSpacing(3.5)
@@ -137,11 +138,11 @@ public struct ThemedRoutesSheet: View {
 
             VStack(alignment: .leading, spacing: Space.xs) {
                 HStack {
-                    Text("沿途古蹟進度")
+                    Text(L10n.tr("沿途古蹟進度", lang: lang))
                         .font(MistType.caption)
                         .foregroundStyle(palette.mutedText)
                     Spacer()
-                    Text("\(routeProgress.unlockedCount) / \(routeProgress.totalCount) 座")
+                    Text(L10n.fmt("%d / %d 座", lang: lang, routeProgress.unlockedCount, routeProgress.totalCount))
                         .font(MistType.metricCompact)
                         .foregroundStyle(palette.accent)
                 }
@@ -167,7 +168,7 @@ public struct ThemedRoutesSheet: View {
                 } label: {
                     HStack(spacing: Space.xs) {
                         Image(systemName: isActive ? "checkmark.circle.fill" : "figure.walk")
-                        Text(isActive ? "檢視導引路線" : "地圖路線跟走")
+                        Text(L10n.tr(isActive ? "檢視導引路線" : "地圖路線跟走", lang: lang))
                     }
                     .font(MistType.caption.weight(.semibold))
                     .foregroundStyle(palette.accentForeground)
@@ -185,7 +186,7 @@ public struct ThemedRoutesSheet: View {
                 } label: {
                     HStack(spacing: Space.xs) {
                         Image(systemName: "mappin.and.ellipse")
-                        Text("飛往起點")
+                        Text(L10n.tr("飛往起點", lang: lang))
                     }
                     .font(MistType.caption.weight(.semibold))
                     .foregroundStyle(palette.primaryText)

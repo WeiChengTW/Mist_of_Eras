@@ -4,6 +4,7 @@ import MistCore
 /// 歷史遺跡解鎖慶祝動畫覆蓋層（保留 GoldenParticlesView 慶祝時刻與朱砂落印，採用單一強調色與 Dynamic Type）
 public struct LandmarkUnlockOverlay: View {
     @Environment(\.mistPalette) private var palette
+    @Environment(\.mistLanguage) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let landmark: HistoricalLandmark
@@ -63,7 +64,7 @@ public struct LandmarkUnlockOverlay: View {
 
             VStack(spacing: Space.l) {
                 HStack {
-                    Text("史蹟解鎖 · 初訪印記")
+                    Text(L10n.tr("史蹟解鎖 · 初訪印記", lang: lang))
                         .font(MistType.caption)
                         .fontWeight(.semibold)
                         .foregroundStyle(palette.accent)
@@ -91,8 +92,8 @@ public struct LandmarkUnlockOverlay: View {
                         .scaleEffect(emblemScaled || reduceMotion ? 1.0 : 0.5)
 
                     CinnabarSealView(
-                        titleTop: "史蹟解鎖",
-                        titleBottom: "認證落印",
+                        titleTop: L10n.tr("史蹟解鎖", lang: lang),
+                        titleBottom: L10n.tr("認證落印", lang: lang),
                         shape: .square,
                         size: 54,
                         animateDrop: true,
@@ -102,22 +103,22 @@ public struct LandmarkUnlockOverlay: View {
                 }
 
                 VStack(spacing: Space.xs) {
-                    Text("\(landmark.era.displayName) · \(landmark.yearBuilt)")
+                    Text("\(landmark.era.displayName(for: lang)) · \(landmark.localizedYearBuilt(for: lang))")
                         .font(MistType.caption)
                         .foregroundStyle(palette.secondaryText)
 
-                    Text(landmark.name)
+                    Text(landmark.localizedName(for: lang))
                         .font(MistType.title)
                         .foregroundStyle(palette.primaryText)
                         .multilineTextAlignment(.center)
 
-                    Text(landmark.subtitle)
+                    Text(landmark.localizedSubtitle(for: lang))
                         .font(MistType.body)
                         .foregroundStyle(palette.accent)
                         .multilineTextAlignment(.center)
                 }
 
-                Text(landmark.summary)
+                Text(landmark.localizedSummary(for: lang))
                     .font(MistType.body)
                     .foregroundStyle(palette.secondaryText)
                     .multilineTextAlignment(.center)
@@ -129,7 +130,7 @@ public struct LandmarkUnlockOverlay: View {
                         Image(systemName: "scroll")
                             .foregroundStyle(palette.accent)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("已頒發：\(certificate.title)")
+                            Text(L10n.fmt("已頒發：%@", lang: lang, landmark.localizedCertificateTitle(for: lang)))
                                 .font(MistType.caption)
                                 .fontWeight(.semibold)
                                 .foregroundStyle(palette.primaryText)
@@ -147,7 +148,7 @@ public struct LandmarkUnlockOverlay: View {
                         MistTheme.Haptics.mediumImpact()
                         onReadStory()
                     } label: {
-                        Text("閱讀歷史故事")
+                        Text(L10n.tr("閱讀歷史故事", lang: lang))
                             .font(MistType.headline)
                             .foregroundStyle(palette.accentForeground)
                             .frame(maxWidth: .infinity)
@@ -165,7 +166,7 @@ public struct LandmarkUnlockOverlay: View {
                                 MistTheme.Haptics.lightTap()
                                 onViewCertificate()
                             } label: {
-                                Text("查看獎狀")
+                                Text(L10n.tr("查看獎狀", lang: lang))
                                     .font(MistType.body)
                                     .fontWeight(.semibold)
                                     .foregroundStyle(palette.accent)
@@ -183,7 +184,7 @@ public struct LandmarkUnlockOverlay: View {
                             MistTheme.Haptics.lightTap()
                             onDismiss()
                         } label: {
-                            Text(queueIndex < queueTotal ? "下一個" : "繼續探索")
+                            Text(queueIndex < queueTotal ? L10n.tr("下一個", lang: lang) : L10n.tr("繼續探索", lang: lang))
                                 .font(MistType.body)
                                 .foregroundStyle(palette.secondaryText)
                                 .frame(maxWidth: .infinity)

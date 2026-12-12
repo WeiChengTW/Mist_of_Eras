@@ -19,11 +19,19 @@ public enum FogEdgeStyle: String, CaseIterable, Identifiable, Sendable, Codable 
         }
     }
 
+    public func displayName(for lang: AppLanguage) -> String {
+        L10n.tr(displayName, lang: lang)
+    }
+
     public var subtitle: String {
         switch self {
         case .stippledDotMatrix: return "古典銅版畫半調網點漸隱邊緣"
         case .softFeathered: return "細膩霧氣暈染羽化邊緣"
         }
+    }
+
+    public func subtitle(for lang: AppLanguage) -> String {
+        L10n.tr(subtitle, lang: lang)
     }
 }
 

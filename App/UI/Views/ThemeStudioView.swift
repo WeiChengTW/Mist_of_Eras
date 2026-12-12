@@ -1,9 +1,11 @@
 import SwiftUI
+import MistCore
 
 /// 外觀與主題工坊（克制博物館：保留 6 套主題，色票預覽精簡為 3 色 [背景, 表面, 主強調色]，零漸層）
 public struct ThemeStudioView: View {
     @ObservedObject var viewModel: AppViewModel
     @Environment(\.mistPalette) private var palette
+    @Environment(\.mistLanguage) private var lang
     @Environment(\.dismiss) private var dismiss
 
     public init(viewModel: AppViewModel) {
@@ -23,12 +25,12 @@ public struct ThemeStudioView: View {
                 .padding(.bottom, Space.xl)
             }
             .background(palette.backgroundMid.ignoresSafeArea())
-            .navigationTitle("外觀與主題")
+            .navigationTitle(L10n.tr("外觀與主題", lang: lang))
             .navigationBarTitleDisplayMode(.inline)
             .toolbarColorScheme(palette.isDark ? .dark : .light, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("完成") { dismiss() }
+                    Button(L10n.tr("完成", lang: lang)) { dismiss() }
                         .foregroundStyle(palette.accent)
                         .fontWeight(.semibold)
                         .accessibilityIdentifier("theme_studio_done_button")
@@ -41,7 +43,7 @@ public struct ThemeStudioView: View {
 
     private var appearanceModeSection: some View {
         VStack(alignment: .leading, spacing: Space.m) {
-            Text("顯示模式")
+            Text(L10n.tr("顯示模式", lang: lang))
                 .font(MistType.title)
                 .foregroundStyle(palette.primaryText)
 
@@ -57,7 +59,7 @@ public struct ThemeStudioView: View {
                         VStack(spacing: Space.xs) {
                             Image(systemName: mode.symbolName)
                                 .font(MistType.headline)
-                            Text(mode.displayName)
+                            Text(mode.displayName(for: lang))
                                 .font(MistType.caption)
                                 .fontWeight(.semibold)
                         }
@@ -84,7 +86,7 @@ public struct ThemeStudioView: View {
 
     private var fogBrushStyleSection: some View {
         VStack(alignment: .leading, spacing: Space.m) {
-            Text("迷霧筆觸風格")
+            Text(L10n.tr("迷霧筆觸風格", lang: lang))
                 .font(MistType.title)
                 .foregroundStyle(palette.primaryText)
 
@@ -107,9 +109,9 @@ public struct ThemeStudioView: View {
                                         .fontWeight(.bold)
                                 }
                             }
-                            Text(style.displayName)
+                            Text(style.displayName(for: lang))
                                 .font(MistType.headline)
-                            Text(style.subtitle)
+                            Text(style.subtitle(for: lang))
                                 .font(MistType.caption)
                                 .opacity(0.82)
                                 .lineLimit(2)
@@ -138,7 +140,7 @@ public struct ThemeStudioView: View {
 
     private var themePresetGridSection: some View {
         VStack(alignment: .leading, spacing: Space.m) {
-            Text("成套配色主題")
+            Text(L10n.tr("成套配色主題", lang: lang))
                 .font(MistType.title)
                 .foregroundStyle(palette.primaryText)
 
@@ -168,7 +170,7 @@ public struct ThemeStudioView: View {
 
                             VStack(alignment: .leading, spacing: Space.xs) {
                                 HStack {
-                                    Text(preset.displayName)
+                                    Text(preset.displayName(for: lang))
                                         .font(MistType.headline)
                                         .foregroundStyle(palette.primaryText)
                                     Spacer()
@@ -183,7 +185,7 @@ public struct ThemeStudioView: View {
                                     .font(MistType.caption)
                                     .foregroundStyle(palette.accent)
 
-                                Text(preset.tagline)
+                                Text(preset.tagline(for: lang))
                                     .font(MistType.caption)
                                     .foregroundStyle(palette.mutedText)
                                     .lineLimit(2)

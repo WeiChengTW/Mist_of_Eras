@@ -5,6 +5,7 @@ import SwiftUI
 /// 克制博物館設計規範：單層卡片、單一強調色、MistType 字級、零 hardcoded 字級、完整無障礙標籤。
 public struct HistoryCompendiumView: View {
     @Environment(\.mistPalette) private var palette
+    @Environment(\.mistLanguage) private var lang
 
     let progress: ExplorerProgress
     let landmarks: [HistoricalLandmark]
@@ -85,11 +86,11 @@ public struct HistoryCompendiumView: View {
 
         return VStack(alignment: .leading, spacing: Space.m) {
             HStack {
-                Text("歷史上的今天")
+                Text(L10n.tr("歷史上的今天", lang: lang))
                     .font(MistType.title)
                     .foregroundStyle(palette.primaryText)
                 Spacer()
-                Text(result.isExactDayMatch ? "今日史蹟" : "本月史蹟")
+                Text(L10n.tr(result.isExactDayMatch ? "今日史蹟" : "本月史蹟", lang: lang))
                     .font(MistType.caption.weight(.semibold))
                     .foregroundStyle(palette.accent)
                     .padding(.horizontal, Space.s)
@@ -102,21 +103,21 @@ public struct HistoryCompendiumView: View {
                     Image(systemName: "calendar")
                         .font(MistType.caption)
                         .foregroundStyle(palette.accent)
-                    Text(event.dateLabel)
+                    Text(event.dateLabel(for: lang))
                         .font(MistType.editorialNumber)
                         .fontWeight(.semibold)
                         .foregroundStyle(palette.accent)
-                    Text("· \(event.era.shortTitle)")
+                    Text("· \(event.era.shortTitle(for: lang))")
                         .font(MistType.caption)
                         .foregroundStyle(palette.mutedText)
                 }
 
-                Text(event.title)
+                Text(event.localizedTitle(for: lang))
                     .font(MistType.title)
                     .foregroundStyle(palette.primaryText)
                     .fixedSize(horizontal: false, vertical: true)
 
-                Text(event.summary)
+                Text(event.localizedSummary(for: lang))
                     .font(MistType.body)
                     .foregroundStyle(palette.secondaryText)
                     .lineSpacing(5)
@@ -132,7 +133,7 @@ public struct HistoryCompendiumView: View {
                             Image(systemName: "building.columns")
                                 .font(MistType.caption)
                                 .foregroundStyle(palette.accent)
-                            Text("關聯古蹟：\(relatedLandmark.name)")
+                            Text(L10n.fmt("關聯古蹟：%@", lang: lang, relatedLandmark.localizedName(for: lang)))
                                 .font(MistType.body.weight(.medium))
                                 .foregroundStyle(palette.primaryText)
                                 .lineLimit(1)
@@ -144,7 +145,7 @@ public struct HistoryCompendiumView: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("前往關聯古蹟：\(relatedLandmark.name)")
+                    .accessibilityLabel(L10n.fmt("前往關聯古蹟：%@", lang: lang, relatedLandmark.localizedName(for: lang)))
                     .accessibilityIdentifier("compendium_daily_event_landmark")
                 }
             }
@@ -163,11 +164,11 @@ public struct HistoryCompendiumView: View {
 
         return VStack(alignment: .leading, spacing: Space.m) {
             HStack {
-                Text("歷史人物足跡")
+                Text(L10n.tr("歷史人物足跡", lang: lang))
                     .font(MistType.title)
                     .foregroundStyle(palette.primaryText)
                 Spacer()
-                Text("圓滿 \(completedCount) / \(items.count) 位")
+                Text(L10n.fmt("圓滿 %d / %d 位", lang: lang, completedCount, items.count))
                     .font(MistType.caption.monospacedDigit())
                     .foregroundStyle(palette.accent)
             }
@@ -187,14 +188,14 @@ public struct HistoryCompendiumView: View {
 
         return VStack(alignment: .leading, spacing: Space.m) {
             HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                Text(figure.name)
+                Text(figure.localizedName(for: lang))
                     .font(MistType.title)
                     .foregroundStyle(palette.primaryText)
-                Text(figure.lifespan)
+                Text(figure.localizedLifespan(for: lang))
                     .font(MistType.editorialNumber)
                     .foregroundStyle(palette.mutedText)
                 Spacer()
-                Text(item.isCompleted ? "足跡圓滿" : "\(item.unlockedCount) / \(item.totalCount) 座")
+                Text(item.isCompleted ? L10n.tr("足跡圓滿", lang: lang) : L10n.fmt("%d / %d 座", lang: lang, item.unlockedCount, item.totalCount))
                     .font(MistType.caption.weight(.semibold))
                     .foregroundStyle(item.isCompleted ? palette.accentForeground : palette.accent)
                     .padding(.horizontal, Space.s)
@@ -204,11 +205,11 @@ public struct HistoryCompendiumView: View {
                     )
             }
 
-            Text(figure.title)
+            Text(figure.localizedTitle(for: lang))
                 .font(MistType.caption.weight(.semibold))
                 .foregroundStyle(palette.accent)
 
-            Text(figure.biography)
+            Text(figure.localizedBiography(for: lang))
                 .font(MistType.body)
                 .foregroundStyle(palette.secondaryText)
                 .lineSpacing(4)
@@ -238,12 +239,12 @@ public struct HistoryCompendiumView: View {
                                 Image(systemName: isUnlocked ? "checkmark.seal.fill" : "circle")
                                     .font(MistType.caption)
                                     .foregroundStyle(isUnlocked ? palette.accent : palette.mutedText)
-                                Text(landmark.name)
+                                Text(landmark.localizedName(for: lang))
                                     .font(MistType.caption.weight(isUnlocked ? .semibold : .regular))
                                     .foregroundStyle(isUnlocked ? palette.primaryText : palette.secondaryText)
                                     .lineLimit(1)
                                 Spacer()
-                                Text(landmark.city)
+                                Text(L10n.tr(landmark.city, lang: lang))
                                     .font(MistType.caption)
                                     .foregroundStyle(palette.mutedText)
                                 Image(systemName: "chevron.right")
@@ -254,7 +255,7 @@ public struct HistoryCompendiumView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("\(landmark.name)，\(isUnlocked ? "已造訪" : "尚未造訪")")
+                        .accessibilityLabel("\(landmark.localizedName(for: lang))，\(L10n.tr(isUnlocked ? "已造訪" : "尚未造訪", lang: lang))")
                     }
                 }
             }
@@ -272,11 +273,11 @@ public struct HistoryCompendiumView: View {
 
         return VStack(alignment: .leading, spacing: Space.m) {
             HStack {
-                Text("地名由來印記")
+                Text(L10n.tr("地名由來印記", lang: lang))
                     .font(MistType.title)
                     .foregroundStyle(palette.primaryText)
                 Spacer()
-                Text("\(discoveredCount) / \(PlaceNameOriginCatalog.all.count) 枚")
+                Text(L10n.fmt("%d / %d 枚", lang: lang, discoveredCount, PlaceNameOriginCatalog.all.count))
                     .font(MistType.caption.monospacedDigit())
                     .foregroundStyle(palette.accent)
             }
@@ -297,10 +298,10 @@ public struct HistoryCompendiumView: View {
                                     .foregroundStyle(isDiscovered ? palette.sealColor : palette.mutedText)
 
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(origin.name)
+                                    Text(origin.localizedName(for: lang))
                                         .font(MistType.headline)
                                         .foregroundStyle(palette.primaryText)
-                                    Text("\(origin.city) · \(origin.eraTag)")
+                                    Text("\(origin.localizedCity(for: lang)) · \(origin.localizedEraTag(for: lang))")
                                         .font(MistType.caption)
                                         .foregroundStyle(palette.mutedText)
                                 }
@@ -308,7 +309,7 @@ public struct HistoryCompendiumView: View {
                                 Spacer()
 
                                 if isDiscovered {
-                                    Text("已落印")
+                                    Text(L10n.tr("已落印", lang: lang))
                                         .font(MistType.caption.weight(.semibold))
                                         .foregroundStyle(palette.sealColor)
                                         .padding(.horizontal, Space.s)
@@ -322,16 +323,16 @@ public struct HistoryCompendiumView: View {
                             }
 
                             if isDiscovered {
-                                Text("古稱：\(origin.oldName)")
+                                Text(L10n.fmt("古稱：%@", lang: lang, origin.localizedOldName(for: lang)))
                                     .font(MistType.caption.weight(.semibold))
                                     .foregroundStyle(palette.accent)
-                                Text(origin.originStory)
+                                Text(origin.localizedOriginStory(for: lang))
                                     .font(MistType.body)
                                     .foregroundStyle(palette.secondaryText)
                                     .lineSpacing(4)
                                     .fixedSize(horizontal: false, vertical: true)
                             } else {
-                                Text("走進\(origin.city)舊地名範圍（半徑 \(Int(origin.radiusMeters)) 公尺）即可揭開「\(origin.oldName)」的歷史由來。點擊於地圖定位。")
+                                Text(L10n.fmt("走進%@舊地名範圍（半徑 %d 公尺）即可揭開「%@」的歷史由來。點擊於地圖定位。", lang: lang, origin.localizedCity(for: lang), Int(origin.radiusMeters), origin.localizedOldName(for: lang)))
                                     .font(MistType.caption)
                                     .foregroundStyle(palette.mutedText)
                                     .lineSpacing(3)
@@ -343,7 +344,7 @@ public struct HistoryCompendiumView: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("\(origin.name)，\(isDiscovered ? "已解鎖地名由來" : "尚未解鎖，點擊前往地圖定位")")
+                    .accessibilityLabel("\(origin.localizedName(for: lang))，\(L10n.tr(isDiscovered ? "已解鎖地名由來" : "尚未解鎖，點擊前往地圖定位", lang: lang))")
 
                     if index < origins.count - 1 {
                         Divider()

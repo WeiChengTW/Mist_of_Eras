@@ -1,5 +1,6 @@
 import Foundation
 import MapKit
+import MistCore
 
 /// Selectable historical map overlay layers revealing Taiwan's past cartography beneath cleared fog.
 public enum HistoricalMapLayer: String, CaseIterable, Identifiable, Sendable, Codable {
@@ -26,6 +27,10 @@ public enum HistoricalMapLayer: String, CaseIterable, Identifiable, Sendable, Co
         }
     }
 
+    public func displayName(for lang: AppLanguage) -> String {
+        L10n.tr(displayName, lang: lang)
+    }
+
     public var yearTag: String {
         switch self {
         case .modern: return "現代"
@@ -33,6 +38,10 @@ public enum HistoricalMapLayer: String, CaseIterable, Identifiable, Sendable, Co
         case .taiwan1921Topographic: return "1921"
         case .taiwan1945CityPlan: return "1945"
         }
+    }
+
+    public func yearTag(for lang: AppLanguage) -> String {
+        self == .modern ? L10n.tr(yearTag, lang: lang) : yearTag
     }
 
     public var subtitle: String {
@@ -48,6 +57,10 @@ public enum HistoricalMapLayer: String, CaseIterable, Identifiable, Sendable, Co
         }
     }
 
+    public func subtitle(for lang: AppLanguage) -> String {
+        L10n.tr(subtitle, lang: lang)
+    }
+
     public var attributionText: String {
         switch self {
         case .modern:
@@ -57,6 +70,10 @@ public enum HistoricalMapLayer: String, CaseIterable, Identifiable, Sendable, Co
         }
     }
 
+    public func attributionText(for lang: AppLanguage) -> String {
+        self == .modern ? attributionText : L10n.tr(attributionText, lang: lang)
+    }
+
     public var licenseReminder: String? {
         switch self {
         case .modern:
@@ -64,6 +81,10 @@ public enum HistoricalMapLayer: String, CaseIterable, Identifiable, Sendable, Co
         case .taiwan1904FortMap, .taiwan1921Topographic, .taiwan1945CityPlan:
             return "圖磚取自中研院臺灣百年歷史地圖 WMTS，正式上架前請確認學術／商業授權規範。"
         }
+    }
+
+    public func licenseReminder(for lang: AppLanguage) -> String? {
+        licenseReminder.map { L10n.tr($0, lang: lang) }
     }
 
     /// XYZ slippy-map tile URL template for `MKTileOverlay`, or `nil` for `.modern`.

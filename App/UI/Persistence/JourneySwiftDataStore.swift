@@ -168,6 +168,10 @@ public struct StoredJourneySnapshot: Identifiable, Hashable, Sendable {
         }
     }
 
+    public func sourceDisplayName(for lang: AppLanguage) -> String {
+        L10n.tr(sourceDisplayName, lang: lang)
+    }
+
     public var sourceSymbolName: String {
         switch sourceRawValue {
         case "liveGPS": return "location.north.circle.fill"

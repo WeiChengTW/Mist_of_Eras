@@ -1,3 +1,4 @@
+import MistCore
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -80,6 +81,10 @@ public enum AppearanceMode: String, CaseIterable, Identifiable, Codable, Sendabl
         }
     }
 
+    public func displayName(for lang: AppLanguage) -> String {
+        L10n.tr(displayName, lang: lang)
+    }
+
     public var symbolName: String {
         switch self {
         case .system: return "circle.lefthalf.filled"
@@ -120,6 +125,10 @@ public enum AppThemePreset: String, CaseIterable, Identifiable, Codable, Sendabl
         }
     }
 
+    public func displayName(for lang: AppLanguage) -> String {
+        L10n.tr(displayName, lang: lang)
+    }
+
     public var englishName: String {
         switch self {
         case .archivalGold: return "Archival Gold"
@@ -140,6 +149,10 @@ public enum AppThemePreset: String, CaseIterable, Identifiable, Codable, Sendabl
         case .classicalMarble: return "洞石溫灰 × 羅馬陶土"
         case .nordicMist: return "峽灣冷灰 × 北境銀藍"
         }
+    }
+
+    public func tagline(for lang: AppLanguage) -> String {
+        L10n.tr(tagline, lang: lang)
     }
 
     public func palette(isDark: Bool) -> ThemePalette {
@@ -364,10 +377,19 @@ private struct MistPaletteKey: EnvironmentKey {
     static let defaultValue: ThemePalette = .archivalGoldDark
 }
 
+private struct MistLanguageKey: EnvironmentKey {
+    static let defaultValue: AppLanguage = .traditionalChinese
+}
+
 public extension EnvironmentValues {
     var mistPalette: ThemePalette {
         get { self[MistPaletteKey.self] }
         set { self[MistPaletteKey.self] = newValue }
+    }
+
+    var mistLanguage: AppLanguage {
+        get { self[MistLanguageKey.self] }
+        set { self[MistLanguageKey.self] = newValue }
     }
 }
 

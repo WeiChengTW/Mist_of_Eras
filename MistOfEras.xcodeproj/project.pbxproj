@@ -14,6 +14,8 @@
 		153B10A06E4F49B5ACEEEF80 /* ProgressPersistence.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE51359B57E4A1282FF7CE0C /* ProgressPersistence.swift */; };
 		8A1B2C3D4E5F6A7B8C9D0E02 /* RecapBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0E12 /* RecapBuilder.swift */; };
 		8B37F32F129A03358E8D96D3 /* BackupManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F962C419C8299C8636550E08 /* BackupManager.swift */; };
+		9B2C3D4E5F6A7B8C9D0E1001 /* AppLocalization.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B2C3D4E5F6A7B8C9D0E2001 /* AppLocalization.swift */; };
+		9B2C3D4E5F6A7B8C9D0E1002 /* LandmarkLocalizationStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B2C3D4E5F6A7B8C9D0E2002 /* LandmarkLocalizationStore.swift */; };
 		04C248EA7D6EA987D41C3A1C /* CSVTrackImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE1B793CD7C966F66A960397 /* CSVTrackImporter.swift */; };
 		6D92BE3971E8803727E2F416 /* FogBinaryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D70AC707B29D6A7C7344BACF /* FogBinaryStore.swift */; };
 		39420E93565E89C8E236CCFA /* GPXCodec.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62EBBC8CBDB23088C3CD216F /* GPXCodec.swift */; };
@@ -76,6 +78,8 @@
 		9FDAB620A2D6BEF4DC1F9E80 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 27C99B137E486904634496A4 /* Assets.xcassets */; };
 		D3EA653F43B6C2112E4663DE /* landmarks.json in Resources */ = {isa = PBXBuildFile; fileRef = 189AFDBB501046C9BA61CF9D /* landmarks.json */; };
 		8A1B2C3D4E5F6A7B8C9D0E05 /* countries.geojson in Resources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0E15 /* countries.geojson */; };
+		9B2C3D4E5F6A7B8C9D0E1003 /* l10n.json in Resources */ = {isa = PBXBuildFile; fileRef = 9B2C3D4E5F6A7B8C9D0E2003 /* l10n.json */; };
+		9B2C3D4E5F6A7B8C9D0E1004 /* landmarks_i18n.json in Resources */ = {isa = PBXBuildFile; fileRef = 9B2C3D4E5F6A7B8C9D0E2004 /* landmarks_i18n.json */; };
 		7F1B2C3D4E5F6A7B8C9D0E1F /* NotoSerifCJKtc-SemiBold.otf in Resources */ = {isa = PBXBuildFile; fileRef = 7F1B2C3D4E5F6A7B8C9D0E20 /* NotoSerifCJKtc-SemiBold.otf */; };
 		7F1B2C3D4E5F6A7B8C9D0E24 /* OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 7F1B2C3D4E5F6A7B8C9D0E21 /* OFL.txt */; };
 		DACFDB8BDEFA7939E3C8CFB5 /* libMistCore.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 208F9E97F661308FEBC9C876 /* libMistCore.a */; };
@@ -98,6 +102,10 @@
 		27C99B137E486904634496A4 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = App/Assets.xcassets; sourceTree = SOURCE_ROOT; };
 		189AFDBB501046C9BA61CF9D /* landmarks.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = landmarks.json; path = "Sources/MistCore/Resources/landmarks.json"; sourceTree = SOURCE_ROOT; };
 		8A1B2C3D4E5F6A7B8C9D0E15 /* countries.geojson */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = countries.geojson; path = "Sources/MistCore/Resources/countries.geojson"; sourceTree = SOURCE_ROOT; };
+		9B2C3D4E5F6A7B8C9D0E2003 /* l10n.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = l10n.json; path = "Sources/MistCore/Resources/l10n.json"; sourceTree = SOURCE_ROOT; };
+		9B2C3D4E5F6A7B8C9D0E2004 /* landmarks_i18n.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = landmarks_i18n.json; path = "Sources/MistCore/Resources/landmarks_i18n.json"; sourceTree = SOURCE_ROOT; };
+		9B2C3D4E5F6A7B8C9D0E2001 /* AppLocalization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AppLocalization.swift"; path = "Sources/MistCore/Localization/AppLocalization.swift"; sourceTree = SOURCE_ROOT; };
+		9B2C3D4E5F6A7B8C9D0E2002 /* LandmarkLocalizationStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LandmarkLocalizationStore.swift"; path = "Sources/MistCore/Localization/LandmarkLocalizationStore.swift"; sourceTree = SOURCE_ROOT; };
 		7F1B2C3D4E5F6A7B8C9D0E20 /* NotoSerifCJKtc-SemiBold.otf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "NotoSerifCJKtc-SemiBold.otf"; path = "App/Resources/Fonts/NotoSerifCJKtc-SemiBold.otf"; sourceTree = SOURCE_ROOT; };
 		7F1B2C3D4E5F6A7B8C9D0E21 /* OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; name = OFL.txt; path = "App/Resources/Fonts/OFL.txt"; sourceTree = SOURCE_ROOT; };
 		B69D01B5A255E4ABA5AF7641 /* AchievementEvaluator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AchievementEvaluator.swift"; path = "Sources/MistCore/Engine/AchievementEvaluator.swift"; sourceTree = SOURCE_ROOT; };
@@ -218,6 +226,7 @@
 			children = (
 				5C82B4DA5E5EDAFEB0C91287 /* Engine */,
 				C4B3048E6295A9D2F7C85284 /* IO */,
+				9B2C3D4E5F6A7B8C9D0E3001 /* Localization */,
 				EFA9DB3D189C4763BDDBB69A /* Models */,
 				004D400F630770674B552B33 /* Simulation */,
 				02F05CF096D749E745EA10D5 /* Resources */,
@@ -282,11 +291,22 @@
 			name = "Simulation";
 			sourceTree = "<group>";
 		};
+		9B2C3D4E5F6A7B8C9D0E3001 /* Localization */ = {
+			isa = PBXGroup;
+			children = (
+				9B2C3D4E5F6A7B8C9D0E2001 /* AppLocalization.swift */,
+				9B2C3D4E5F6A7B8C9D0E2002 /* LandmarkLocalizationStore.swift */,
+			);
+			name = "Localization";
+			sourceTree = "<group>";
+		};
 		02F05CF096D749E745EA10D5 /* Resources */ = {
 			isa = PBXGroup;
 			children = (
 				189AFDBB501046C9BA61CF9D /* landmarks.json */,
 				8A1B2C3D4E5F6A7B8C9D0E15 /* countries.geojson */,
+				9B2C3D4E5F6A7B8C9D0E2003 /* l10n.json */,
+				9B2C3D4E5F6A7B8C9D0E2004 /* landmarks_i18n.json */,
 			);
 			name = "Resources";
 			sourceTree = "<group>";
@@ -481,6 +501,7 @@
 			knownRegions = (
 				zh-Hant,
 				en,
+				ja,
 				Base,
 			);
 			mainGroup = F2AD1BC1D3AC5FA42A6C763B;
@@ -502,6 +523,8 @@
 				9FDAB620A2D6BEF4DC1F9E80 /* Assets.xcassets in Resources */,
 				D3EA653F43B6C2112E4663DE /* landmarks.json in Resources */,
 				8A1B2C3D4E5F6A7B8C9D0E05 /* countries.geojson in Resources */,
+				9B2C3D4E5F6A7B8C9D0E1003 /* l10n.json in Resources */,
+				9B2C3D4E5F6A7B8C9D0E1004 /* landmarks_i18n.json in Resources */,
 				7F1B2C3D4E5F6A7B8C9D0E1F /* NotoSerifCJKtc-SemiBold.otf in Resources */,
 				7F1B2C3D4E5F6A7B8C9D0E24 /* OFL.txt in Resources */,
 			);
@@ -525,6 +548,8 @@
 				6D92BE3971E8803727E2F416 /* FogBinaryStore.swift in Sources */,
 				39420E93565E89C8E236CCFA /* GPXCodec.swift in Sources */,
 				59161BBE73E77D67AE9C8F8C /* OpenDataLandmarkImporter.swift in Sources */,
+				9B2C3D4E5F6A7B8C9D0E1001 /* AppLocalization.swift in Sources */,
+				9B2C3D4E5F6A7B8C9D0E1002 /* LandmarkLocalizationStore.swift in Sources */,
 				912BB5239460F4D22A83A018 /* Certificate.swift in Sources */,
 				5F91F1AA60E8BCC60A58EA06 /* ExplorerProgress.swift in Sources */,
 				64B8F3C4DDFE5BBEF88945AC /* FogTileKey.swift in Sources */,

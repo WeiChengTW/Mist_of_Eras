@@ -264,21 +264,28 @@ public final class HeritageGeofenceManager: NSObject, ObservableObject {
         monitoredRegionCount = 0
     }
 
+    private var preferredLanguage: AppLanguage {
+        let raw = UserDefaults.standard.string(forKey: "mist_of_eras.app_language") ?? AppLanguage.system.rawValue
+        return (AppLanguage(rawValue: raw) ?? .system).resolved
+    }
+
     private func handleRegionEntry(identifier: String) {
         guard identifier.hasPrefix(Self.regionIdentifierPrefix) else { return }
         let landmarkID = String(identifier.dropFirst(Self.regionIdentifierPrefix.count))
         lastEnteredLandmarkID = landmarkID
         onEnterLandmarkRegion?(landmarkID)
 
-        let landmarkName = cachedLandmarks.first(where: { $0.id == landmarkID })?.name ?? "歷史遺跡"
-        scheduleProximityNotification(landmarkID: landmarkID, landmarkName: landmarkName)
+        let lang = preferredLanguage
+        let landmarkName = cachedLandmarks.first(where: { $0.id == landmarkID })?.localizedName(for: lang)
+            ?? L10n.tr("歷史遺跡", lang: lang)
+        scheduleProximityNotification(landmarkID: landmarkID, landmarkName: landmarkName, language: lang)
     }
 
-    private func scheduleProximityNotification(landmarkID: String, landmarkName: String) {
+    private func scheduleProximityNotification(landmarkID: String, landmarkName: String, language lang: AppLanguage) {
         guard notificationAuthorized else { return }
         let content = UNMutableNotificationContent()
-        content.title = "即將抵達歷史遺跡"
-        content.body = "「\(landmarkName)」就在附近，打開時代迷霧撥開歷史印記！"
+        content.title = L10n.tr("即將抵達歷史遺跡", lang: lang)
+        content.body = L10n.fmt("「%@」就在附近，打開時代迷霧撥開歷史印記！", lang: lang, landmarkName)
         content.sound = .default
 
         let request = UNNotificationRequest(

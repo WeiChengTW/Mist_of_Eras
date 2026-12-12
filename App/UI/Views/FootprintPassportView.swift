@@ -4,17 +4,18 @@ import SwiftUI
 /// 足跡護照頁（克制博物館風：世界國界填色地圖、國家朱印牆、臺灣 22 縣市制霸圖、依國家分組城市清單）
 public struct FootprintPassportView: View {
     @Environment(\.mistPalette) private var palette
+    @Environment(\.mistLanguage) private var lang
 
     let progress: ExplorerProgress
     let onFlyToCoordinate: ((GeoCoordinate) -> Void)?
     let onOpenPoster: (() -> Void)?
 
-    private static let shortDateFormatter: DateFormatter = {
+    private func shortDateText(_ date: Date) -> String {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "zh_Hant_TW")
+        f.locale = lang.locale
         f.dateFormat = "yyyy/MM/dd"
-        return f
-    }()
+        return f.string(from: date)
+    }
 
     public init(
         progress: ExplorerProgress,
@@ -36,7 +37,7 @@ public struct FootprintPassportView: View {
             .map { code, records in
                 (
                     countryCode: code,
-                    countryName: CountryResolver.localizedCountryName(for: code),
+                    countryName: CountryResolver.localizedCountryName(for: code, language: lang),
                     cities: records.sorted {
                         if $0.visitDays != $1.visitDays { return $0.visitDays > $1.visitDays }
                         return $0.firstVisitedAt < $1.firstVisitedAt
@@ -86,24 +87,24 @@ public struct FootprintPassportView: View {
         return VStack(alignment: .leading, spacing: Space.m) {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: Space.xs) {
-                    Text("世界足跡地圖")
+                    Text(L10n.tr("世界足跡地圖", lang: lang))
                         .font(MistType.title)
                         .foregroundStyle(palette.primaryText)
-                    Text("離線國界邊界精準判定，點亮走過的國度")
+                    Text(L10n.tr("離線國界邊界精準判定，點亮走過的國度", lang: lang))
                         .font(MistType.caption)
                         .foregroundStyle(palette.mutedText)
                 }
                 Spacer(minLength: Space.xs)
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text("\(visitedCount) 國")
+                    Text(L10n.fmt("%d 國", lang: lang, visitedCount))
                         .font(MistType.metric)
                         .foregroundStyle(palette.accent)
-                    Text("\(cityCount) 城")
+                    Text(L10n.fmt("%d 城", lang: lang, cityCount))
                         .font(MistType.caption.monospacedDigit())
                         .foregroundStyle(palette.secondaryText)
                 }
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel("已造訪 \(visitedCount) 個國家與地區，共 \(cityCount) 座城市")
+                .accessibilityLabel(L10n.fmt("已造訪 %d 個國家與地區，共 %d 座城市", lang: lang, visitedCount, cityCount))
             }
 
             WorldFootprintCanvas(
@@ -120,14 +121,14 @@ public struct FootprintPassportView: View {
                 RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
                     .strokeBorder(palette.subtleBorder, lineWidth: 0.5)
             )
-            .accessibilityLabel("世界足跡填色地圖，已點亮 \(visitedCount) 個國家，佔收錄 \(totalCountries) 個國家地區")
+            .accessibilityLabel(L10n.fmt("世界足跡填色地圖，已點亮 %d 個國家，佔收錄 %d 個國家地區", lang: lang, visitedCount, totalCountries))
 
             HStack(spacing: Space.l) {
                 HStack(spacing: Space.xs) {
                     RoundedRectangle(cornerRadius: 3)
                         .fill(palette.accent)
                         .frame(width: 12, height: 8)
-                    Text("已踏足（\(visitedCount)）")
+                    Text(L10n.fmt("已踏足（%d）", lang: lang, visitedCount))
                         .font(MistType.caption)
                         .foregroundStyle(palette.secondaryText)
                 }
@@ -137,7 +138,7 @@ public struct FootprintPassportView: View {
                         .fill(palette.elevatedSurface)
                         .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(palette.subtleBorder, lineWidth: 0.5))
                         .frame(width: 12, height: 8)
-                    Text("迷霧未訪")
+                    Text(L10n.tr("迷霧未訪", lang: lang))
                         .font(MistType.caption)
                         .foregroundStyle(palette.mutedText)
                 }
@@ -151,13 +152,13 @@ public struct FootprintPassportView: View {
                         HStack(spacing: Space.xs) {
                             Image(systemName: "photo.artframe")
                                 .font(MistType.caption)
-                            Text("9:16 足跡海報")
+                            Text(L10n.tr("9:16 足跡海報", lang: lang))
                                 .font(MistType.caption.weight(.semibold))
                         }
                         .foregroundStyle(palette.accent)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("開啟 9 比 16 足跡海報分享")
+                    .accessibilityLabel(L10n.tr("開啟 9 比 16 足跡海報分享", lang: lang))
                     .accessibilityIdentifier("passport_open_poster_button")
                 }
             }
@@ -172,11 +173,11 @@ public struct FootprintPassportView: View {
     private var countryStampWallSection: some View {
         VStack(alignment: .leading, spacing: Space.m) {
             HStack {
-                Text("國家朱印牆")
+                Text(L10n.tr("國家朱印牆", lang: lang))
                     .font(MistType.title)
                     .foregroundStyle(palette.primaryText)
                 Spacer()
-                Text("\(progress.visitedCountries.count) 枚印章")
+                Text(L10n.fmt("%d 枚印章", lang: lang, progress.visitedCountries.count))
                     .font(MistType.metricCompact)
                     .foregroundStyle(palette.accent)
             }
@@ -184,8 +185,8 @@ public struct FootprintPassportView: View {
             if progress.visitedCountries.isEmpty {
                 emptyPassportCard(
                     icon: "seal",
-                    title: "尚未蓋下第一枚國家朱印",
-                    message: "開啟真實探索或匯入 GPX／CSV 軌跡，系統將以離線國界資料自動落印您造訪過的每個國家。"
+                    title: L10n.tr("尚未蓋下第一枚國家朱印", lang: lang),
+                    message: L10n.tr("開啟真實探索或匯入 GPX／CSV 軌跡，系統將以離線國界資料自動落印您造訪過的每個國家。", lang: lang)
                 )
             } else {
                 LazyVGrid(
@@ -197,32 +198,34 @@ public struct FootprintPassportView: View {
                     spacing: Space.m
                 ) {
                     ForEach(progress.visitedCountries) { country in
+                        let locCountry = CountryResolver.localizedCountryName(for: country.countryCode, language: lang)
+                        let dateStr = shortDateText(country.firstVisitedAt)
                         Button {
                             MistTheme.Haptics.lightTap()
                             onFlyToCoordinate?(country.sampleCoordinate)
                         } label: {
                             VStack(spacing: Space.s) {
                                 CinnabarSealView(
-                                    titleTop: String(country.name.prefix(4)),
+                                    titleTop: String(locCountry.prefix(4)),
                                     titleBottom: country.countryCode,
                                     shape: .square,
                                     size: 56,
                                     animateDrop: false
                                 )
 
-                                Text(country.name)
+                                Text(locCountry)
                                     .font(MistType.headline)
                                     .foregroundStyle(palette.primaryText)
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.8)
 
-                                Text(Self.shortDateFormatter.string(from: country.firstVisitedAt))
+                                Text(dateStr)
                                     .font(MistType.mono)
                                     .foregroundStyle(palette.mutedText)
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.8)
 
-                                Text("造訪 \(country.visitDays) 天")
+                                Text(L10n.fmt("造訪 %d 天", lang: lang, country.visitDays))
                                     .font(MistType.caption.monospacedDigit())
                                     .foregroundStyle(palette.accent)
                             }
@@ -233,7 +236,7 @@ public struct FootprintPassportView: View {
                             .overlay(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(palette.subtleBorder, lineWidth: 0.5))
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("\(country.name)國家朱印，首訪於 \(Self.shortDateFormatter.string(from: country.firstVisitedAt))，累計造訪 \(country.visitDays) 天")
+                        .accessibilityLabel(L10n.fmt("%@國家朱印，首訪於 %@，累計造訪 %d 天", lang: lang, locCountry, dateStr, country.visitDays))
                     }
                 }
             }
@@ -250,14 +253,14 @@ public struct FootprintPassportView: View {
 
         return VStack(alignment: .leading, spacing: Space.m) {
             HStack {
-                Text("臺灣 22 縣市制霸")
+                Text(L10n.tr("臺灣 22 縣市制霸", lang: lang))
                     .font(MistType.title)
                     .foregroundStyle(palette.primaryText)
                 Spacer()
                 Text("\(visitedCount) / \(total)")
                     .font(MistType.metricCompact)
                     .foregroundStyle(palette.accent)
-                    .accessibilityLabel("臺灣已造訪 \(visitedCount) 個縣市，共 \(total) 個")
+                    .accessibilityLabel(L10n.fmt("臺灣已造訪 %d 個縣市，共 %d 個", lang: lang, visitedCount, total))
             }
 
             VStack(alignment: .leading, spacing: Space.m) {
@@ -282,6 +285,7 @@ public struct FootprintPassportView: View {
                     ForEach(ExplorerProgress.taiwan22Cities, id: \.self) { cityName in
                         let record = lookup[cityName]
                         let isVisited = record != nil
+                        let displayCity = L10n.tr(cityName, lang: lang)
                         Button {
                             if let record {
                                 MistTheme.Haptics.lightTap()
@@ -292,14 +296,14 @@ public struct FootprintPassportView: View {
                                 Circle()
                                     .fill(isVisited ? palette.secondaryAccent : palette.mistVeil)
                                     .frame(width: 6, height: 6)
-                                Text(cityName)
+                                Text(displayCity)
                                     .font(MistType.caption.weight(isVisited ? .semibold : .regular))
                                     .foregroundStyle(isVisited ? palette.primaryText : palette.mutedText)
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.8)
                                 Spacer(minLength: 0)
                                 if let record {
-                                    Text("\(record.visitDays)天")
+                                    Text(L10n.fmt("%d天", lang: lang, record.visitDays))
                                         .font(MistType.caption.monospacedDigit())
                                         .foregroundStyle(palette.accent)
                                 }
@@ -317,7 +321,7 @@ public struct FootprintPassportView: View {
                         }
                         .buttonStyle(.plain)
                         .disabled(!isVisited)
-                        .accessibilityLabel(isVisited ? "\(cityName)，已造訪 \(record?.visitDays ?? 1) 天" : "\(cityName)，尚未踏足")
+                        .accessibilityLabel(isVisited ? L10n.fmt("%@，已造訪 %d 天", lang: lang, displayCity, record?.visitDays ?? 1) : L10n.fmt("%@，尚未踏足", lang: lang, displayCity))
                     }
                 }
             }
@@ -334,11 +338,11 @@ public struct FootprintPassportView: View {
 
         return VStack(alignment: .leading, spacing: Space.m) {
             HStack {
-                Text("城市足跡清單")
+                Text(L10n.tr("城市足跡清單", lang: lang))
                     .font(MistType.title)
                     .foregroundStyle(palette.primaryText)
                 Spacer()
-                Text("\(progress.visitedCityCount) 座城市")
+                Text(L10n.fmt("%d 座城市", lang: lang, progress.visitedCityCount))
                     .font(MistType.metricCompact)
                     .foregroundStyle(palette.accent)
             }
@@ -346,8 +350,8 @@ public struct FootprintPassportView: View {
             if groups.isEmpty {
                 emptyPassportCard(
                     icon: "building.2",
-                    title: "尚未辨識造訪城市",
-                    message: "保持「設定 → 城市反查定位」開啟，走入新區域時系統會在背景限流反查並歸納每一座您到訪的城市。"
+                    title: L10n.tr("尚未辨識造訪城市", lang: lang),
+                    message: L10n.tr("保持「設定 → 城市反查定位」開啟，走入新區域時系統會在背景限流反查並歸納每一座您到訪的城市。", lang: lang)
                 )
             } else {
                 VStack(spacing: Space.m) {
@@ -358,13 +362,15 @@ public struct FootprintPassportView: View {
                                     .font(MistType.headline)
                                     .foregroundStyle(palette.primaryText)
                                 Spacer()
-                                Text("\(group.cities.count) 座城市")
+                                Text(L10n.fmt("%d 座城市", lang: lang, group.cities.count))
                                     .font(MistType.caption)
                                     .foregroundStyle(palette.accent)
                             }
                             .padding(.vertical, Space.m)
 
                             ForEach(Array(group.cities.enumerated()), id: \.element.id) { idx, city in
+                                let dateStr = shortDateText(city.firstVisitedAt)
+                                let displayCityName = city.countryCode.uppercased() == "TW" ? L10n.tr(city.name, lang: lang) : city.name
                                 Divider().overlay(palette.subtleBorder)
                                 Button {
                                     MistTheme.Haptics.lightTap()
@@ -372,15 +378,15 @@ public struct FootprintPassportView: View {
                                 } label: {
                                     HStack(spacing: Space.m) {
                                         VStack(alignment: .leading, spacing: 2) {
-                                            Text(city.name)
+                                            Text(displayCityName)
                                                 .font(MistType.body.weight(.medium))
                                                 .foregroundStyle(palette.primaryText)
-                                            Text("首訪 \(Self.shortDateFormatter.string(from: city.firstVisitedAt))")
+                                            Text(L10n.fmt("首訪 %@", lang: lang, dateStr))
                                                 .font(MistType.mono)
                                                 .foregroundStyle(palette.mutedText)
                                         }
                                         Spacer()
-                                        Text("\(city.visitDays) 天")
+                                        Text(L10n.fmt("%d 天", lang: lang, city.visitDays))
                                             .font(MistType.metricCompact)
                                             .foregroundStyle(palette.accent)
                                         Image(systemName: "chevron.right")
@@ -391,7 +397,7 @@ public struct FootprintPassportView: View {
                                     .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
-                                .accessibilityLabel("\(group.countryName)\(city.name)，首訪於 \(Self.shortDateFormatter.string(from: city.firstVisitedAt))，累計造訪 \(city.visitDays) 天")
+                                .accessibilityLabel(L10n.fmt("%@ %@，首訪於 %@，累計造訪 %d 天", lang: lang, group.countryName, displayCityName, dateStr, city.visitDays))
                             }
                         }
                         .padding(.horizontal, Space.l)

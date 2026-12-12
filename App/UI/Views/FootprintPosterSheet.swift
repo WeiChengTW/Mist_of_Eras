@@ -7,6 +7,7 @@ import UIKit
 /// 9:16 克制博物館風格足跡海報分享頁（隨目前主題深／淺色即時切換，含世界填色縮圖、關鍵數據、臺灣 22 縣市與朱砂方印，支援 3x ImageRenderer 高清匯出）
 public struct FootprintPosterSheet: View {
     @Environment(\.mistPalette) private var palette
+    @Environment(\.mistLanguage) private var lang
     @Environment(\.dismiss) private var dismiss
 
     let progress: ExplorerProgress
@@ -39,12 +40,12 @@ public struct FootprintPosterSheet: View {
         CoordinateConverter.formatDistance(progress.totalDistanceMeters)
     }
 
-    private static let dateFormatter: DateFormatter = {
+    private func formattedDate(_ date: Date) -> String {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "zh_Hant_TW")
+        f.locale = lang.locale
         f.dateFormat = "yyyy.MM.dd"
-        return f
-    }()
+        return f.string(from: date)
+    }
 
     public var body: some View {
         NavigationStack {
@@ -77,11 +78,11 @@ public struct FootprintPosterSheet: View {
                             if let renderedImage {
                                 ShareLink(
                                     item: Image(uiImage: renderedImage),
-                                    preview: SharePreview("時代迷霧 · 9:16 足跡海報", image: Image(uiImage: renderedImage))
+                                    preview: SharePreview(L10n.tr("時代迷霧 · 9:16 足跡海報", lang: lang), image: Image(uiImage: renderedImage))
                                 ) {
                                     HStack(spacing: Space.s) {
                                         Image(systemName: "square.and.arrow.up.fill")
-                                        Text("透過系統分享 3x 高清足跡海報")
+                                        Text(L10n.tr("透過系統分享 3x 高清足跡海報", lang: lang))
                                             .font(MistType.headline)
                                     }
                                     .foregroundStyle(palette.accentForeground)
@@ -97,7 +98,7 @@ public struct FootprintPosterSheet: View {
                                 } label: {
                                     HStack(spacing: Space.s) {
                                         Image(systemName: "square.and.arrow.up.fill")
-                                        Text("匯出並分享 3x 高清足跡海報")
+                                        Text(L10n.tr("匯出並分享 3x 高清足跡海報", lang: lang))
                                             .font(MistType.headline)
                                     }
                                     .foregroundStyle(palette.accentForeground)
@@ -115,12 +116,12 @@ public struct FootprintPosterSheet: View {
                     .padding(.top, Space.m)
                 }
             }
-            .navigationTitle("典藏足跡海報")
+            .navigationTitle(L10n.tr("典藏足跡海報", lang: lang))
             .navigationBarTitleDisplayMode(.inline)
             .toolbarColorScheme(palette.isDark ? .dark : .light, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("完成") { dismiss() }
+                    Button(L10n.tr("完成", lang: lang)) { dismiss() }
                         .foregroundStyle(palette.accent)
                         .fontWeight(.semibold)
                         .accessibilityIdentifier("poster_done_button")
@@ -129,9 +130,12 @@ public struct FootprintPosterSheet: View {
             .onAppear {
                 renderPoster(presentSheet: false)
             }
+            .onChange(of: lang) { _, _ in
+                renderPoster(presentSheet: false)
+            }
             .sheet(isPresented: $isShowingShareSheet) {
                 if let renderedImage {
-                    PosterActivitySheet(items: [renderedImage, "我的《時代迷霧》歷史探索足跡海報"])
+                    PosterActivitySheet(items: [renderedImage, L10n.tr("我的《時代迷霧》歷史探索足跡海報", lang: lang)])
                 }
             }
         }
@@ -140,20 +144,20 @@ public struct FootprintPosterSheet: View {
     private var posterCanvas: some View {
         VStack(alignment: .leading, spacing: Space.m) {
             HStack {
-                Text("MIST OF ERAS · 時代迷霧")
+                Text(L10n.tr("MIST OF ERAS · 時代迷霧", lang: lang))
                     .font(MistType.mono)
                     .foregroundStyle(palette.accent)
                 Spacer()
-                Text(Self.dateFormatter.string(from: Date()))
+                Text(formattedDate(Date()))
                     .font(MistType.mono)
                     .foregroundStyle(palette.mutedText)
             }
 
             VStack(alignment: .leading, spacing: Space.xs) {
-                Text("歷史探索足跡圖誌")
+                Text(L10n.tr("歷史探索足跡圖誌", lang: lang))
                     .font(MistType.title)
                     .foregroundStyle(palette.primaryText)
-                Text("探索者：\(progress.explorerName)")
+                Text(L10n.fmt("探索者：%@", lang: lang, progress.explorerName))
                     .font(MistType.caption)
                     .foregroundStyle(palette.secondaryText)
             }
@@ -175,14 +179,14 @@ public struct FootprintPosterSheet: View {
             Divider().overlay(palette.subtleBorder)
 
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: Space.m) {
-                posterMetric(label: "撥開面積", value: formattedArea)
-                posterMetric(label: "累計距離", value: formattedDistance)
-                posterMetric(label: "解鎖古蹟", value: "\(progress.unlockedLandmarks.count) / \(totalLandmarksCount)")
-                posterMetric(label: "造訪國家／城市", value: "\(progress.visitedCountryCount) 國 · \(progress.visitedCityCount) 城")
+                posterMetric(label: L10n.tr("撥開面積", lang: lang), value: formattedArea)
+                posterMetric(label: L10n.tr("累計距離", lang: lang), value: formattedDistance)
+                posterMetric(label: L10n.tr("解鎖古蹟", lang: lang), value: "\(progress.unlockedLandmarks.count) / \(totalLandmarksCount)")
+                posterMetric(label: L10n.tr("造訪國家／城市", lang: lang), value: L10n.fmt("%d 國 · %d 城", lang: lang, progress.visitedCountryCount, progress.visitedCityCount))
             }
 
             HStack(spacing: Space.s) {
-                Text("臺灣 22 縣市制霸")
+                Text(L10n.tr("臺灣 22 縣市制霸", lang: lang))
                     .font(MistType.caption)
                     .foregroundStyle(palette.secondaryText)
                 Spacer()
@@ -208,17 +212,17 @@ public struct FootprintPosterSheet: View {
 
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(palette.preset.displayName)
+                    Text(palette.preset.displayName(for: lang))
                         .font(MistType.caption.weight(.semibold))
                         .foregroundStyle(palette.accent)
-                    Text("走出門，撥開地圖上的迷霧")
+                    Text(L10n.tr("走出門，撥開地圖上的迷霧", lang: lang))
                         .font(MistType.caption)
                         .foregroundStyle(palette.mutedText)
                 }
                 Spacer()
                 CinnabarSealView(
-                    titleTop: "時代迷霧",
-                    titleBottom: "足跡圖誌",
+                    titleTop: L10n.tr("時代迷霧", lang: lang),
+                    titleBottom: L10n.tr("足跡圖誌", lang: lang),
                     shape: .square,
                     size: 50,
                     animateDrop: false
@@ -249,6 +253,8 @@ public struct FootprintPosterSheet: View {
         #if canImport(UIKit)
         let exportView = posterCanvas
             .environment(\.mistPalette, palette)
+            .environment(\.mistLanguage, lang)
+            .environment(\.locale, lang.locale)
             .frame(width: 360, height: 640)
             .padding(20)
             .background(palette.backgroundMid)
@@ -257,7 +263,7 @@ public struct FootprintPosterSheet: View {
         renderer.scale = 3.0
         if let uiImage = renderer.uiImage {
             renderedImage = uiImage
-            exportStatusMessage = "已備妥 3x 高清 9:16 典藏海報（1080×1920+）"
+            exportStatusMessage = L10n.tr("已備妥 3x 高清 9:16 典藏海報（1080×1920+）", lang: lang)
             if presentSheet {
                 isShowingShareSheet = true
             }

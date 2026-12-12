@@ -1,8 +1,10 @@
 import SwiftUI
+import MistCore
 
 /// 克制博物館風格典藏獎章（扁平金屬質感、單一強調色、3D 翻轉查看條件、零漸層與零外發光）
 public struct MedalMedallionView: View {
     @Environment(\.mistPalette) private var palette
+    @Environment(\.mistLanguage) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public enum MetallicStyle: String, Sendable {
@@ -18,6 +20,10 @@ public struct MedalMedallionView: View {
             case .gold: return "黃金"
             case .legendary: return "傳奇"
             }
+        }
+
+        public func label(for lang: AppLanguage) -> String {
+            L10n.tr(label, lang: lang)
         }
 
         public func metalTone(isDark: Bool) -> Color {
@@ -85,8 +91,8 @@ public struct MedalMedallionView: View {
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(title)，\(isUnlocked ? "已獲得" : progressText)")
-        .accessibilityHint("點擊翻轉查看獎章詳細條件")
+        .accessibilityLabel("\(title)，\(isUnlocked ? L10n.tr("已獲得", lang: lang) : progressText)")
+        .accessibilityHint(L10n.tr("點擊翻轉查看獎章詳細條件", lang: lang))
     }
 
     private var frontFace: some View {
@@ -120,7 +126,7 @@ public struct MedalMedallionView: View {
             }
 
             VStack(spacing: Space.xs) {
-                Text(style.label)
+                Text(style.label(for: lang))
                     .font(MistType.caption)
                     .foregroundStyle(isUnlocked ? palette.accent : palette.mutedText)
 
@@ -176,7 +182,7 @@ public struct MedalMedallionView: View {
     private var backFace: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             HStack {
-                Text("\(style.label)獎章")
+                Text(L10n.fmt("%@獎章", lang: lang, style.label(for: lang)))
                     .font(MistType.caption)
                     .fontWeight(.semibold)
                     .foregroundStyle(palette.accent)
@@ -204,7 +210,7 @@ public struct MedalMedallionView: View {
                     Circle()
                         .fill(palette.secondaryAccent)
                         .frame(width: 6, height: 6)
-                    Text("獲頒於 \(unlockedDateText)")
+                    Text(L10n.fmt("獲頒於 %@", lang: lang, unlockedDateText))
                         .font(MistType.caption)
                         .foregroundStyle(palette.secondaryText)
                 } else {

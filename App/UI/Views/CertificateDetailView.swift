@@ -7,6 +7,7 @@ import UIKit
 /// 精裝古風歷史遺跡探索獎狀檢視頁（克制博物館背景襯托典藏獎狀，支援 3x ImageRenderer 高清分享匯出）
 public struct CertificateDetailView: View {
     @Environment(\.mistPalette) private var palette
+    @Environment(\.mistLanguage) private var lang
     @Environment(\.dismiss) private var dismiss
 
     let certificate: Certificate
@@ -36,24 +37,27 @@ public struct CertificateDetailView: View {
         return certificate.explorerName
     }
 
-    private static let dateFormatter: DateFormatter = {
+    private func formattedDate(_ date: Date) -> String {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "zh_Hant_TW")
-        f.dateFormat = "yyyy年MM月dd日"
-        return f
-    }()
+        f.locale = lang.locale
+        switch lang.resolved {
+        case .traditionalChinese, .system:
+            f.dateFormat = "yyyy年MM月dd日"
+        case .japanese:
+            f.dateFormat = "yyyy年MM月dd日"
+        case .english:
+            f.dateStyle = .medium
+        }
+        return f.string(from: date)
+    }
 
     private var sealTopAndBottom: (String, String, CinnabarSealView.ShapeKind) {
-        switch certificate.sealStyle {
-        case .cinnabarClassic:
-            return ("時代迷霧", "古蹟認證", .square)
-        case .imperialGold:
-            return ("榮譽典藏", "禦賜金印", .square)
-        case .bronzeCompass:
-            return ("製圖探勘", "羅盤之章", .circular)
-        case .verdantHeritage:
-            return ("史蹟人文", "踏查印信", .circular)
-        }
+        let texts = certificate.sealStyle.sealTexts(for: lang)
+        let shape: CinnabarSealView.ShapeKind =
+            (certificate.sealStyle == .cinnabarClassic || certificate.sealStyle == .imperialGold)
+            ? .square
+            : .circular
+        return (texts.top, texts.bottom, shape)
     }
 
     public var body: some View {
@@ -67,7 +71,7 @@ public struct CertificateDetailView: View {
                             Image(systemName: "seal.fill")
                                 .font(.caption)
                                 .foregroundStyle(palette.sealColor)
-                            Text(certificate.sealStyle.displayName)
+                            Text(certificate.sealStyle.displayName(for: lang))
                                 .font(MistType.caption.weight(.semibold))
                                 .foregroundStyle(palette.accent)
                         }
@@ -99,7 +103,7 @@ public struct CertificateDetailView: View {
                             } label: {
                                 HStack(spacing: Space.s) {
                                     Image(systemName: "square.and.arrow.up.fill")
-                                    Text("匯出並分享高清獎狀圖片")
+                                    Text(L10n.tr("匯出並分享高清獎狀圖片", lang: lang))
                                         .font(MistType.headline)
                                 }
                                 .foregroundStyle(palette.accentForeground)
@@ -120,7 +124,7 @@ public struct CertificateDetailView: View {
                                 } label: {
                                     HStack(spacing: Space.s) {
                                         Image(systemName: "pencil.line")
-                                        Text("修改探索者署名（目前：\(effectiveExplorerName)）")
+                                        Text(L10n.fmt("修改探索者署名（目前：%@）", lang: lang, effectiveExplorerName))
                                             .font(MistType.body.weight(.semibold))
                                             .lineLimit(1)
                                             .minimumScaleFactor(0.85)
@@ -145,12 +149,12 @@ public struct CertificateDetailView: View {
                     }
                 }
             }
-            .navigationTitle("典藏認證獎狀")
+            .navigationTitle(L10n.tr("典藏認證獎狀", lang: lang))
             .navigationBarTitleDisplayMode(.inline)
             .toolbarColorScheme(palette.isDark ? .dark : .light, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("完成") {
+                    Button(L10n.tr("完成", lang: lang)) {
                         dismiss()
                     }
                     .foregroundStyle(palette.accent)
@@ -158,21 +162,22 @@ public struct CertificateDetailView: View {
                     .accessibilityIdentifier("certificate_done_button")
                 }
             }
-            .alert("修改探索者署名", isPresented: $isEditingName) {
-                TextField("請輸入您的探索者名稱", text: $draftName)
-                Button("取消", role: .cancel) {}
-                Button("儲存署名") {
+            .alert(L10n.tr("修改探索者署名", lang: lang), isPresented: $isEditingName) {
+                TextField(L10n.tr("請輸入您的探索者名稱", lang: lang), text: $draftName)
+                Button(L10n.tr("取消", lang: lang), role: .cancel) {}
+                Button(L10n.tr("儲存署名", lang: lang)) {
                     let trimmed = draftName.trimmingCharacters(in: .whitespacesAndNewlines)
                     if !trimmed.isEmpty {
                         onUpdateExplorerName?(trimmed)
                     }
                 }
             } message: {
-                Text("新署名將套用於此獎狀與未來頒發的所有歷史認證證書。")
+                Text(L10n.tr("新署名將套用於此獎狀與未來頒發的所有歷史認證證書。", lang: lang))
             }
             .sheet(isPresented: $isShowingShareSheet) {
                 if let exportedImage {
-                    ShareActivitySheet(items: [exportedImage, "我在《時代迷霧》解鎖了「\(certificate.subjectName)」，獲得編號 \(certificate.certificateNumber) 認證獎狀！"])
+                    let locSubject = certificate.localizedSubjectName(for: lang)
+                    ShareActivitySheet(items: [exportedImage, L10n.fmt("我在《時代迷霧》解鎖了「%@」，獲得編號 %@ 認證獎狀！", lang: lang, locSubject, certificate.certificateNumber)])
                 }
             }
         }
@@ -183,10 +188,10 @@ public struct CertificateDetailView: View {
         return CertificateCanvasView(
             serialNumber: certificate.certificateNumber,
             explorerName: effectiveExplorerName,
-            awardTitle: certificate.title,
-            subjectName: certificate.subjectName,
-            commentary: certificate.historicalCommentary,
-            issuedDateText: Self.dateFormatter.string(from: certificate.issuedAt),
+            awardTitle: certificate.localizedTitle(for: lang),
+            subjectName: certificate.localizedSubjectName(for: lang),
+            commentary: certificate.localizedCommentary(for: lang),
+            issuedDateText: formattedDate(certificate.issuedAt),
             coordinateText: certificate.coordinate.formattedDecimal,
             sealTopText: seal.0,
             sealBottomText: seal.1,
@@ -200,6 +205,8 @@ public struct CertificateDetailView: View {
         #if canImport(UIKit)
         let exportView = certificateCanvas(animateSeal: false)
             .environment(\.mistPalette, palette)
+            .environment(\.mistLanguage, lang)
+            .environment(\.locale, lang.locale)
             .frame(width: 420)
             .padding(20)
             .background(palette.backgroundMid)
@@ -210,7 +217,7 @@ public struct CertificateDetailView: View {
             exportedImage = image
             isShowingShareSheet = true
             withAnimation {
-                exportStatusMessage = "已產生 3x 高清典藏獎狀圖檔"
+                exportStatusMessage = L10n.tr("已產生 3x 高清典藏獎狀圖檔", lang: lang)
             }
         }
         #endif

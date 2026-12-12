@@ -30,6 +30,8 @@ private struct ThemeRootContainer: View {
     var body: some View {
         MainTabView(viewModel: viewModel)
             .environment(\.mistPalette, activePalette)
+            .environment(\.mistLanguage, viewModel.resolvedLanguage)
+            .environment(\.locale, viewModel.resolvedLanguage.locale)
             .preferredColorScheme(viewModel.appearanceMode.colorScheme)
             .tint(activePalette.accent)
             .onChange(of: scenePhase) { _, newPhase in

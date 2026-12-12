@@ -36,9 +36,14 @@ public struct RecapExhibitionView: View {
             case .shareCard: return "第十一展廳 · 典藏紀念海報"
             }
         }
+
+        public func hallTitle(for lang: AppLanguage) -> String {
+            L10n.tr(hallTitle, lang: lang)
+        }
     }
 
     @Environment(\.mistPalette) private var palette
+    @Environment(\.mistLanguage) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dismiss) private var dismiss
 
@@ -52,12 +57,12 @@ public struct RecapExhibitionView: View {
     @State private var shareImage: UIImage?
     @State private var isShowingShareSheet: Bool = false
 
-    private static let dateFormatter: DateFormatter = {
+    private func formattedDate(_ date: Date) -> String {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "zh_Hant_TW")
+        f.locale = lang.locale
         f.dateFormat = "yyyy/MM/dd"
-        return f
-    }()
+        return f.string(from: date)
+    }
 
     public init(
         summary: RecapSummary,
@@ -124,14 +129,14 @@ public struct RecapExhibitionView: View {
                             .contentShape(Rectangle())
                             .frame(width: proxy.size.width * 0.30)
                             .onTapGesture { stepBackward() }
-                            .accessibilityLabel("上一展廳")
+                            .accessibilityLabel(L10n.tr("上一展廳", lang: lang))
                             .accessibilityAddTraits(.isButton)
 
                         Color.clear
                             .contentShape(Rectangle())
                             .frame(width: proxy.size.width * 0.70)
                             .onTapGesture { stepForward() }
-                            .accessibilityLabel("下一展廳")
+                            .accessibilityLabel(L10n.tr("下一展廳", lang: lang))
                             .accessibilityAddTraits(.isButton)
                     }
                     .onLongPressGesture(minimumDuration: 0.25, pressing: { pressing in
@@ -158,7 +163,7 @@ public struct RecapExhibitionView: View {
         }
         .sheet(isPresented: $isShowingShareSheet) {
             if let shareImage {
-                RecapShareSheet(items: [shareImage, "《時代迷霧》\(summary.periodLabel) — \(explorerName)"])
+                RecapShareSheet(items: [shareImage, L10n.fmt("《時代迷霧》%@ — %@", lang: lang, summary.localizedPeriodLabel(for: lang), explorerName)])
             }
         }
         .accessibilityIdentifier("recap_exhibition_view")
@@ -179,12 +184,12 @@ public struct RecapExhibitionView: View {
             .padding(.top, Space.s)
 
             HStack {
-                Text(currentGallery.hallTitle)
+                Text(currentGallery.hallTitle(for: lang))
                     .font(MistType.caption.weight(.semibold))
                     .foregroundStyle(palette.accent)
 
                 if isHoldingPause {
-                    Text("· 已暫停")
+                    Text(L10n.tr("· 已暫停", lang: lang))
                         .font(MistType.caption)
                         .foregroundStyle(palette.mutedText)
                 }
@@ -194,7 +199,7 @@ public struct RecapExhibitionView: View {
                 Text("\(currentIndex + 1) / \(galleries.count)")
                     .font(MistType.mono)
                     .foregroundStyle(palette.mutedText)
-                    .accessibilityLabel("第 \(currentIndex + 1) 展廳，共 \(galleries.count) 廳")
+                    .accessibilityLabel(L10n.fmt("第 %d 展廳，共 %d 廳", lang: lang, currentIndex + 1, galleries.count))
 
                 Button {
                     MistTheme.Haptics.lightTap()
@@ -205,7 +210,7 @@ public struct RecapExhibitionView: View {
                         .foregroundStyle(palette.secondaryText)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("關閉特展")
+                .accessibilityLabel(L10n.tr("關閉特展", lang: lang))
                 .accessibilityIdentifier("recap_close_button")
             }
             .padding(.horizontal, Space.l)
@@ -219,7 +224,7 @@ public struct RecapExhibitionView: View {
             } label: {
                 HStack(spacing: Space.xs) {
                     Image(systemName: "chevron.left")
-                    Text("上一廳")
+                    Text(L10n.tr("上一廳", lang: lang))
                 }
                 .font(MistType.caption.weight(.semibold))
                 .foregroundStyle(currentIndex > 0 ? palette.primaryText : palette.mutedText)
@@ -239,7 +244,7 @@ public struct RecapExhibitionView: View {
                     stepForward()
                 } label: {
                     HStack(spacing: Space.xs) {
-                        Text("下一廳")
+                        Text(L10n.tr("下一廳", lang: lang))
                         Image(systemName: "chevron.right")
                     }
                     .font(MistType.caption.weight(.semibold))
@@ -255,7 +260,7 @@ public struct RecapExhibitionView: View {
                     MistTheme.Haptics.lightTap()
                     dismiss()
                 } label: {
-                    Text("完成觀展")
+                    Text(L10n.tr("完成觀展", lang: lang))
                         .font(MistType.caption.weight(.semibold))
                         .foregroundStyle(palette.accentForeground)
                         .padding(.horizontal, Space.l)
@@ -325,23 +330,23 @@ public struct RecapExhibitionView: View {
             Spacer(minLength: Space.xl)
 
             CinnabarSealView(
-                titleTop: "時代迷霧",
-                titleBottom: "年度特展",
+                titleTop: L10n.tr("時代迷霧", lang: lang),
+                titleBottom: L10n.tr("年度特展", lang: lang),
                 shape: .square,
                 size: 72,
                 animateDrop: !reduceMotion
             )
 
             VStack(alignment: .leading, spacing: Space.m) {
-                Text(summary.periodLabel)
+                Text(summary.localizedPeriodLabel(for: lang))
                     .font(MistType.display)
                     .foregroundStyle(palette.primaryText)
 
-                Text("\(Self.dateFormatter.string(from: summary.interval.start)) — \(Self.dateFormatter.string(from: summary.interval.end))")
+                Text("\(formattedDate(summary.interval.start)) — \(formattedDate(summary.interval.end))")
                     .font(MistType.mono)
                     .foregroundStyle(palette.accent)
 
-                Text("策展探索者：\(explorerName)")
+                Text(L10n.fmt("策展探索者：%@", lang: lang, explorerName))
                     .font(MistType.headline)
                     .foregroundStyle(palette.secondaryText)
             }
@@ -349,12 +354,12 @@ public struct RecapExhibitionView: View {
             Divider().overlay(palette.subtleBorder)
 
             VStack(alignment: .leading, spacing: Space.s) {
-                Text("本期共完成 \(summary.journeyCount) 趟真實步行與探索旅程，將所有撥開的迷霧、踏足的國度與解鎖的史蹟，整理為屬於你的專屬展覽。")
+                Text(L10n.fmt("本期共完成 %d 趟真實步行與探索旅程，將所有撥開的迷霧、踏足的國度與解鎖的史蹟，整理為屬於你的專屬展覽。", lang: lang, summary.journeyCount))
                     .font(MistType.body)
                     .foregroundStyle(palette.secondaryText)
                     .lineSpacing(6)
 
-                Text("輕點右側進入下一展廳 · 長按畫面可暫停")
+                Text(L10n.tr("輕點右側進入下一展廳 · 長按畫面可暫停", lang: lang))
                     .font(MistType.caption)
                     .foregroundStyle(palette.mutedText)
             }
@@ -370,36 +375,36 @@ public struct RecapExhibitionView: View {
 
         return VStack(alignment: .leading, spacing: Space.xl) {
             VStack(alignment: .leading, spacing: Space.xs) {
-                Text("雙腳丈量的大地")
+                Text(L10n.tr("雙腳丈量的大地", lang: lang))
                     .font(MistType.display)
                     .foregroundStyle(palette.primaryText)
-                Text("每一公尺都是真實走出的痕跡")
+                Text(L10n.tr("每一公尺都是真實走出的痕跡", lang: lang))
                     .font(MistType.body)
                     .foregroundStyle(palette.secondaryText)
             }
 
             VStack(alignment: .leading, spacing: Space.m) {
-                Text("累積探索距離")
+                Text(L10n.tr("累積探索距離", lang: lang))
                     .font(MistType.caption)
                     .foregroundStyle(palette.mutedText)
-                Text(String(format: "%.1f 公里", km))
+                Text(L10n.fmt("%.1f 公里", lang: lang, km))
                     .font(MistType.display)
                     .foregroundStyle(palette.accent)
-                    .accessibilityLabel(String(format: "累積探索距離 %.1f 公里", km))
-                Text(summary.distanceComparisonText)
+                    .accessibilityLabel(L10n.fmt("累積探索距離 %.1f 公里", lang: lang, km))
+                Text(summary.localizedDistanceComparison(for: lang))
                     .font(MistType.body)
                     .foregroundStyle(palette.primaryText)
 
                 Divider().overlay(palette.subtleBorder)
 
-                Text("累積海拔爬升")
+                Text(L10n.tr("累積海拔爬升", lang: lang))
                     .font(MistType.caption)
                     .foregroundStyle(palette.mutedText)
-                Text("+\(Int(summary.totalElevationGainMeters.rounded())) 公尺")
+                Text(L10n.fmt("+%d 公尺", lang: lang, Int(summary.totalElevationGainMeters.rounded())))
                     .font(MistType.metric)
                     .foregroundStyle(palette.primaryText)
-                    .accessibilityLabel("累積海拔爬升 \(Int(summary.totalElevationGainMeters.rounded())) 公尺")
-                Text(summary.elevationComparisonText)
+                    .accessibilityLabel(L10n.fmt("累積海拔爬升 %d 公尺", lang: lang, Int(summary.totalElevationGainMeters.rounded())))
+                Text(summary.localizedElevationComparison(for: lang))
                     .font(MistType.body)
                     .foregroundStyle(palette.secondaryText)
 
@@ -407,28 +412,28 @@ public struct RecapExhibitionView: View {
 
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("真實旅程")
+                        Text(L10n.tr("真實旅程", lang: lang))
                             .font(MistType.caption)
                             .foregroundStyle(palette.mutedText)
-                        Text("\(summary.journeyCount) 趟")
+                        Text(L10n.fmt("%d 趟", lang: lang, summary.journeyCount))
                             .font(MistType.metricCompact)
                             .foregroundStyle(palette.primaryText)
                     }
                     .accessibilityElement(children: .combine)
-                    .accessibilityLabel("共完成 \(summary.journeyCount) 趟真實旅程")
+                    .accessibilityLabel(L10n.fmt("共完成 %d 趟真實旅程", lang: lang, summary.journeyCount))
 
                     Spacer()
 
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text("活躍步行時數")
+                        Text(L10n.tr("活躍步行時數", lang: lang))
                             .font(MistType.caption)
                             .foregroundStyle(palette.mutedText)
-                        Text(String(format: "%.1f 小時", hours))
+                        Text(L10n.fmt("%.1f 小時", lang: lang, hours))
                             .font(MistType.metricCompact)
                             .foregroundStyle(palette.accent)
                     }
                     .accessibilityElement(children: .combine)
-                    .accessibilityLabel(String(format: "活躍步行時數 %.1f 小時", hours))
+                    .accessibilityLabel(L10n.fmt("活躍步行時數 %.1f 小時", lang: lang, hours))
                 }
             }
             .padding(Space.l)
@@ -450,14 +455,14 @@ public struct RecapExhibitionView: View {
         }()
 
         return VStack(alignment: .leading, spacing: Space.l) {
-            Text("點亮的歷史版圖")
+            Text(L10n.tr("點亮的歷史版圖", lang: lang))
                 .font(MistType.display)
                 .foregroundStyle(palette.primaryText)
 
             VStack(alignment: .leading, spacing: Space.m) {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("本期新撥開面積")
+                        Text(L10n.tr("本期新撥開面積", lang: lang))
                             .font(MistType.caption)
                             .foregroundStyle(palette.mutedText)
                         Text(areaText)
@@ -466,16 +471,16 @@ public struct RecapExhibitionView: View {
                     }
                     Spacer()
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text("新點亮迷霧格")
+                        Text(L10n.tr("新點亮迷霧格", lang: lang))
                             .font(MistType.caption)
                             .foregroundStyle(palette.mutedText)
-                        Text("\(summary.newlyClearedCellCount) 格")
+                        Text(L10n.fmt("%d 格", lang: lang, summary.newlyClearedCellCount))
                             .font(MistType.metric)
                             .foregroundStyle(palette.primaryText)
                     }
                 }
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel("本期新撥開面積 \(areaText)，共新點亮 \(summary.newlyClearedCellCount) 個迷霧格")
+                .accessibilityLabel(L10n.fmt("本期新撥開面積 %@，共新點亮 %d 個迷霧格", lang: lang, areaText, summary.newlyClearedCellCount))
 
                 PeriodLitConstellationCanvas(cells: cells, dotColor: palette.accent, gridColor: palette.subtleBorder)
                     .frame(height: 220)
@@ -484,7 +489,7 @@ public struct RecapExhibitionView: View {
                         RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
                             .strokeBorder(palette.subtleBorder, lineWidth: 0.5)
                     )
-                    .accessibilityLabel("本期探索格點星圖，呈現 \(cells.count) 個新點亮位置分佈")
+                    .accessibilityLabel(L10n.fmt("本期探索格點星圖，呈現 %d 個新點亮位置分佈", lang: lang, cells.count))
             }
             .padding(Space.l)
             .background(flatCard)
@@ -494,33 +499,34 @@ public struct RecapExhibitionView: View {
     // 4. New Countries & Cities
     private var newPlacesGallery: some View {
         VStack(alignment: .leading, spacing: Space.l) {
-            Text("本期新足跡")
+            Text(L10n.tr("本期新足跡", lang: lang))
                 .font(MistType.display)
                 .foregroundStyle(palette.primaryText)
 
-            Text("新增 \(summary.newCountries.count) 個國家、\(summary.newCities.count) 座城市")
+            Text(L10n.fmt("新增 %d 個國家、%d 座城市", lang: lang, summary.newCountries.count, summary.newCities.count))
                 .font(MistType.title)
                 .foregroundStyle(palette.accent)
-                .accessibilityLabel("本期新足跡，新增 \(summary.newCountries.count) 個國家與 \(summary.newCities.count) 座城市")
+                .accessibilityLabel(L10n.fmt("本期新足跡，新增 %d 個國家與 %d 座城市", lang: lang, summary.newCountries.count, summary.newCities.count))
 
             VStack(alignment: .leading, spacing: Space.m) {
                 if !summary.newCountries.isEmpty {
-                    Text("新踏足國家")
+                    Text(L10n.tr("新踏足國家", lang: lang))
                         .font(MistType.caption.weight(.semibold))
                         .foregroundStyle(palette.mutedText)
 
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: Space.m) {
                             ForEach(summary.newCountries) { country in
+                                let locCountry = CountryResolver.localizedCountryName(for: country.countryCode, language: lang)
                                 VStack(spacing: Space.xs) {
                                     CinnabarSealView(
-                                        titleTop: String(country.name.prefix(4)),
+                                        titleTop: String(locCountry.prefix(4)),
                                         titleBottom: country.countryCode,
                                         shape: .square,
                                         size: 52,
                                         animateDrop: false
                                     )
-                                    Text(country.name)
+                                    Text(locCountry)
                                         .font(MistType.caption.weight(.semibold))
                                         .foregroundStyle(palette.primaryText)
                                 }
@@ -534,21 +540,22 @@ public struct RecapExhibitionView: View {
                 }
 
                 if !summary.newCities.isEmpty {
-                    Text("新辨識城市")
+                    Text(L10n.tr("新辨識城市", lang: lang))
                         .font(MistType.caption.weight(.semibold))
                         .foregroundStyle(palette.mutedText)
 
                     VStack(spacing: 0) {
                         ForEach(Array(summary.newCities.prefix(10).enumerated()), id: \.element.id) { idx, city in
+                            let displayCity = city.countryCode.uppercased() == "TW" ? L10n.tr(city.name, lang: lang) : city.name
                             HStack {
-                                Text(city.name)
+                                Text(displayCity)
                                     .font(MistType.body.weight(.medium))
                                     .foregroundStyle(palette.primaryText)
-                                Text(CountryResolver.localizedCountryName(for: city.countryCode))
+                                Text(CountryResolver.localizedCountryName(for: city.countryCode, language: lang))
                                     .font(MistType.caption)
                                     .foregroundStyle(palette.mutedText)
                                 Spacer()
-                                Text("\(city.visitDays) 天")
+                                Text(L10n.fmt("%d 天", lang: lang, city.visitDays))
                                     .font(MistType.metricCompact)
                                     .foregroundStyle(palette.accent)
                             }
@@ -570,7 +577,7 @@ public struct RecapExhibitionView: View {
     private var eraCorridorGallery: some View {
         let maxCount = max(1, summary.eraDistribution.map(\.visitedCount).max() ?? 1)
         return VStack(alignment: .leading, spacing: Space.l) {
-            Text("穿梭時代長廊")
+            Text(L10n.tr("穿梭時代長廊", lang: lang))
                 .font(MistType.display)
                 .foregroundStyle(palette.primaryText)
 
@@ -579,11 +586,11 @@ public struct RecapExhibitionView: View {
                     let fraction = Double(item.visitedCount) / Double(maxCount)
                     VStack(alignment: .leading, spacing: Space.xs) {
                         HStack {
-                            Text(item.era.displayName)
+                            Text(item.era.displayName(for: lang))
                                 .font(MistType.headline)
                                 .foregroundStyle(palette.primaryText)
                             Spacer()
-                            Text("\(item.visitedCount) 座")
+                            Text(L10n.fmt("%d 座", lang: lang, item.visitedCount))
                                 .font(MistType.metricCompact)
                                 .foregroundStyle(palette.accent)
                         }
@@ -599,7 +606,7 @@ public struct RecapExhibitionView: View {
                         .frame(height: 6)
                     }
                     .accessibilityElement(children: .combine)
-                    .accessibilityLabel("\(item.era.displayName)，本期造訪 \(item.visitedCount) 座古蹟")
+                    .accessibilityLabel(L10n.fmt("%@，本期造訪 %d 座古蹟", lang: lang, item.era.displayName(for: lang), item.visitedCount))
                 }
             }
             .padding(Space.l)
@@ -612,17 +619,17 @@ public struct RecapExhibitionView: View {
         VStack(alignment: .leading, spacing: Space.l) {
             HStack {
                 VStack(alignment: .leading, spacing: Space.xs) {
-                    Text("古蹟典藏錄")
+                    Text(L10n.tr("古蹟典藏錄", lang: lang))
                         .font(MistType.display)
                         .foregroundStyle(palette.primaryText)
-                    Text("本期共親臨解鎖 \(summary.unlockedLandmarks.count) 座歷史古蹟")
+                    Text(L10n.fmt("本期共親臨解鎖 %d 座歷史古蹟", lang: lang, summary.unlockedLandmarks.count))
                         .font(MistType.body)
                         .foregroundStyle(palette.secondaryText)
                 }
                 Spacer()
                 CinnabarSealView(
-                    titleTop: "史蹟",
-                    titleBottom: "典藏印",
+                    titleTop: L10n.tr("史蹟", lang: lang),
+                    titleBottom: L10n.tr("典藏印", lang: lang),
                     shape: .circular,
                     size: 58,
                     animateDrop: !reduceMotion
@@ -636,15 +643,15 @@ public struct RecapExhibitionView: View {
                             .fill(palette.secondaryAccent)
                             .frame(width: 6, height: 6)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(landmark.name)
+                            Text(landmark.localizedName(for: lang))
                                 .font(MistType.headline)
                                 .foregroundStyle(palette.primaryText)
-                            Text("\(landmark.era.shortTitle) · \(landmark.city.isEmpty ? landmark.region : landmark.city)")
+                            Text("\(landmark.era.shortTitle(for: lang)) · \(landmark.city.isEmpty ? landmark.localizedCountry(for: lang) : L10n.tr(landmark.city, lang: lang))")
                                 .font(MistType.caption)
                                 .foregroundStyle(palette.mutedText)
                         }
                         Spacer()
-                        Text(landmark.yearBuilt)
+                        Text(landmark.localizedYearBuilt(for: lang))
                             .font(MistType.editorialNumber)
                             .foregroundStyle(palette.accent)
                     }
@@ -662,25 +669,25 @@ public struct RecapExhibitionView: View {
 
     // 7. Exploration Rhythm (7×4 Weekday × Time-of-Day Heatmap)
     private var rhythmGallery: some View {
-        let weekdays = ["日", "一", "二", "三", "四", "五", "六"]
+        let weekdays = ["週日", "週一", "週二", "週三", "週四", "週五", "週六"]
         let slots = ["深夜", "清晨", "午後", "夜晚"]
         let maxCell = max(1, summary.weekdayTimeMatrix.flatMap { $0 }.max() ?? 1)
 
         return VStack(alignment: .leading, spacing: Space.l) {
-            Text("你的探索節奏")
+            Text(L10n.tr("你的探索節奏", lang: lang))
                 .font(MistType.display)
                 .foregroundStyle(palette.primaryText)
 
-            Text(summary.peakSlotDescription)
+            Text(summary.localizedPeakSlotDescription(for: lang))
                 .font(MistType.headline)
                 .foregroundStyle(palette.accent)
 
             VStack(spacing: Space.s) {
                 HStack(spacing: Space.xs) {
                     Text("")
-                        .frame(width: 28)
+                        .frame(width: 34)
                     ForEach(slots, id: \.self) { slot in
-                        Text(slot)
+                        Text(L10n.tr(slot, lang: lang))
                             .font(MistType.caption)
                             .foregroundStyle(palette.mutedText)
                             .frame(maxWidth: .infinity)
@@ -689,10 +696,12 @@ public struct RecapExhibitionView: View {
 
                 ForEach(0..<7, id: \.self) { day in
                     HStack(spacing: Space.xs) {
-                        Text("週\(weekdays[day])")
+                        Text(L10n.tr(weekdays[day], lang: lang))
                             .font(MistType.caption)
                             .foregroundStyle(palette.secondaryText)
-                            .frame(width: 28, alignment: .leading)
+                            .frame(width: 34, alignment: .leading)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
 
                         ForEach(0..<4, id: \.self) { slot in
                             let count = (day < summary.weekdayTimeMatrix.count && slot < summary.weekdayTimeMatrix[day].count)
@@ -707,7 +716,7 @@ public struct RecapExhibitionView: View {
                                         .font(MistType.caption.monospacedDigit())
                                         .foregroundStyle(intensity > 0.55 ? palette.accentForeground : palette.primaryText)
                                 )
-                                .accessibilityLabel("星期\(weekdays[day])\(slots[slot])，\(count) 趟")
+                                .accessibilityLabel(L10n.fmt("%@ %@，%d 趟", lang: lang, L10n.tr(weekdays[day], lang: lang), L10n.tr(slots[slot], lang: lang), count))
                         }
                     }
                 }
@@ -720,32 +729,32 @@ public struct RecapExhibitionView: View {
     // 8. Honors (Medals & Certificates)
     private var honorsGallery: some View {
         VStack(alignment: .leading, spacing: Space.l) {
-            Text("榮譽與認證")
+            Text(L10n.tr("榮譽與認證", lang: lang))
                 .font(MistType.display)
                 .foregroundStyle(palette.primaryText)
 
             VStack(alignment: .leading, spacing: Space.m) {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("獲頒榮譽獎章")
+                        Text(L10n.tr("獲頒榮譽獎章", lang: lang))
                             .font(MistType.caption)
                             .foregroundStyle(palette.mutedText)
-                        Text("\(summary.earnedMedals.count) 枚")
+                        Text(L10n.fmt("%d 枚", lang: lang, summary.earnedMedals.count))
                             .font(MistType.metric)
                             .foregroundStyle(palette.accent)
                     }
                     Spacer()
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text("認證獎狀")
+                        Text(L10n.tr("認證獎狀", lang: lang))
                             .font(MistType.caption)
                             .foregroundStyle(palette.mutedText)
-                        Text("\(summary.issuedCertificates.count) 張")
+                        Text(L10n.fmt("%d 張", lang: lang, summary.issuedCertificates.count))
                             .font(MistType.metric)
                             .foregroundStyle(palette.primaryText)
                     }
                 }
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel("本期獲頒 \(summary.earnedMedals.count) 枚榮譽獎章與 \(summary.issuedCertificates.count) 張認證獎狀")
+                .accessibilityLabel(L10n.fmt("本期獲頒 %d 枚榮譽獎章與 %d 張認證獎狀", lang: lang, summary.earnedMedals.count, summary.issuedCertificates.count))
 
                 if !summary.earnedMedals.isEmpty {
                     Divider().overlay(palette.subtleBorder)
@@ -756,10 +765,10 @@ public struct RecapExhibitionView: View {
                                 .foregroundStyle(palette.accent)
                                 .frame(width: 28)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(medal.title)
+                                Text(medal.localizedTitle(for: lang))
                                     .font(MistType.headline)
                                     .foregroundStyle(palette.primaryText)
-                                Text(medal.tier.displayName)
+                                Text(medal.tier.displayName(for: lang))
                                     .font(MistType.caption)
                                     .foregroundStyle(palette.mutedText)
                             }
@@ -776,30 +785,30 @@ public struct RecapExhibitionView: View {
     // 9. Travel Journal Excerpts
     private var notesGallery: some View {
         VStack(alignment: .leading, spacing: Space.l) {
-            Text("行旅手札摘句")
+            Text(L10n.tr("行旅手札摘句", lang: lang))
                 .font(MistType.display)
                 .foregroundStyle(palette.primaryText)
 
             VStack(spacing: Space.m) {
                 ForEach(summary.featuredNotes.prefix(3)) { note in
-                    let landmarkName = landmarksCatalog.first(where: { $0.id == note.landmarkID })?.name ?? "歷史古蹟"
+                    let landmarkName = landmarksCatalog.first(where: { $0.id == note.landmarkID })?.localizedName(for: lang) ?? L10n.tr("歷史古蹟", lang: lang)
                     VStack(alignment: .leading, spacing: Space.s) {
                         HStack {
                             Text(landmarkName)
                                 .font(MistType.headline)
                                 .foregroundStyle(palette.accent)
                             Spacer()
-                            Text(note.mood)
+                            Text(L10n.tr(note.mood, lang: lang))
                                 .font(MistType.caption)
                                 .foregroundStyle(palette.mutedText)
                         }
 
-                        Text("「\(note.content)」")
+                        Text(L10n.fmt("「%@」", lang: lang, note.content))
                             .font(MistType.body)
                             .foregroundStyle(palette.primaryText)
                             .lineSpacing(5)
 
-                        Text(Self.dateFormatter.string(from: note.updatedAt))
+                        Text(formattedDate(note.updatedAt))
                             .font(MistType.mono)
                             .foregroundStyle(palette.mutedText)
                     }
@@ -814,7 +823,7 @@ public struct RecapExhibitionView: View {
     // 10. Next Exhibition Preview
     private var nextExhibitionGallery: some View {
         VStack(alignment: .leading, spacing: Space.l) {
-            Text("下一檔展覽預告")
+            Text(L10n.tr("下一檔展覽預告", lang: lang))
                 .font(MistType.display)
                 .foregroundStyle(palette.primaryText)
 
@@ -823,14 +832,14 @@ public struct RecapExhibitionView: View {
                     .font(MistType.display)
                     .foregroundStyle(palette.accent)
 
-                Text(summary.nextExhibitionPreview)
+                Text(summary.localizedNextExhibitionPreview(for: lang, progress: progress, landmarks: landmarksCatalog))
                     .font(MistType.title)
                     .foregroundStyle(palette.primaryText)
                     .lineSpacing(5)
 
                 Divider().overlay(palette.subtleBorder)
 
-                Text("繼續走出門撥開未知的迷霧，每一趟真實步行都將自動納入下一期特展館藏。")
+                Text(L10n.tr("繼續走出門撥開未知的迷霧，每一趟真實步行都將自動納入下一期特展館藏。", lang: lang))
                     .font(MistType.body)
                     .foregroundStyle(palette.secondaryText)
             }
@@ -852,7 +861,7 @@ public struct RecapExhibitionView: View {
             } label: {
                 HStack(spacing: Space.s) {
                     Image(systemName: "square.and.arrow.up.fill")
-                    Text("匯出 9:16 高清特展紀念海報")
+                    Text(L10n.tr("匯出 9:16 高清特展紀念海報", lang: lang))
                         .font(MistType.headline)
                 }
                 .foregroundStyle(palette.accentForeground)
@@ -874,26 +883,26 @@ public struct RecapExhibitionView: View {
                     .font(MistType.mono)
                     .foregroundStyle(palette.accent)
                 Spacer()
-                Text(Self.dateFormatter.string(from: summary.interval.end))
+                Text(formattedDate(summary.interval.end))
                     .font(MistType.mono)
                     .foregroundStyle(palette.mutedText)
             }
 
-            Text(summary.periodLabel)
+            Text(summary.localizedPeriodLabel(for: lang))
                 .font(MistType.title)
                 .foregroundStyle(palette.primaryText)
 
-            Text("探索者：\(explorerName)")
+            Text(L10n.fmt("探索者：%@", lang: lang, explorerName))
                 .font(MistType.caption)
                 .foregroundStyle(palette.secondaryText)
 
             Divider().overlay(palette.subtleBorder)
 
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: Space.m) {
-                posterStat(label: "總距離", value: String(format: "%.1f km", km))
-                posterStat(label: "總爬升", value: "+\(Int(summary.totalElevationGainMeters.rounded())) m")
-                posterStat(label: "新國家／城市", value: "\(summary.newCountries.count) 國 \(summary.newCities.count) 城")
-                posterStat(label: "解鎖古蹟", value: "\(summary.unlockedLandmarks.count) 座")
+                posterStat(label: L10n.tr("總距離", lang: lang), value: String(format: "%.1f km", km))
+                posterStat(label: L10n.tr("總爬升", lang: lang), value: "+\(Int(summary.totalElevationGainMeters.rounded())) m")
+                posterStat(label: L10n.tr("新國家／城市", lang: lang), value: L10n.fmt("%d 國 %d 城", lang: lang, summary.newCountries.count, summary.newCities.count))
+                posterStat(label: L10n.tr("解鎖古蹟", lang: lang), value: L10n.fmt("%d 座", lang: lang, summary.unlockedLandmarks.count))
             }
 
             Spacer(minLength: Space.s)
@@ -902,18 +911,18 @@ public struct RecapExhibitionView: View {
 
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(summary.distanceComparisonText)
+                    Text(summary.localizedDistanceComparison(for: lang))
                         .font(MistType.caption)
                         .foregroundStyle(palette.secondaryText)
                         .lineLimit(2)
-                    Text("時代迷霧 · 歷史探索特展")
+                    Text(L10n.tr("時代迷霧 · 歷史探索特展", lang: lang))
                         .font(MistType.caption)
                         .foregroundStyle(palette.mutedText)
                 }
                 Spacer()
                 CinnabarSealView(
-                    titleTop: "時代迷霧",
-                    titleBottom: "特展認證",
+                    titleTop: L10n.tr("時代迷霧", lang: lang),
+                    titleBottom: L10n.tr("特展認證", lang: lang),
                     shape: .square,
                     size: 48,
                     animateDrop: false
@@ -953,6 +962,8 @@ public struct RecapExhibitionView: View {
         #if canImport(UIKit)
         let exportView = posterCardContent
             .environment(\.mistPalette, palette)
+            .environment(\.mistLanguage, lang)
+            .environment(\.locale, lang.locale)
             .frame(width: 360, height: 640)
             .padding(20)
             .background(palette.backgroundMid)

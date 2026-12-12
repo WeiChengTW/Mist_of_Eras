@@ -249,6 +249,10 @@ public enum CoordinateConverter {
             case .alwaysGCJ02: return "強制 GCJ-02 校正"
             }
         }
+
+        public func displayName(for lang: AppLanguage) -> String {
+            L10n.tr(displayName, lang: lang)
+        }
     }
 
     private static let gcjSemiMajorAxis: Double = 6_378_245.0

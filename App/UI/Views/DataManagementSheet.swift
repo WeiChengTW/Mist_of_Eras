@@ -9,6 +9,7 @@ import UIKit
 public struct DataManagementSheet: View {
     @ObservedObject var viewModel: AppViewModel
     @Environment(\.mistPalette) private var palette
+    @Environment(\.mistLanguage) private var lang
     @Environment(\.dismiss) private var dismiss
 
     @State private var isImportingTrackFile: Bool = false
@@ -31,6 +32,7 @@ public struct DataManagementSheet: View {
                 ScrollView {
                     VStack(spacing: Space.xl) {
                         appearanceAndThemeEntryCard
+                        languageSection
                         geofencingSection
                         cityGeocodingPrivacySection
                         audioGuideSection
@@ -67,12 +69,12 @@ public struct DataManagementSheet: View {
                     .padding(.bottom, Space.xl)
                 }
             }
-            .navigationTitle("設定與資料管理")
+            .navigationTitle(L10n.tr("設定與資料管理", lang: lang))
             .navigationBarTitleDisplayMode(.inline)
             .toolbarColorScheme(palette.isDark ? .dark : .light, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("完成") { dismiss() }
+                    Button(L10n.tr("完成", lang: lang)) { dismiss() }
                         .foregroundStyle(palette.accent)
                         .fontWeight(.semibold)
                         .accessibilityIdentifier("data_mgmt_done_button")
@@ -104,7 +106,7 @@ public struct DataManagementSheet: View {
 
     private var appearanceAndThemeEntryCard: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            sectionTitle("外觀與主題配色", icon: "paintpalette.fill")
+            sectionTitle(L10n.tr("外觀與主題配色", lang: lang), icon: "paintpalette.fill")
 
             VStack(spacing: Space.m) {
                 HStack(spacing: Space.xs) {
@@ -117,7 +119,7 @@ public struct DataManagementSheet: View {
                             HStack(spacing: Space.xs) {
                                 Image(systemName: mode.symbolName)
                                     .font(.caption.weight(.semibold))
-                                Text(mode.displayName)
+                                Text(mode.displayName(for: lang))
                                     .font(MistType.caption.weight(.semibold))
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.85)
@@ -156,10 +158,10 @@ public struct DataManagementSheet: View {
                         }
 
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("目前主題：\(viewModel.themePreset.displayName)")
+                            Text(L10n.fmt("目前主題：%@", lang: lang, viewModel.themePreset.displayName(for: lang)))
                                 .font(MistType.headline)
                                 .foregroundStyle(palette.primaryText)
-                            Text("點此開啟 6 套博物館成套主題工坊")
+                            Text(L10n.tr("點此開啟 6 套博物館成套主題工坊", lang: lang))
                                 .font(MistType.caption)
                                 .foregroundStyle(palette.secondaryText)
                         }
@@ -181,11 +183,67 @@ public struct DataManagementSheet: View {
         }
     }
 
+    // MARK: - Language Selection
+
+    private var languageSection: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            sectionTitle(L10n.tr("語言設定", lang: lang), icon: "globe")
+
+            VStack(alignment: .leading, spacing: Space.m) {
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: Space.xs) {
+                    ForEach(AppLanguage.allCases) { option in
+                        let selected = viewModel.appLanguage == option
+                        Button {
+                            withAnimation(.snappy) {
+                                viewModel.setAppLanguage(option)
+                            }
+                        } label: {
+                            HStack(spacing: Space.xs) {
+                                Text(option.displayName(in: lang))
+                                    .font(MistType.caption.weight(.semibold))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.85)
+                                if selected {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .font(.caption2.weight(.semibold))
+                                }
+                            }
+                            .foregroundStyle(selected ? palette.accentForeground : palette.secondaryText)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .background(
+                                RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                                    .fill(selected ? palette.accent : palette.elevatedSurface)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("settings_language_\(option.rawValue)")
+                    }
+                }
+
+                Divider().overlay(palette.subtleBorder)
+
+                HStack(spacing: Space.s) {
+                    Circle()
+                        .fill(palette.secondaryAccent)
+                        .frame(width: 7, height: 7)
+                    Text(L10n.fmt("目前顯示語言：%@（即時切換，免重開）", lang: lang, lang.displayName(in: lang)))
+                        .font(MistType.caption)
+                        .foregroundStyle(palette.secondaryText)
+                    Spacer()
+                }
+            }
+            .padding(Space.l)
+            .background(flatCardBackground)
+            .overlay(flatCardBorder)
+        }
+    }
+
     // MARK: - Low-Power Heritage Geofencing (20-Region iOS Monitoring)
 
     private var geofencingSection: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            sectionTitle("省電古蹟靠近通知（地理圍欄）", icon: "dot.radiowaves.left.and.right")
+            sectionTitle(L10n.tr("省電古蹟靠近通知（地理圍欄）", lang: lang), icon: "dot.radiowaves.left.and.right")
 
             VStack(alignment: .leading, spacing: Space.m) {
                 Toggle(isOn: Binding(
@@ -193,10 +251,10 @@ public struct DataManagementSheet: View {
                     set: { viewModel.setGeofencingEnabled($0) }
                 )) {
                     VStack(alignment: .leading, spacing: Space.xs) {
-                        Text("系統低耗電古蹟靠近監測")
+                        Text(L10n.tr("系統低耗電古蹟靠近監測", lang: lang))
                             .font(MistType.headline)
                             .foregroundStyle(palette.primaryText)
-                        Text("透過 iOS 地理圍欄與大幅位置變更自動輪替監測最近 \(HeritageGeofenceManager.maxMonitoredRegions) 座古蹟，幾乎不耗電。")
+                        Text(L10n.fmt("透過 iOS 地理圍欄與大幅位置變更自動輪替監測最近 %d 座古蹟，幾乎不耗電。", lang: lang, HeritageGeofenceManager.maxMonitoredRegions))
                             .font(MistType.caption)
                             .foregroundStyle(palette.secondaryText)
                     }
@@ -211,7 +269,7 @@ public struct DataManagementSheet: View {
                         Circle()
                             .fill(palette.secondaryAccent)
                             .frame(width: 7, height: 7)
-                        Text("監測中 \(viewModel.geofenceManager.monitoredRegionCount) / \(HeritageGeofenceManager.maxMonitoredRegions) 座古蹟")
+                        Text(L10n.fmt("監測中 %1$d / %2$d 座古蹟", lang: lang, viewModel.geofenceManager.monitoredRegionCount, HeritageGeofenceManager.maxMonitoredRegions))
                             .font(MistType.metricCompact)
                             .foregroundStyle(palette.primaryText)
                         Spacer()
@@ -227,11 +285,11 @@ public struct DataManagementSheet: View {
                         Circle()
                             .fill(palette.accent)
                             .frame(width: 7, height: 7)
-                        Text("需「永遠允許」定位權限才能背景監測")
+                        Text(L10n.tr("需「永遠允許」定位權限才能背景監測", lang: lang))
                             .font(MistType.caption)
                             .foregroundStyle(palette.secondaryText)
                         Spacer()
-                        Button("前往設定") {
+                        Button(L10n.tr("前往設定", lang: lang)) {
                             MistTheme.Haptics.lightTap()
                             viewModel.openSystemSettings()
                         }
@@ -244,7 +302,7 @@ public struct DataManagementSheet: View {
                         Circle()
                             .fill(palette.mutedText)
                             .frame(width: 7, height: 7)
-                        Text("尚未啟用背景古蹟圍欄")
+                        Text(L10n.tr("尚未啟用背景古蹟圍欄", lang: lang))
                             .font(MistType.caption)
                             .foregroundStyle(palette.mutedText)
                         Spacer()
@@ -257,11 +315,11 @@ public struct DataManagementSheet: View {
                         Image(systemName: "location.slash")
                             .font(MistType.caption)
                             .foregroundStyle(palette.accent)
-                        Text("精確位置目前關閉，建議於系統設定開啟以準確消霧")
+                        Text(L10n.tr("精確位置目前關閉，建議於系統設定開啟以準確消霧", lang: lang))
                             .font(MistType.caption)
                             .foregroundStyle(palette.secondaryText)
                         Spacer()
-                        Button("前往設定") {
+                        Button(L10n.tr("前往設定", lang: lang)) {
                             MistTheme.Haptics.lightTap()
                             viewModel.openSystemSettings()
                         }
@@ -277,7 +335,7 @@ public struct DataManagementSheet: View {
                         Image(systemName: "pause.circle")
                             .font(MistType.caption)
                             .foregroundStyle(palette.accent)
-                        Text("系統目前因省電暫停定位更新，移動後將自動恢復")
+                        Text(L10n.tr("系統目前因省電暫停定位更新，移動後將自動恢復", lang: lang))
                             .font(MistType.caption)
                             .foregroundStyle(palette.secondaryText)
                         Spacer()
@@ -294,7 +352,7 @@ public struct DataManagementSheet: View {
 
     private var cityGeocodingPrivacySection: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            sectionTitle("足跡國家與城市辨識（隱私設定）", icon: "globe.asia.australia.fill")
+            sectionTitle(L10n.tr("足跡國家與城市辨識（隱私設定）", lang: lang), icon: "globe.asia.australia.fill")
 
             VStack(alignment: .leading, spacing: Space.m) {
                 Toggle(isOn: Binding(
@@ -302,10 +360,10 @@ public struct DataManagementSheet: View {
                     set: { viewModel.placeGeocodingService.isCityGeocodingEnabled = $0 }
                 )) {
                     VStack(alignment: .leading, spacing: Space.xs) {
-                        Text("城市反查定位（傳送座標至 Apple 辨識城市）")
+                        Text(L10n.tr("城市反查定位（傳送座標至 Apple 辨識城市）", lang: lang))
                             .font(MistType.headline)
                             .foregroundStyle(palette.primaryText)
-                        Text("走入新區域（約 5 公里粗網格）時每分鐘最多查詢 1 次以辨識縣市。關閉後完全不外送座標，且仍會離線記錄造訪國家。")
+                        Text(L10n.tr("走入新區域（約 5 公里粗網格）時每分鐘最多查詢 1 次以辨識縣市。關閉後完全不外送座標，且仍會離線記錄造訪國家。", lang: lang))
                             .font(MistType.caption)
                             .foregroundStyle(palette.secondaryText)
                     }
@@ -319,16 +377,16 @@ public struct DataManagementSheet: View {
                     Circle()
                         .fill(viewModel.progress.visitedCountryCount > 0 ? palette.secondaryAccent : palette.mutedText)
                         .frame(width: 7, height: 7)
-                    Text("已記錄 \(viewModel.progress.visitedCountryCount) 國 · \(viewModel.progress.visitedCityCount) 城")
+                    Text(L10n.fmt("已記錄 %1$d 國 · %2$d 城", lang: lang, viewModel.progress.visitedCountryCount, viewModel.progress.visitedCityCount))
                         .font(MistType.metricCompact)
                         .foregroundStyle(palette.primaryText)
                     Spacer()
                     if viewModel.placeGeocodingService.pendingCount > 0 {
-                        Text("待反查 \(viewModel.placeGeocodingService.pendingCount) 格")
+                        Text(L10n.fmt("待反查 %d 格", lang: lang, viewModel.placeGeocodingService.pendingCount))
                             .font(MistType.caption)
                             .foregroundStyle(palette.mutedText)
                     } else if let lastCity = viewModel.placeGeocodingService.lastResolvedCityName {
-                        Text("最近：\(lastCity)")
+                        Text(L10n.fmt("最近：%@", lang: lang, lastCity))
                             .font(MistType.caption)
                             .foregroundStyle(palette.mutedText)
                     }
@@ -344,7 +402,7 @@ public struct DataManagementSheet: View {
 
     private var audioGuideSection: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            sectionTitle("古蹟語音導覽", icon: "headphones")
+            sectionTitle(L10n.tr("古蹟語音導覽", lang: lang), icon: "headphones")
 
             VStack(alignment: .leading, spacing: Space.m) {
                 Toggle(isOn: Binding(
@@ -352,10 +410,10 @@ public struct DataManagementSheet: View {
                     set: { viewModel.speechService.autoSpeakOnUnlock = $0 }
                 )) {
                     VStack(alignment: .leading, spacing: Space.xs) {
-                        Text("抵達古蹟自動語音導覽")
+                        Text(L10n.tr("抵達古蹟自動語音導覽", lang: lang))
                             .font(MistType.headline)
                             .foregroundStyle(palette.primaryText)
-                        Text("解鎖新古蹟時以繁體中文自動朗讀景點名稱、年代與簡介，並溫柔壓低背景音樂不中斷播放。")
+                        Text(L10n.tr("解鎖新古蹟時自動以目前語言朗讀景點名稱、年代與簡介，並溫柔壓低背景音樂不中斷播放。", lang: lang))
                             .font(MistType.caption)
                             .foregroundStyle(palette.secondaryText)
                     }
@@ -373,15 +431,15 @@ public struct DataManagementSheet: View {
 
     private var dataSourcesSection: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            sectionTitle("資料來源與授權", icon: "doc.text")
+            sectionTitle(L10n.tr("資料來源與授權", lang: lang), icon: "doc.text")
 
             VStack(alignment: .leading, spacing: Space.s) {
                 ForEach([
-                    "臺灣文化資產：文化部國家文化資產網開放資料（政府資料開放授權條款第 1 版）",
-                    "世界遺產：Wikidata（CC0）",
-                    "國界：Natural Earth（公有領域）",
-                    "城市名稱：Apple 地圖反查",
-                    "地圖：Apple Maps",
+                    L10n.tr("臺灣文化資產：文化部國家文化資產網開放資料（政府資料開放授權條款第 1 版）", lang: lang),
+                    L10n.tr("世界遺產：UNESCO 世界遺產中心、Wikidata（CC0）", lang: lang),
+                    L10n.tr("國界：Natural Earth（公有領域）", lang: lang),
+                    L10n.tr("城市名稱：Apple 地圖反查", lang: lang),
+                    L10n.tr("地圖：Apple Maps", lang: lang),
                 ], id: \.self) { line in
                     Text(line)
                         .font(MistType.caption)
@@ -400,7 +458,7 @@ public struct DataManagementSheet: View {
 
     private var iCloudSyncSection: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            sectionTitle("iCloud 跨裝置同步", icon: "icloud.fill")
+            sectionTitle(L10n.tr("iCloud 跨裝置同步", lang: lang), icon: "icloud.fill")
 
             VStack(alignment: .leading, spacing: Space.m) {
                 Toggle(isOn: Binding(
@@ -408,10 +466,10 @@ public struct DataManagementSheet: View {
                     set: { viewModel.cloudSyncManager.isCloudSyncEnabled = $0 }
                 )) {
                     VStack(alignment: .leading, spacing: Space.xs) {
-                        Text("啟用 iCloud 雲端備份與同步")
+                        Text(L10n.tr("啟用 iCloud 雲端備份與同步", lang: lang))
                             .font(MistType.headline)
                             .foregroundStyle(palette.primaryText)
-                        Text("透過您的專屬 iCloud Drive 容器安全同步探索迷霧、足跡旅程與外觀偏好，換機資料仍在。")
+                        Text(L10n.tr("透過您的專屬 iCloud Drive 容器安全同步探索迷霧、足跡旅程與外觀偏好，換機資料仍在。", lang: lang))
                             .font(MistType.caption)
                             .foregroundStyle(palette.secondaryText)
                     }
@@ -433,7 +491,7 @@ public struct DataManagementSheet: View {
                 }
 
                 if let lastSync = viewModel.cloudSyncManager.lastSyncedAt {
-                    Text("最後同步：\(lastSync.formatted(date: .abbreviated, time: .shortened))")
+                    Text(L10n.fmt("最後同步：%@", lang: lang, lastSync.formatted(date: .abbreviated, time: .shortened)))
                         .font(MistType.mono)
                         .foregroundStyle(palette.mutedText)
                 }
@@ -451,7 +509,7 @@ public struct DataManagementSheet: View {
                         } else {
                             Image(systemName: "arrow.triangle.2.circlepath.icloud")
                         }
-                        Text(viewModel.cloudSyncManager.isSyncing ? "同步中…" : "立即與 iCloud 同步")
+                        Text(viewModel.cloudSyncManager.isSyncing ? L10n.tr("同步中…", lang: lang) : L10n.tr("立即與 iCloud 同步", lang: lang))
                             .font(MistType.body.weight(.semibold))
                     }
                     .foregroundStyle(palette.primaryText)
@@ -474,7 +532,7 @@ public struct DataManagementSheet: View {
 
     private var powerProfileSection: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            sectionTitle("定位省電與記錄精度", icon: "battery.100.bolt")
+            sectionTitle(L10n.tr("定位省電與記錄精度", lang: lang), icon: "battery.100.bolt")
 
             VStack(spacing: 0) {
                 ForEach(Array(TrackingPowerProfile.allCases.enumerated()), id: \.element.id) { idx, profile in
@@ -494,7 +552,7 @@ public struct DataManagementSheet: View {
 
                             VStack(alignment: .leading, spacing: Space.xs) {
                                 HStack {
-                                    Text(profile.displayName)
+                                    Text(profile.displayName(for: lang))
                                         .font(MistType.headline)
                                         .foregroundStyle(palette.primaryText)
                                     Spacer()
@@ -503,19 +561,19 @@ public struct DataManagementSheet: View {
                                             Circle()
                                                 .fill(palette.secondaryAccent)
                                                 .frame(width: 6, height: 6)
-                                            Text("使用中")
+                                            Text(L10n.tr("使用中", lang: lang))
                                                 .font(MistType.caption.weight(.semibold))
                                                 .foregroundStyle(palette.accent)
                                         }
                                     }
                                 }
 
-                                Text(profile.subtitle)
+                                Text(profile.subtitle(for: lang))
                                     .font(MistType.caption)
                                     .foregroundStyle(palette.secondaryText)
                                     .multilineTextAlignment(.leading)
 
-                                Text(profile.batteryHint)
+                                Text(profile.batteryHint(for: lang))
                                     .font(MistType.metricCompact)
                                     .foregroundStyle(palette.accent)
                             }
@@ -542,10 +600,10 @@ public struct DataManagementSheet: View {
 
     private var datumConversionSection: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            sectionTitle("跨區座標基準（WGS-84 / GCJ-02）", icon: "globe.badge.chevron.backward")
+            sectionTitle(L10n.tr("跨區座標基準（WGS-84 / GCJ-02）", lang: lang), icon: "globe.badge.chevron.backward")
 
             VStack(alignment: .leading, spacing: Space.m) {
-                Text("系統核心皆以標準 WGS-84 儲存探索格網。若在中國大陸區域匯入或比對火星座標（GCJ-02），可切換自動修正（自動排除臺港澳地區）。")
+                Text(L10n.tr("系統核心皆以標準 WGS-84 儲存探索格網。若在中國大陸區域匯入或比對火星座標（GCJ-02），可切換自動修正（自動排除臺港澳地區）。", lang: lang))
                     .font(MistType.caption)
                     .foregroundStyle(palette.secondaryText)
                     .lineSpacing(3.5)
@@ -584,7 +642,7 @@ public struct DataManagementSheet: View {
 
     private var trackImportSection: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            sectionTitle("GPX / CSV 軌跡匯入", icon: "square.and.arrow.down.on.square.fill")
+            sectionTitle(L10n.tr("GPX / CSV 軌跡匯入", lang: lang), icon: "square.and.arrow.down.on.square.fill")
 
             VStack(spacing: Space.m) {
                 Button {
@@ -595,9 +653,9 @@ public struct DataManagementSheet: View {
                         Image(systemName: "sparkles")
                             .font(.headline)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("一鍵匯入範例 GPX 歷史路線")
+                            Text(L10n.tr("一鍵匯入範例 GPX 歷史路線", lang: lang))
                                 .font(MistType.headline)
-                            Text("臺北北門→大稻埕＋總統府→小南門（2 分段自動消霧並解鎖遺跡）")
+                            Text(L10n.tr("臺北北門→大稻埕＋總統府→小南門（2 分段自動消霧並解鎖遺跡）", lang: lang))
                                 .font(MistType.caption)
                                 .opacity(0.88)
                         }
@@ -621,7 +679,7 @@ public struct DataManagementSheet: View {
                 } label: {
                     HStack(spacing: Space.s) {
                         Image(systemName: "folder.badge.plus")
-                        Text("從檔案匯入 GPX 或 CSV 軌跡")
+                        Text(L10n.tr("從檔案匯入 GPX 或 CSV 軌跡", lang: lang))
                             .font(MistType.body.weight(.semibold))
                     }
                     .foregroundStyle(palette.primaryText)
@@ -654,7 +712,7 @@ public struct DataManagementSheet: View {
                             Image(systemName: "heart.text.square.fill")
                                 .foregroundStyle(palette.accent)
                         }
-                        Text(viewModel.healthKitImporter.isImporting ? "正在讀取健康 App 路線…" : "從 Apple 健康 App 匯入路線（近 90 天）")
+                        Text(viewModel.healthKitImporter.isImporting ? L10n.tr("正在讀取健康 App 路線…", lang: lang) : L10n.tr("從 Apple 健康 App 匯入路線（近 90 天）", lang: lang))
                             .font(MistType.body.weight(.semibold))
                             .lineLimit(1)
                             .minimumScaleFactor(0.85)
@@ -699,28 +757,29 @@ public struct DataManagementSheet: View {
                 Circle()
                     .fill(palette.secondaryAccent)
                     .frame(width: 7, height: 7)
-                Text("最近一次軌跡匯入報告")
+                Text(L10n.tr("最近一次軌跡匯入報告", lang: lang))
                     .font(MistType.headline)
                     .foregroundStyle(palette.primaryText)
                 Spacer()
             }
 
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: Space.s) {
-                reportMetric(label: "匯入座標點", value: "\(report.importedPointCount) 點")
-                reportMetric(label: "軌跡分段數", value: "\(report.segmentCount) 段")
-                reportMetric(label: "新消除迷霧", value: "\(report.newlyClearedCellCount) 格")
-                reportMetric(label: "新解鎖遺跡", value: "\(report.newlyUnlockedLandmarks.count) 座")
+                reportMetric(label: L10n.tr("匯入座標點", lang: lang), value: L10n.fmt("%d 點", lang: lang, report.importedPointCount))
+                reportMetric(label: L10n.tr("軌跡分段數", lang: lang), value: L10n.fmt("%d 段", lang: lang, report.segmentCount))
+                reportMetric(label: L10n.tr("新消除迷霧", lang: lang), value: L10n.fmt("%d 格", lang: lang, report.newlyClearedCellCount))
+                reportMetric(label: L10n.tr("新解鎖遺跡", lang: lang), value: L10n.fmt("%d 座", lang: lang, report.newlyUnlockedLandmarks.count))
             }
 
             if !report.newlyUnlockedLandmarks.isEmpty {
-                Text("本次解鎖：\(report.newlyUnlockedLandmarks.map(\.name).joined(separator: "、"))")
+                let names = report.newlyUnlockedLandmarks.map { $0.localizedName(for: lang) }.joined(separator: "、")
+                Text(L10n.fmt("本次解鎖：%@", lang: lang, names))
                     .font(MistType.caption.weight(.semibold))
                     .foregroundStyle(palette.accent)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
             if !report.warnings.isEmpty {
-                Text("提示：\(report.warnings.prefix(2).joined(separator: "；"))")
+                Text(L10n.fmt("提示：%@", lang: lang, report.warnings.prefix(2).joined(separator: "；")))
                     .font(MistType.caption)
                     .foregroundStyle(palette.mutedText)
             }
@@ -745,27 +804,27 @@ public struct DataManagementSheet: View {
 
     private var backupAndExportSection: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            sectionTitle("匯出軌跡與本機安全備份", icon: "externaldrive.fill.badge.checkmark")
+            sectionTitle(L10n.tr("匯出軌跡與本機安全備份", lang: lang), icon: "externaldrive.fill.badge.checkmark")
 
             VStack(spacing: Space.m) {
                 // Storage Engine Diagnostics
                 HStack(spacing: Space.m) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("LZFSE 壓縮迷霧檔")
+                        Text(L10n.tr("LZFSE 壓縮迷霧檔", lang: lang))
                             .font(MistType.caption)
                             .foregroundStyle(palette.mutedText)
                         Text(viewModel.binaryFogFileSizeBytes > 0
-                             ? "\(viewModel.binaryFogFileSizeBytes) bytes（\(viewModel.progress.exploredCellCount) 格）"
-                             : "尚無格點封存")
+                             ? L10n.fmt("%1$d bytes（%2$d 格）", lang: lang, viewModel.binaryFogFileSizeBytes, viewModel.progress.exploredCellCount)
+                             : L10n.tr("尚無格點封存", lang: lang))
                             .font(MistType.mono)
                             .foregroundStyle(palette.primaryText)
                     }
                     Spacer()
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text("SwiftData 旅程封存")
+                        Text(L10n.tr("SwiftData 旅程封存", lang: lang))
                             .font(MistType.caption)
                             .foregroundStyle(palette.mutedText)
-                        Text("\(viewModel.storedJourneys.count) 趟完整足跡")
+                        Text(L10n.fmt("%d 趟完整足跡", lang: lang, viewModel.storedJourneys.count))
                             .font(MistType.metricCompact)
                             .foregroundStyle(palette.accent)
                     }
@@ -781,7 +840,7 @@ public struct DataManagementSheet: View {
                             Image(systemName: "doc.text.fill")
                                 .font(.title3)
                                 .foregroundStyle(palette.accent)
-                            Text("匯出 GPX 軌跡")
+                            Text(L10n.tr("匯出 GPX 軌跡", lang: lang))
                                 .font(MistType.caption.weight(.semibold))
                                 .foregroundStyle(palette.primaryText)
                         }
@@ -806,7 +865,7 @@ public struct DataManagementSheet: View {
                             Image(systemName: "arrow.up.doc.fill")
                                 .font(.title3)
                                 .foregroundStyle(palette.accent)
-                            Text("匯出 JSON 備份")
+                            Text(L10n.tr("匯出 JSON 備份", lang: lang))
                                 .font(MistType.caption.weight(.semibold))
                                 .foregroundStyle(palette.primaryText)
                         }
@@ -828,7 +887,7 @@ public struct DataManagementSheet: View {
                 Divider().overlay(palette.subtleBorder)
 
                 VStack(alignment: .leading, spacing: Space.s) {
-                    Text("從本機 JSON 備份還原策略")
+                    Text(L10n.tr("從本機 JSON 備份還原策略", lang: lang))
                         .font(MistType.caption.weight(.semibold))
                         .foregroundStyle(palette.secondaryText)
 
@@ -838,7 +897,7 @@ public struct DataManagementSheet: View {
                             Button {
                                 selectedRestoreMode = mode
                             } label: {
-                                Text(mode.displayName)
+                                Text(L10n.tr(mode.displayName, lang: lang))
                                     .font(MistType.caption.weight(.semibold))
                                     .foregroundStyle(selected ? palette.accentForeground : palette.secondaryText)
                                     .frame(maxWidth: .infinity)
@@ -858,7 +917,7 @@ public struct DataManagementSheet: View {
                     } label: {
                         HStack(spacing: Space.s) {
                             Image(systemName: "arrow.down.doc.fill")
-                            Text("選擇備份檔執行「\(selectedRestoreMode.displayName)」")
+                            Text(L10n.fmt("選擇備份檔執行「%@」", lang: lang, L10n.tr(selectedRestoreMode.displayName, lang: lang)))
                                 .font(MistType.body.weight(.semibold))
                         }
                         .foregroundStyle(palette.primaryText)
@@ -883,7 +942,7 @@ public struct DataManagementSheet: View {
                         Circle()
                             .fill(palette.secondaryAccent)
                             .frame(width: 7, height: 7)
-                        Text("已完成\(restore.mode.displayName)：現有 \(restore.resultingCellCount) 格迷霧、\(restore.resultingLandmarkCount) 座遺跡、\(restore.resultingCertificateCount) 張獎狀、\(restore.resultingJourneys.count) 趟旅程。")
+                        Text(L10n.fmt("已完成%1$@：現有 %2$d 格迷霧、%3$d 座遺跡、%4$d 張獎狀、%5$d 趟旅程。", lang: lang, L10n.tr(restore.mode.displayName, lang: lang), restore.resultingCellCount, restore.resultingLandmarkCount, restore.resultingCertificateCount, restore.resultingJourneys.count))
                             .font(MistType.caption)
                             .foregroundStyle(palette.primaryText)
                     }
@@ -901,7 +960,7 @@ public struct DataManagementSheet: View {
     private var widgetSnapshotPreviewSection: some View {
         let snap = viewModel.latestWidgetSnapshot
         return VStack(alignment: .leading, spacing: Space.s) {
-            sectionTitle("桌面小工具共享快照預覽", icon: "rectangle.grid.2x2.fill")
+            sectionTitle(L10n.tr("桌面小工具共享快照預覽", lang: lang), icon: "rectangle.grid.2x2.fill")
 
             VStack(alignment: .leading, spacing: Space.m) {
                 HStack {
@@ -909,7 +968,7 @@ public struct DataManagementSheet: View {
                         Text(snap.explorerName)
                             .font(MistType.headline)
                             .foregroundStyle(palette.primaryText)
-                        Text("已撥開 \(String(format: "%.2f%%", snap.exploredPercentage)) · \(snap.visitedCountryCount) 國 \(snap.visitedCityCount) 城")
+                        Text(L10n.fmt("已撥開 %1$@ · %2$d 國 %3$d 城", lang: lang, String(format: "%.2f%%", snap.exploredPercentage), snap.visitedCountryCount, snap.visitedCityCount))
                             .font(MistType.caption)
                             .foregroundStyle(palette.secondaryText)
                     }
@@ -923,12 +982,12 @@ public struct DataManagementSheet: View {
 
                 HStack {
                     if let nearestName = snap.nearestLockedName, let dist = snap.nearestLockedDistanceMeters {
-                        Label("最近未解鎖：\(nearestName)（\(CoordinateConverter.formatDistance(dist))）", systemImage: "safari")
+                        Label(L10n.fmt("最近未解鎖：%1$@（%2$@）", lang: lang, nearestName, CoordinateConverter.formatDistance(dist)), systemImage: "safari")
                             .font(MistType.caption)
                             .foregroundStyle(palette.primaryText)
                             .lineLimit(1)
                     } else {
-                        Text("每次探索存檔自動同步至 App Group 共享快照供小工具讀取。")
+                        Text(L10n.tr("每次探索存檔自動同步至 App Group 共享快照供小工具讀取。", lang: lang))
                             .font(MistType.caption)
                             .foregroundStyle(palette.mutedText)
                     }
@@ -968,9 +1027,9 @@ public struct DataManagementSheet: View {
 
     private func shortDatumTitle(_ mode: CoordinateConverter.DatumConversionMode) -> String {
         switch mode {
-        case .wgs84: return "標準 WGS-84"
-        case .autoRegional: return "大陸自動 GCJ-02"
-        case .alwaysGCJ02: return "強制 GCJ-02"
+        case .wgs84: return L10n.tr("標準 WGS-84", lang: lang)
+        case .autoRegional: return L10n.tr("大陸自動 GCJ-02", lang: lang)
+        case .alwaysGCJ02: return L10n.tr("強制 GCJ-02", lang: lang)
         }
     }
 
@@ -983,7 +1042,7 @@ public struct DataManagementSheet: View {
             exportShareURL = url
             isShowingShareSheet = true
         } catch {
-            feedbackError = "GPX 匯出失敗：\(error.localizedDescription)"
+            feedbackError = L10n.fmt("GPX 匯出失敗：%@", lang: lang, error.localizedDescription)
         }
     }
 
@@ -996,7 +1055,7 @@ public struct DataManagementSheet: View {
             exportShareURL = url
             isShowingShareSheet = true
         } catch {
-            feedbackError = "JSON 備份匯出失敗：\(error.localizedDescription)"
+            feedbackError = L10n.fmt("JSON 備份匯出失敗：%@", lang: lang, error.localizedDescription)
         }
     }
 

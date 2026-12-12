@@ -14,6 +14,7 @@ public final class StorySpeechService: NSObject, ObservableObject {
             UserDefaults.standard.set(autoSpeakOnUnlock, forKey: Self.autoSpeakDefaultsKey)
         }
     }
+    @Published public var preferredLanguage: AppLanguage = .traditionalChinese
 
     @Published public private(set) var isSpeaking: Bool = false
     @Published public private(set) var isPaused: Bool = false
@@ -27,24 +28,38 @@ public final class StorySpeechService: NSObject, ObservableObject {
         synthesizer.delegate = self
     }
 
-    /// Speaks a landmark's title, era, summary, and optionally full story + fun fact in Traditional Chinese (`zh-TW`).
-    public func speak(landmark: HistoricalLandmark, includeFullStory: Bool) {
+    /// Speaks a landmark's title, era, summary, and optionally full story + fun fact in the active language.
+    public func speak(landmark: HistoricalLandmark, includeFullStory: Bool, language: AppLanguage? = nil) {
         if synthesizer.isSpeaking || synthesizer.isPaused {
             synthesizer.stopSpeaking(at: .immediate)
         }
 
         configureAudioSessionForSpeech()
 
+        let lang = (language ?? preferredLanguage).resolved
+        let name = landmark.localizedName(for: lang)
+        let eraName = landmark.era.displayName(for: lang)
+        let year = landmark.localizedYearBuilt(for: lang)
+        let summary = landmark.localizedSummary(for: lang)
+        let full = landmark.localizedFullStory(for: lang)
+
         var segments: [String] = []
-        segments.append("\(landmark.name)，\(landmark.era.displayName)，建於\(landmark.yearBuilt)。")
-        if !landmark.summary.isEmpty {
-            segments.append(landmark.summary)
+        switch lang {
+        case .traditionalChinese, .system:
+            segments.append("\(name)，\(eraName)，建於\(year)。")
+        case .english:
+            segments.append("\(name), \(eraName), \(year).")
+        case .japanese:
+            segments.append("\(name)、\(eraName)、\(year)。")
+        }
+        if !summary.isEmpty {
+            segments.append(summary)
         }
         if includeFullStory {
-            if !landmark.fullStory.isEmpty {
-                segments.append(landmark.fullStory)
+            if !full.isEmpty && full != summary {
+                segments.append(full)
             }
-            if !landmark.funFact.isEmpty {
+            if !landmark.funFact.isEmpty && lang == .traditionalChinese {
                 segments.append("歷史檔案冷知識：\(landmark.funFact)")
             }
         }
@@ -53,8 +68,8 @@ public final class StorySpeechService: NSObject, ObservableObject {
         guard !script.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
 
         let utterance = AVSpeechUtterance(string: script)
-        utterance.voice = AVSpeechSynthesisVoice(language: "zh-TW")
-            ?? AVSpeechSynthesisVoice(language: "zh-Hant")
+        utterance.voice = AVSpeechSynthesisVoice(language: lang.speechVoiceCode)
+            ?? AVSpeechSynthesisVoice(language: lang.languageCode)
             ?? AVSpeechSynthesisVoice(language: Locale.current.identifier)
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate * 0.94
         utterance.pitchMultiplier = 1.0

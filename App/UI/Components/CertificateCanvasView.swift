@@ -1,8 +1,10 @@
 import SwiftUI
+import MistCore
 
 /// 精裝古風「歷史遺跡探索認證獎狀」可重用畫布（保留羊皮紙漸層與四角飾線，全面改用 Dynamic Type）
 public struct CertificateCanvasView: View {
     @Environment(\.mistPalette) private var palette
+    @Environment(\.mistLanguage) private var lang
 
     let serialNumber: String
     let explorerName: String
@@ -82,7 +84,7 @@ public struct CertificateCanvasView: View {
                         ornamentalRule
                     }
 
-                    Text("MIST OF ERAS · 時代迷霧歷史探勘局")
+                    Text(L10n.tr("MIST OF ERAS · 時代迷霧歷史探勘局", lang: lang))
                         .font(MistType.caption)
                         .tracking(1.5)
                         .foregroundStyle(palette.parchmentSepia)
@@ -95,11 +97,11 @@ public struct CertificateCanvasView: View {
                 .padding(.top, Space.s)
 
                 VStack(spacing: Space.xs) {
-                    Text("茲證明探索者")
+                    Text(L10n.tr("茲證明探索者", lang: lang))
                         .font(MistType.caption)
                         .foregroundStyle(palette.parchmentSepia)
 
-                    Text(explorerName.isEmpty ? "時代旅人" : explorerName)
+                    Text(explorerName.isEmpty ? L10n.tr("時代旅人", lang: lang) : explorerName)
                         .font(MistType.display)
                         .foregroundStyle(palette.parchmentInk)
                         .padding(.horizontal, Space.l)
@@ -112,11 +114,11 @@ public struct CertificateCanvasView: View {
                 }
 
                 VStack(spacing: Space.xs) {
-                    Text("親履實境撥開歷史迷霧，成功解鎖典藏史蹟")
+                    Text(L10n.tr("親履實境撥開歷史迷霧，成功解鎖典藏史蹟", lang: lang))
                         .font(MistType.caption)
                         .foregroundStyle(palette.parchmentSepia)
 
-                    Text("「\(subjectName)」")
+                    Text(L10n.fmt("「%@」", lang: lang, subjectName))
                         .font(MistType.title)
                         .foregroundStyle(MistTheme.deepCinnabar)
                         .multilineTextAlignment(.center)
@@ -136,9 +138,9 @@ public struct CertificateCanvasView: View {
 
                 HStack(alignment: .bottom, spacing: Space.m) {
                     VStack(alignment: .leading, spacing: Space.xs) {
-                        metadataRow(label: "證書編號", value: serialNumber)
-                        metadataRow(label: "頒發日期", value: issuedDateText)
-                        metadataRow(label: "地理座標", value: coordinateText)
+                        metadataRow(label: L10n.tr("證書編號", lang: lang), value: serialNumber)
+                        metadataRow(label: L10n.tr("頒發日期", lang: lang), value: issuedDateText)
+                        metadataRow(label: L10n.tr("地理座標", lang: lang), value: coordinateText)
                     }
 
                     Spacer(minLength: Space.xs)

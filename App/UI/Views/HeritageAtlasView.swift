@@ -33,6 +33,7 @@ public struct HeritageAtlasView: View {
     private static let pageBatchSize: Int = 60
 
     @Environment(\.mistPalette) private var palette
+    @Environment(\.mistLanguage) private var lang
 
     let progress: ExplorerProgress
     let landmarks: [HistoricalLandmark]
@@ -110,15 +111,15 @@ public struct HeritageAtlasView: View {
     private var filterSignature: String {
         let eraKey = selectedEra?.rawValue ?? "all"
         let countryKey = selectedCountryFilter ?? "all"
-        return "\(landmarks.count)|\(unlockedRecords.count)|\(wishlistIDs.count)|\(eraKey)|\(countryKey)|\(quickFilter.rawValue)|\(searchText)"
+        return "\(landmarks.count)|\(unlockedRecords.count)|\(wishlistIDs.count)|\(eraKey)|\(countryKey)|\(quickFilter.rawValue)|\(searchText)|\(lang.languageCode)"
     }
 
     private var navTitle: String {
         switch activeSection {
-        case .catalog: return "歷史遺跡圖鑑"
-        case .compendium: return "臺灣史蹟誌"
-        case .regions: return "統計與時間軸"
-        case .journeys: return "旅程足跡紀錄"
+        case .catalog: return L10n.tr("歷史遺跡圖鑑", lang: lang)
+        case .compendium: return L10n.tr("臺灣史蹟誌", lang: lang)
+        case .regions: return L10n.tr("統計與時間軸", lang: lang)
+        case .journeys: return L10n.tr("旅程足跡紀錄", lang: lang)
         }
     }
 
@@ -136,11 +137,11 @@ public struct HeritageAtlasView: View {
 
                         if let selectedCountryFilter {
                             HStack {
-                                Text("國家篩選：\(selectedCountryFilter)")
+                                Text(L10n.fmt("國家篩選：%@", lang: lang, L10n.countryName(selectedCountryFilter, lang: lang)))
                                     .font(MistType.caption)
                                     .foregroundStyle(palette.accent)
                                 Spacer()
-                                Button("清除") {
+                                Button(L10n.tr("清除", lang: lang)) {
                                     withAnimation(.snappy) { self.selectedCountryFilter = nil }
                                 }
                                 .font(MistType.caption)
@@ -289,10 +290,12 @@ public struct HeritageAtlasView: View {
 
             if !trimmedQuery.isEmpty {
                 let matches = landmark.name.lowercased().contains(trimmedQuery)
+                    || landmark.localizedName(for: lang).lowercased().contains(trimmedQuery)
                     || landmark.city.lowercased().contains(trimmedQuery)
                     || landmark.region.lowercased().contains(trimmedQuery)
                     || landmark.country.lowercased().contains(trimmedQuery)
-                    || landmark.era.displayName.lowercased().contains(trimmedQuery)
+                    || landmark.localizedCountry(for: lang).lowercased().contains(trimmedQuery)
+                    || landmark.era.displayName(for: lang).lowercased().contains(trimmedQuery)
                 if !matches { continue }
             }
 
@@ -330,7 +333,7 @@ public struct HeritageAtlasView: View {
             displayLimit = min(total, displayLimit + Self.pageBatchSize)
         } label: {
             HStack(spacing: Space.s) {
-                Text("載入更多古蹟（已顯示 \(shown) / \(total)）")
+                Text(L10n.fmt("載入更多古蹟（已顯示 %1$d / %2$d）", lang: lang, shown, total))
                     .font(MistType.caption.weight(.semibold))
                     .foregroundStyle(palette.accent)
                 Image(systemName: "chevron.down")
@@ -364,7 +367,7 @@ public struct HeritageAtlasView: View {
                         activeSection = section
                     }
                 } label: {
-                    Text(section.rawValue)
+                    Text(L10n.tr(section.rawValue, lang: lang))
                         .font(MistType.caption)
                         .fontWeight(isSelected ? .semibold : .regular)
                         .lineLimit(1)
@@ -407,7 +410,7 @@ public struct HeritageAtlasView: View {
         return VStack(alignment: .leading, spacing: Space.m) {
             HStack(alignment: .firstTextBaseline, spacing: Space.m) {
                 VStack(alignment: .leading, spacing: Space.xs) {
-                    Text("典藏進度")
+                    Text(L10n.tr("典藏進度", lang: lang))
                         .font(MistType.caption)
                         .foregroundStyle(palette.secondaryText)
                     HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
@@ -415,7 +418,7 @@ public struct HeritageAtlasView: View {
                             .font(MistType.metric)
                             .foregroundStyle(palette.primaryText)
                             .contentTransition(.numericText())
-                        Text("/ \(landmarks.count) 座古蹟")
+                        Text(L10n.fmt("/ %d 座古蹟", lang: lang, landmarks.count))
                             .font(MistType.body)
                             .foregroundStyle(palette.secondaryText)
                     }
@@ -428,7 +431,7 @@ public struct HeritageAtlasView: View {
                         .font(MistType.metric)
                         .foregroundStyle(palette.accent)
                         .lineLimit(1)
-                    Text("精選 \(cachedFeaturedCount) · 想去 \(wishlistIDs.count)")
+                    Text(L10n.fmt("精選 %1$d · 想去 %2$d", lang: lang, cachedFeaturedCount, wishlistIDs.count))
                         .font(MistType.caption)
                         .foregroundStyle(palette.mutedText)
                         .lineLimit(1)
@@ -454,13 +457,13 @@ public struct HeritageAtlasView: View {
     private var eraFilterRail: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: Space.s) {
-                eraChip(title: "全部", count: landmarks.count, isSelected: selectedEra == nil) {
+                eraChip(title: L10n.tr("全部", lang: lang), count: landmarks.count, isSelected: selectedEra == nil) {
                     selectedEra = nil
                 }
                 ForEach(HistoricalEra.allCases.sorted(by: { $0.chronologicalOrder < $1.chronologicalOrder })) { era in
                     let count = cachedEraCounts[era] ?? 0
                     if count > 0 {
-                        eraChip(title: era.shortTitle, count: count, isSelected: selectedEra == era) {
+                        eraChip(title: era.shortTitle(for: lang), count: count, isSelected: selectedEra == era) {
                             selectedEra = (selectedEra == era) ? nil : era
                         }
                     }
@@ -497,7 +500,7 @@ public struct HeritageAtlasView: View {
                 Image(systemName: "magnifyingglass")
                     .font(MistType.body)
                     .foregroundStyle(palette.mutedText)
-                TextField("搜尋古蹟名稱、縣市或國家…", text: $searchText)
+                TextField(L10n.tr("搜尋古蹟名稱、縣市或國家…", lang: lang), text: $searchText)
                     .font(MistType.body)
                     .foregroundStyle(palette.primaryText)
                     .tint(palette.accent)
@@ -508,7 +511,7 @@ public struct HeritageAtlasView: View {
                         Image(systemName: "xmark.circle.fill")
                             .foregroundStyle(palette.mutedText)
                     }
-                    .accessibilityLabel("清除搜尋文字")
+                    .accessibilityLabel(L10n.tr("清除搜尋文字", lang: lang))
                 }
             }
             .padding(.horizontal, Space.m)
@@ -535,10 +538,10 @@ public struct HeritageAtlasView: View {
 
     private func quickFilterTitle(_ filter: QuickFilter) -> String {
         switch filter {
-        case .all: return "全部"
-        case .featured: return "精選故事 (\(cachedFeaturedCount))"
-        case .unlocked: return "已解鎖 (\(unlockedCount))"
-        case .wishlist: return "想去 (\(wishlistIDs.count))"
+        case .all: return L10n.tr("全部", lang: lang)
+        case .featured: return L10n.fmt("精選故事 (%d)", lang: lang, cachedFeaturedCount)
+        case .unlocked: return L10n.fmt("已解鎖 (%d)", lang: lang, unlockedCount)
+        case .wishlist: return L10n.fmt("想去 (%d)", lang: lang, wishlistIDs.count)
         }
     }
 
@@ -579,10 +582,10 @@ public struct HeritageAtlasView: View {
             Image(systemName: quickFilter == .wishlist ? "heart.slash" : "map")
                 .font(MistType.display)
                 .foregroundStyle(palette.mutedText)
-            Text(quickFilter == .wishlist ? "想去清單目前是空的" : "此篩選條件下尚無符合的歷史遺跡")
+            Text(quickFilter == .wishlist ? L10n.tr("想去清單目前是空的", lang: lang) : L10n.tr("此篩選條件下尚無符合的歷史遺跡", lang: lang))
                 .font(MistType.body)
                 .foregroundStyle(palette.secondaryText)
-            Button("清除全部篩選") {
+            Button(L10n.tr("清除全部篩選", lang: lang)) {
                 selectedEra = nil
                 selectedCountryFilter = nil
                 quickFilter = .all
@@ -598,6 +601,7 @@ public struct HeritageAtlasView: View {
 
 private struct LandmarkAtlasCard: View {
     @Environment(\.mistPalette) private var palette
+    @Environment(\.mistLanguage) private var lang
 
     let landmark: HistoricalLandmark
     let unlockRecord: UnlockedLandmarkRecord?
@@ -640,7 +644,7 @@ private struct LandmarkAtlasCard: View {
                                 .fill(palette.secondaryAccent)
                                 .frame(width: 6, height: 6)
                         }
-                        Text("\(landmark.era.shortTitle) · \(landmark.city.isEmpty ? landmark.region : landmark.city)")
+                        Text("\(landmark.era.shortTitle(for: lang)) · \(landmark.city.isEmpty ? landmark.region : landmark.city)")
                             .font(MistType.caption)
                             .foregroundStyle(palette.mutedText)
                             .lineLimit(1)
@@ -651,16 +655,16 @@ private struct LandmarkAtlasCard: View {
                                 .foregroundStyle(isWishlisted ? palette.accent : palette.mutedText)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(isWishlisted ? "從想去清單移除\(landmark.name)" : "將\(landmark.name)加入想去清單")
+                        .accessibilityLabel(isWishlisted ? L10n.fmt("從想去清單移除%@", lang: lang, landmark.localizedName(for: lang)) : L10n.fmt("將%@加入想去清單", lang: lang, landmark.localizedName(for: lang)))
                         .accessibilityIdentifier("wishlist_toggle_\(landmark.id)")
                     }
 
-                    Text(isUnlocked ? landmark.name : "\(landmark.city.isEmpty ? landmark.region : landmark.city) · 迷霧中的史蹟")
+                    Text(isUnlocked ? landmark.localizedName(for: lang) : L10n.fmt("%@ · 迷霧中的史蹟", lang: lang, landmark.city.isEmpty ? landmark.region : landmark.city))
                         .font(MistType.title)
                         .foregroundStyle(isUnlocked ? palette.primaryText : palette.secondaryText)
                         .lineLimit(2)
 
-                    Text(isUnlocked ? landmark.subtitle : "提示：\(landmark.yearBuilt)｜靠近 \(Int(landmark.unlockRadiusMeters)) 公尺解鎖「\(landmark.name)」")
+                    Text(isUnlocked ? landmark.localizedSubtitle(for: lang) : L10n.fmt("提示：%1$@｜靠近 %2$d 公尺解鎖「%3$@」", lang: lang, landmark.localizedYearBuilt(for: lang), Int(landmark.unlockRadiusMeters), landmark.localizedName(for: lang)))
                         .font(MistType.caption)
                         .foregroundStyle(palette.secondaryText)
                         .lineLimit(2)
@@ -671,14 +675,14 @@ private struct LandmarkAtlasCard: View {
 
             HStack(spacing: Space.m) {
                 Button(action: onTapCard) {
-                    Text(isUnlocked ? "閱讀完整故事" : "查看線索")
+                    Text(isUnlocked ? L10n.tr("閱讀完整故事", lang: lang) : L10n.tr("查看線索", lang: lang))
                         .font(MistType.caption)
                         .fontWeight(.semibold)
                         .foregroundStyle(palette.accent)
                 }
 
                 Button(action: onFlyToMap) {
-                    Text("地圖定位")
+                    Text(L10n.tr("地圖定位", lang: lang))
                         .font(MistType.caption)
                         .foregroundStyle(palette.secondaryText)
                 }
@@ -687,7 +691,7 @@ private struct LandmarkAtlasCard: View {
 
                 if isUnlocked && visitCount > 0 {
                     let stage = LandmarkUnlockStage(visitCount: visitCount)
-                    Text("\(stage.displayName) · \(visitCount) 次")
+                    Text(L10n.fmt("%1$@ · %2$d 次", lang: lang, stage.displayName(for: lang), visitCount))
                         .font(MistType.caption)
                         .foregroundStyle(palette.secondaryText)
                 } else if let formattedDistance {

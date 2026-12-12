@@ -24,6 +24,10 @@ public enum AppTab: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    public func title(for lang: AppLanguage) -> String {
+        L10n.tr(title, lang: lang)
+    }
+
     public var iconName: String {
         switch self {
         case .explore: return "map.fill"
@@ -145,6 +149,7 @@ public final class AppViewModel: ObservableObject {
 
     // MARK: - UI, Theme, Fog Style, Era Filter & Eraser State
 
+    public static let appLanguageDefaultsKey = "mist_of_eras.app_language"
     private static let appearanceDefaultsKey = "mist_of_eras.appearance_mode"
     private static let themePresetDefaultsKey = "mist_of_eras.theme_preset"
     private static let fogEdgeStyleDefaultsKey = "mist_of_eras.fog_edge_style"
@@ -155,6 +160,7 @@ public final class AppViewModel: ObservableObject {
 
     @Published public var selectedTab: AppTab = .explore
     @Published public var atlasInitialSection: HeritageAtlasView.AtlasSection = .catalog
+    @Published public var appLanguage: AppLanguage
     @Published public var appearanceMode: AppearanceMode
     @Published public var themePreset: AppThemePreset
     @Published public var fogEdgeStyle: FogEdgeStyle
@@ -223,6 +229,8 @@ public final class AppViewModel: ObservableObject {
         self.healthKitImporter = healthKitImporter
         self.persistenceWriter = PersistenceWriter(persistence: persistence, binaryStore: binaryStore)
 
+        let savedLanguage = UserDefaults.standard.string(forKey: Self.appLanguageDefaultsKey)
+            .flatMap(AppLanguage.init(rawValue:)) ?? .system
         let savedAppearance = UserDefaults.standard.string(forKey: Self.appearanceDefaultsKey)
             .flatMap(AppearanceMode.init(rawValue:)) ?? .dark
         let savedPreset = UserDefaults.standard.string(forKey: Self.themePresetDefaultsKey)
@@ -237,6 +245,8 @@ public final class AppViewModel: ObservableObject {
             }
             return min(1.0, max(0.25, UserDefaults.standard.double(forKey: Self.historicalMapOpacityDefaultsKey)))
         }()
+        self.appLanguage = savedLanguage
+        speechService.preferredLanguage = savedLanguage.resolved
         self.appearanceMode = savedAppearance
         self.themePreset = savedPreset
         self.fogEdgeStyle = savedFogEdge
@@ -451,6 +461,17 @@ public final class AppViewModel: ObservableObject {
         return themePreset.palette(isDark: useDark)
     }
 
+    public var resolvedLanguage: AppLanguage {
+        appLanguage.resolved
+    }
+
+    public func setAppLanguage(_ language: AppLanguage) {
+        MistTheme.Haptics.lightTap()
+        appLanguage = language
+        UserDefaults.standard.set(language.rawValue, forKey: Self.appLanguageDefaultsKey)
+        speechService.preferredLanguage = language.resolved
+    }
+
     public func setAppearanceMode(_ mode: AppearanceMode) {
         appearanceMode = mode
         UserDefaults.standard.set(mode.rawValue, forKey: Self.appearanceDefaultsKey)
@@ -510,7 +531,7 @@ public final class AppViewModel: ObservableObject {
             if locationService.isTrackingActive {
                 locationService.pauseTracking()
             }
-            lastEraseSummary = "單指點擊或拖曳塗抹地圖即可擦除 GPS 漂移迷霧（雙指移動地圖）"
+            lastEraseSummary = L10n.tr("單指點擊或拖曳塗抹地圖即可擦除 GPS 漂移迷霧（雙指移動地圖）", lang: resolvedLanguage)
         } else {
             fogEngine.endEraseStroke()
             lastEraseSummary = nil
@@ -539,7 +560,7 @@ public final class AppViewModel: ObservableObject {
                     Self.logger.error("Failed to synchronize erasure to archived journeys: \(error.localizedDescription, privacy: .public)")
                 }
             }
-            lastEraseSummary = "已擦除 \(result.erasedCellCount) 格迷霧、\(result.erasedRoutePointCount) 個漂移點"
+            lastEraseSummary = L10n.fmt("已擦除 %d 格迷霧、%d 個漂移點", lang: resolvedLanguage, result.erasedCellCount, result.erasedRoutePointCount)
             schedulePersistenceSave()
         }
     }
@@ -548,7 +569,7 @@ public final class AppViewModel: ObservableObject {
         guard fogEngine.undoLastErase() else { return }
         MistTheme.Haptics.mediumImpact()
         syncSnapshotFromEngine(requiresFullFogRefresh: true)
-        lastEraseSummary = "已復原上一步擦除操作"
+        lastEraseSummary = L10n.tr("已復原上一步擦除操作", lang: resolvedLanguage)
         schedulePersistenceSave()
     }
 
@@ -1236,7 +1257,9 @@ public final class AppViewModel: ObservableObject {
         triggerComponents.minute = 0
 
         let requestID = "mist_of_eras.recap_opening.\(year)_Q\(quarter)"
-        let seasonLabel = ["春季", "夏季", "秋季", "冬季"][min(max(0, quarter - 1), 3)]
+        let seasonKey = ["春季", "夏季", "秋季", "冬季"][min(max(0, quarter - 1), 3)]
+        let lang = resolvedLanguage
+        let seasonLabel = L10n.tr(seasonKey, lang: lang)
         let scheduledComponents = triggerComponents
 
         Task { @MainActor in
@@ -1249,8 +1272,8 @@ public final class AppViewModel: ObservableObject {
             guard !requests.contains(where: { $0.identifier == requestID }) else { return }
 
             let content = UNMutableNotificationContent()
-            content.title = "\(year) \(seasonLabel)探索特展已開幕"
-            content.body = "打開《時代迷霧》獎章獎狀館，漫步你的 11 展廳歷史探索回顧特展。"
+            content.title = L10n.fmt("%lld %@探索特展已開幕", lang: lang, Int64(year), seasonLabel)
+            content.body = L10n.tr("打開《時代迷霧》獎章獎狀館，漫步你的 11 展廳歷史探索回顧特展。", lang: lang)
             content.sound = .default
 
             let trigger = UNCalendarNotificationTrigger(dateMatching: scheduledComponents, repeats: false)
@@ -1495,6 +1518,11 @@ public final class AppViewModel: ObservableObject {
         }
         if arguments.contains("-openThemeStudio") {
             isThemeStudioPresented = true
+        }
+        if let langIdx = arguments.firstIndex(of: "-appLanguage"),
+           langIdx + 1 < arguments.count,
+           let lang = AppLanguage(rawValue: arguments[langIdx + 1]) {
+            setAppLanguage(lang)
         }
         if let appearanceIdx = arguments.firstIndex(of: "-appearance"),
            appearanceIdx + 1 < arguments.count,

@@ -17,9 +17,14 @@ public struct AchievementsView: View {
             case .passport: return "globe.asia.australia.fill"
             }
         }
+
+        public func title(for lang: AppLanguage) -> String {
+            L10n.tr(rawValue, lang: lang)
+        }
     }
 
     @Environment(\.mistPalette) private var palette
+    @Environment(\.mistLanguage) private var lang
 
     let progress: ExplorerProgress
     let landmarks: [HistoricalLandmark]
@@ -57,22 +62,24 @@ public struct AchievementsView: View {
         self.onOpenPoster = onOpenPoster
     }
 
-    private static let shortDateFormatter: DateFormatter = {
+    private func shortDateText(_ date: Date) -> String {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "zh_Hant_TW")
+        f.locale = lang.locale
         f.dateFormat = "yyyy/MM/dd"
-        return f
-    }()
+        return f.string(from: date)
+    }
 
     private var explorerRankTitle: String {
         let unlocked = progress.unlockedLandmarks.count
+        let key: String
         switch unlocked {
-        case 0: return "見習製圖學徒"
-        case 1...2: return "城垣踏查行者"
-        case 3...5: return "青銅歷史製圖師"
-        case 6...8: return "黃金史蹟典藏家"
-        default: return "傳奇時代大航海家"
+        case 0: key = "見習製圖學徒"
+        case 1...2: key = "城垣踏查行者"
+        case 3...5: key = "青銅歷史製圖師"
+        case 6...8: key = "黃金史蹟典藏家"
+        default: key = "傳奇時代大航海家"
         }
+        return L10n.tr(key, lang: lang)
     }
 
     private var featuredRecapEntry: RecapPeriodEntry? {
@@ -116,7 +123,7 @@ public struct AchievementsView: View {
                     .padding(.bottom, 108)
                 }
             }
-            .navigationTitle("獎章與護照館")
+            .navigationTitle(L10n.tr("獎章與護照館", lang: lang))
             .navigationBarTitleDisplayMode(.large)
             .toolbarColorScheme(palette.isDark ? .dark : .light, for: .navigationBar)
         }
@@ -139,14 +146,14 @@ public struct AchievementsView: View {
                         Image(systemName: "building.columns.fill")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(palette.accent)
-                        Text(eligible ? "探索特展 · 已開幕" : "探索特展 · 籌備中")
+                        Text(L10n.tr(eligible ? "探索特展 · 已開幕" : "探索特展 · 籌備中", lang: lang))
                             .font(MistType.caption.weight(.semibold))
                             .foregroundStyle(palette.accent)
                         if eligible && hasUnreadRecap {
                             Circle()
                                 .fill(palette.sealColor)
                                 .frame(width: 7, height: 7)
-                                .accessibilityLabel("有未閱讀的新一期特展")
+                                .accessibilityLabel(L10n.tr("有未閱讀的新一期特展", lang: lang))
                         }
                         Spacer()
                         if eligible {
@@ -156,17 +163,17 @@ public struct AchievementsView: View {
                         }
                     }
 
-                    Text(featured.summary.periodLabel)
+                    Text(featured.summary.localizedPeriodLabel(for: lang))
                         .font(MistType.title)
                         .foregroundStyle(palette.primaryText)
 
                     if eligible {
-                        Text("本期共完成 \(featured.summary.journeyCount) 趟真實探索，點此漫步 11 展廳年度／季度特展與 9:16 典藏海報。")
+                        Text(L10n.fmt("本期共完成 %d 趟真實探索，點此漫步 11 展廳年度／季度特展與 9:16 典藏海報。", lang: lang, featured.summary.journeyCount))
                             .font(MistType.body)
                             .foregroundStyle(palette.secondaryText)
                             .multilineTextAlignment(.leading)
                     } else {
-                        Text("再完成 \(remaining) 趟真實探索（GPS 或匯入軌跡）即可開展本期特展。")
+                        Text(L10n.fmt("再完成 %d 趟真實探索（GPS 或匯入軌跡）即可開展本期特展。", lang: lang, remaining))
                             .font(MistType.body)
                             .foregroundStyle(palette.secondaryText)
                             .multilineTextAlignment(.leading)
@@ -193,7 +200,7 @@ public struct AchievementsView: View {
                         }
                     } label: {
                         HStack {
-                            Text("特展典藏室（過去 \(archiveRecapEntries.count) 期）")
+                            Text(L10n.fmt("特展典藏室（過去 %d 期）", lang: lang, archiveRecapEntries.count))
                                 .font(MistType.caption.weight(.semibold))
                                 .foregroundStyle(palette.secondaryText)
                             Spacer()
@@ -205,7 +212,7 @@ public struct AchievementsView: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("展開或收合特展典藏室")
+                    .accessibilityLabel(L10n.tr("展開或收合特展典藏室", lang: lang))
 
                     if isArchiveExpanded {
                         ForEach(archiveRecapEntries) { entry in
@@ -215,10 +222,10 @@ public struct AchievementsView: View {
                             } label: {
                                 HStack {
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(entry.summary.periodLabel)
+                                        Text(entry.summary.localizedPeriodLabel(for: lang))
                                             .font(MistType.body.weight(.medium))
                                             .foregroundStyle(palette.primaryText)
-                                        Text("\(entry.summary.journeyCount) 趟旅程 · \(String(format: "%.1f km", entry.summary.totalDistanceMeters / 1_000.0))")
+                                        Text(L10n.fmt("%d 趟旅程 · %.1f km", lang: lang, entry.summary.journeyCount, entry.summary.totalDistanceMeters / 1_000.0))
                                             .font(MistType.caption)
                                             .foregroundStyle(palette.mutedText)
                                     }
@@ -274,7 +281,7 @@ public struct AchievementsView: View {
                     Circle()
                         .fill(palette.secondaryAccent)
                         .frame(width: 6, height: 6)
-                    Text("\(progress.earnedMedals.count)/\(medals.count) 獎章")
+                    Text(L10n.fmt("%d/%d 獎章", lang: lang, progress.earnedMedals.count, medals.count))
                         .font(MistType.metricCompact)
                         .foregroundStyle(palette.primaryText)
                 }
@@ -283,7 +290,7 @@ public struct AchievementsView: View {
                     Image(systemName: "scroll.fill")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(palette.accent)
-                    Text("\(progress.certificates.count) 獎狀")
+                    Text(L10n.fmt("%d 獎狀", lang: lang, progress.certificates.count))
                         .font(MistType.metricCompact)
                         .foregroundStyle(palette.secondaryText)
                 }
@@ -292,7 +299,7 @@ public struct AchievementsView: View {
                     Image(systemName: "globe.asia.australia.fill")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(palette.accent)
-                    Text("\(progress.visitedCountryCount) 國")
+                    Text(L10n.fmt("%d 國", lang: lang, progress.visitedCountryCount))
                         .font(MistType.metricCompact)
                         .foregroundStyle(palette.secondaryText)
                 }
@@ -328,7 +335,7 @@ public struct AchievementsView: View {
                     HStack(spacing: Space.xs) {
                         Image(systemName: tab.iconName)
                             .font(.caption.weight(.semibold))
-                        Text(tab.rawValue)
+                        Text(tab.title(for: lang))
                             .font(MistType.caption.weight(isSelected ? .semibold : .medium))
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
@@ -386,7 +393,7 @@ public struct AchievementsView: View {
                             HStack(spacing: Space.xs) {
                                 Image(systemName: "arrow.up.arrow.down")
                                     .font(.caption2.weight(.semibold))
-                                Text(option.displayName)
+                                Text(option.displayName(for: lang))
                                     .font(MistType.caption.weight(isSelected ? .semibold : .medium))
                             }
                             .foregroundStyle(isSelected ? palette.accentForeground : palette.secondaryText)
@@ -408,7 +415,7 @@ public struct AchievementsView: View {
                 .padding(.vertical, 2)
             }
 
-            Text("點擊任一獎章可翻轉查看詳細達成條件與分類")
+            Text(L10n.tr("點擊任一獎章可翻轉查看詳細達成條件與分類", lang: lang))
                 .font(MistType.caption)
                 .foregroundStyle(palette.mutedText)
 
@@ -418,18 +425,19 @@ public struct AchievementsView: View {
             ) {
                 ForEach(sortedItems) { item in
                     let pct = Int((item.progressFraction * 100).rounded())
+                    let catName = item.medal.category.displayName(for: lang)
                     let progressLabel = item.isUnlocked
-                        ? "已達成 · \(item.medal.category.displayName)"
+                        ? L10n.fmt("已達成 · %@", lang: lang, catName)
                         : "\(item.currentValueText) (\(pct)%)"
                     MedalMedallionView(
-                        title: item.medal.title,
-                        subtitle: "【\(item.medal.category.displayName)】\(item.medal.condition.requirementText)",
+                        title: item.medal.localizedTitle(for: lang),
+                        subtitle: L10n.fmt("【%@】%@", lang: lang, catName, item.medal.condition.requirementText(for: lang)),
                         iconName: item.medal.iconName,
                         style: metallicStyle(for: item.medal.tier),
                         isUnlocked: item.isUnlocked,
                         progress: item.progressFraction,
                         progressText: progressLabel,
-                        unlockedDateText: item.earnedAt.map { Self.shortDateFormatter.string(from: $0) }
+                        unlockedDateText: item.earnedAt.map { shortDateText($0) }
                     )
                 }
             }
@@ -446,11 +454,11 @@ public struct AchievementsView: View {
                         .font(.largeTitle)
                         .foregroundStyle(palette.mutedText)
 
-                    Text("尚無典藏認證獎狀")
+                    Text(L10n.tr("尚無典藏認證獎狀", lang: lang))
                         .font(MistType.title)
                         .foregroundStyle(palette.primaryText)
 
-                    Text("回到探索地圖啟動「虛擬漫步」或匯入範例 GPX 路線，解鎖歷史遺跡與獎章即可獲頒精裝古風認證獎狀。")
+                    Text(L10n.tr("回到探索地圖啟動「虛擬漫步」或匯入範例 GPX 路線，解鎖歷史遺跡與獎章即可獲頒精裝古風認證獎狀。", lang: lang))
                         .font(MistType.body)
                         .foregroundStyle(palette.secondaryText)
                         .multilineTextAlignment(.center)
@@ -476,7 +484,8 @@ public struct AchievementsView: View {
                         } label: {
                             CertificateGalleryCard(
                                 certificate: certificate,
-                                issuedDateText: Self.shortDateFormatter.string(from: certificate.issuedAt)
+                                issuedDateText: shortDateText(certificate.issuedAt),
+                                landmarks: landmarks
                             )
                         }
                         .buttonStyle(.plain)
@@ -500,8 +509,10 @@ public struct AchievementsView: View {
 /// 典藏獎狀列表卡片（保留古典羊皮紙漸層、四角飾線與朱砂印章）
 private struct CertificateGalleryCard: View {
     @Environment(\.mistPalette) private var palette
+    @Environment(\.mistLanguage) private var lang
     let certificate: Certificate
     let issuedDateText: String
+    let landmarks: [HistoricalLandmark]
 
     var body: some View {
         ZStack {
@@ -517,7 +528,7 @@ private struct CertificateGalleryCard: View {
             HStack(spacing: Space.m) {
                 VStack(alignment: .leading, spacing: Space.xs + 2) {
                     HStack(spacing: Space.s) {
-                        Text(certificate.kind == .landmarkDiscovery ? "史蹟解鎖證書" : "榮譽獎章證書")
+                        Text(L10n.tr(certificate.kind == .landmarkDiscovery ? "史蹟解鎖證書" : "榮譽獎章證書", lang: lang))
                             .font(MistType.caption.weight(.semibold))
                             .foregroundStyle(palette.sealDeepColor)
                             .padding(.horizontal, Space.s)
@@ -530,19 +541,19 @@ private struct CertificateGalleryCard: View {
                             .lineLimit(1)
                     }
 
-                    Text(certificate.title)
+                    Text(certificate.localizedTitle(for: lang, landmarks: landmarks))
                         .font(MistType.title)
                         .foregroundStyle(palette.parchmentInk)
                         .lineLimit(2)
 
-                    Text("「\(certificate.subjectName)」")
+                    Text(L10n.fmt("「%@」", lang: lang, certificate.localizedSubjectName(for: lang, landmarks: landmarks)))
                         .font(MistType.headline)
                         .foregroundStyle(palette.sealDeepColor)
                         .lineLimit(1)
 
                     HStack(spacing: Space.m) {
                         Label(issuedDateText, systemImage: "calendar")
-                        Label("檢視與分享", systemImage: "arrow.up.right.square")
+                        Label(L10n.tr("檢視與分享", lang: lang), systemImage: "arrow.up.right.square")
                     }
                     .font(MistType.caption)
                     .foregroundStyle(palette.parchmentSepia)
@@ -552,8 +563,8 @@ private struct CertificateGalleryCard: View {
                 Spacer(minLength: Space.xs)
 
                 CinnabarSealView(
-                    titleTop: "時代迷霧",
-                    titleBottom: "認證印",
+                    titleTop: L10n.tr("時代迷霧", lang: lang),
+                    titleBottom: L10n.tr("認證印", lang: lang),
                     shape: certificate.sealStyle == .cinnabarClassic || certificate.sealStyle == .imperialGold ? .square : .circular,
                     size: 52,
                     animateDrop: false

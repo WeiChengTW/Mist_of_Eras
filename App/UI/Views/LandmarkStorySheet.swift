@@ -4,6 +4,7 @@ import MistCore
 /// 雜誌級歷史遺跡介紹與故事頁（克制博物館風：初訪全解鎖故事與冷知識、三階熟客印記進度與個人足跡日記）
 public struct LandmarkStorySheet: View {
     @Environment(\.mistPalette) private var palette
+    @Environment(\.mistLanguage) private var lang
     @Environment(\.dismiss) private var dismiss
 
     let landmark: HistoricalLandmark
@@ -83,12 +84,13 @@ public struct LandmarkStorySheet: View {
         return unlockRecord != nil ? .summaryOnly : .locked
     }
 
-    private static let dateFormatter: DateFormatter = {
+    private func formattedDate(_ date: Date) -> String {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "zh_Hant_TW")
-        f.dateFormat = "yyyy年MM月dd日 HH:mm"
-        return f
-    }()
+        f.locale = lang.locale
+        f.dateStyle = .medium
+        f.timeStyle = .short
+        return f.string(from: date)
+    }
 
     public var body: some View {
         NavigationStack {
@@ -107,7 +109,7 @@ public struct LandmarkStorySheet: View {
                             }
 
                             // Editorial summary lead
-                            Text(landmark.summary)
+                            Text(landmark.localizedSummary(for: lang))
                                 .font(MistType.headline)
                                 .foregroundStyle(palette.primaryText)
                                 .lineSpacing(6)
@@ -134,7 +136,7 @@ public struct LandmarkStorySheet: View {
                                     Image(systemName: "doc.text.magnifyingglass")
                                         .font(.caption)
                                         .foregroundStyle(palette.mutedText)
-                                    Text("史料出處：\(attribution)")
+                                    Text(L10n.fmt("史料出處：%@", lang: lang, L10n.tr(attribution, lang: lang)))
                                         .font(MistType.caption)
                                         .foregroundStyle(palette.mutedText)
                                 }
@@ -165,7 +167,7 @@ public struct LandmarkStorySheet: View {
                             HStack(spacing: Space.xs) {
                                 Image(systemName: isWishlisted ? "heart.fill" : "heart")
                                     .font(.caption.weight(.semibold))
-                                Text(isWishlisted ? "已收藏" : "想去")
+                                Text(isWishlisted ? L10n.tr("已收藏", lang: lang) : L10n.tr("想去", lang: lang))
                                     .font(MistType.caption.weight(.semibold))
                             }
                             .foregroundStyle(Color.white)
@@ -186,7 +188,7 @@ public struct LandmarkStorySheet: View {
                             .symbolRenderingMode(.palette)
                             .foregroundStyle(Color.white, Color.black.opacity(0.50))
                     }
-                    .accessibilityLabel("關閉故事頁")
+                    .accessibilityLabel(L10n.tr("關閉故事頁", lang: lang))
                     .accessibilityIdentifier("story_close_button")
                 }
             }
@@ -205,12 +207,12 @@ public struct LandmarkStorySheet: View {
                 .background(Circle().fill(palette.accent.opacity(0.12)))
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("語音導覽")
+                Text(L10n.tr("語音導覽", lang: lang))
                     .font(MistType.headline)
                     .foregroundStyle(palette.primaryText)
                 Text(isSpeechSpeakingThisLandmark
-                     ? (isSpeechPaused ? "已暫停朗讀" : "正在朗讀古蹟故事…")
-                     : "繁體中文語音朗讀，自動輕壓背景音樂")
+                     ? (isSpeechPaused ? L10n.tr("已暫停朗讀", lang: lang) : L10n.tr("正在朗讀古蹟故事…", lang: lang))
+                     : L10n.tr("依目前語言朗讀，自動輕壓背景音樂", lang: lang))
                     .font(MistType.caption)
                     .foregroundStyle(palette.secondaryText)
                     .lineLimit(1)
@@ -230,7 +232,7 @@ public struct LandmarkStorySheet: View {
                         .background(Circle().fill(palette.accent))
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(isSpeechPaused ? "繼續語音導覽" : "暫停語音導覽")
+                .accessibilityLabel(L10n.tr(isSpeechPaused ? "繼續語音導覽" : "暫停語音導覽", lang: lang))
                 .accessibilityIdentifier("story_speech_pause_button")
 
                 Button {
@@ -244,14 +246,14 @@ public struct LandmarkStorySheet: View {
                         .background(Circle().fill(palette.elevatedSurface))
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("停止語音導覽")
+                .accessibilityLabel(L10n.tr("停止語音導覽", lang: lang))
                 .accessibilityIdentifier("story_speech_stop_button")
             } else {
                 Button {
                     MistTheme.Haptics.lightTap()
                     onSpeakStory?()
                 } label: {
-                    Text("朗讀")
+                    Text(L10n.tr("朗讀", lang: lang))
                         .font(MistType.caption.weight(.semibold))
                         .foregroundStyle(palette.accentForeground)
                         .padding(.horizontal, Space.m)
@@ -259,7 +261,7 @@ public struct LandmarkStorySheet: View {
                         .background(Capsule().fill(palette.accent))
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("開始語音導覽朗讀\(landmark.name)")
+                .accessibilityLabel(L10n.fmt("開始語音導覽朗讀%@", lang: lang, landmark.localizedName(for: lang)))
                 .accessibilityIdentifier("story_speech_play_button")
             }
         }
@@ -279,10 +281,11 @@ public struct LandmarkStorySheet: View {
         if isLandmarkUnlocked {
             patronSealProgressCard
 
-            if !landmark.fullStory.isEmpty {
+            let fullText = landmark.localizedFullStory(for: lang)
+            if !fullText.isEmpty {
                 VStack(alignment: .leading, spacing: Space.m) {
-                    sectionHeading(title: "歷史長卷", icon: "book.closed.fill")
-                    Text(landmark.fullStory)
+                    sectionHeading(title: L10n.tr("歷史長卷", lang: lang), icon: "book.closed.fill")
+                    Text(fullText)
                         .font(MistType.body)
                         .foregroundStyle(palette.secondaryText)
                         .lineSpacing(7)
@@ -307,13 +310,13 @@ public struct LandmarkStorySheet: View {
             }
 
             lockedHintCard(
-                stageBadge: landmark.contentTier == .featured ? "尚未踏足" : "登錄古蹟 · 未踏足",
-                title: landmark.contentTier == .featured ? "迷霧籠罩中的歷史檔案" : "親臨現場即可點亮此文化資產",
+                stageBadge: landmark.contentTier == .featured ? L10n.tr("尚未踏足", lang: lang) : L10n.tr("登錄古蹟 · 未踏足", lang: lang),
+                title: landmark.contentTier == .featured ? L10n.tr("迷霧籠罩中的歷史檔案", lang: lang) : L10n.tr("親臨現場即可點亮此文化資產", lang: lang),
                 subtitle: {
                     let layerHint = (landmark.eraLayers?.isEmpty == false)
-                        ? "（收錄 \(landmark.eraLayers?.count ?? 0) 層時代地層剖面）"
+                        ? L10n.fmt("（收錄 %d 層時代地層剖面）", lang: lang, landmark.eraLayers?.count ?? 0)
                         : ""
-                    return "步行或以虛擬漫步靠近「\(landmark.name)」\(Int(landmark.unlockRadiusMeters)) 公尺內，第 1 次抵達即可完整解鎖歷史故事、建築亮點與冷知識\(layerHint)，重訪可累積「初訪 → 熟客 → 守護者」印記。"
+                    return L10n.fmt("步行或以虛擬漫步靠近「%1$@」%2$d 公尺內，第 1 次抵達即可完整解鎖歷史故事、建築亮點與冷知識%3$@，重訪可累積「初訪 → 熟客 → 守護者」印記。", lang: lang, landmark.localizedName(for: lang), Int(landmark.unlockRadiusMeters), layerHint)
                 }()
             )
         }
@@ -322,7 +325,7 @@ public struct LandmarkStorySheet: View {
     /// C3 時代地層剖面垂直時間線
     private func eraLayersSection(_ layers: [LandmarkEraLayer]) -> some View {
         VStack(alignment: .leading, spacing: Space.m) {
-            sectionHeading(title: "時代地層", icon: "square.3.layers.3d")
+            sectionHeading(title: L10n.tr("時代地層", lang: lang), icon: "square.3.layers.3d")
 
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(layers.enumerated()), id: \.element.id) { index, layer in
@@ -347,7 +350,7 @@ public struct LandmarkStorySheet: View {
                                     .font(MistType.editorialNumber)
                                     .fontWeight(.semibold)
                                     .foregroundStyle(palette.accent)
-                                Text("· \(layer.era.shortTitle)")
+                                Text("· \(layer.era.shortTitle(for: lang))")
                                     .font(MistType.caption)
                                     .foregroundStyle(palette.mutedText)
                             }
@@ -378,19 +381,19 @@ public struct LandmarkStorySheet: View {
     private var patronSealProgressCard: some View {
         let visits = max(1, visitCount)
         let tiers: [(stage: LandmarkUnlockStage, requirement: String, minVisits: Int)] = [
-            (.summaryOnly, "1 次", 1),
-            (.storyUnlocked, "2 次", 2),
-            (.mastered, "3+ 次", 3)
+            (.summaryOnly, L10n.tr("1 次", lang: lang), 1),
+            (.storyUnlocked, L10n.tr("2 次", lang: lang), 2),
+            (.mastered, L10n.tr("3+ 次", lang: lang), 3)
         ]
 
         let nextHint: String = {
             switch visits {
             case ...1:
-                return "已獲得初訪印記並完整解鎖故事與冷知識；再造訪 1 次升級為「熟客印記」。"
+                return L10n.tr("已獲得初訪印記並完整解鎖故事與冷知識；再造訪 1 次升級為「熟客印記」。", lang: lang)
             case 2:
-                return "已升級為熟客印記；再造訪 1 次即可晉升為「古蹟守護者」。"
+                return L10n.tr("已升級為熟客印記；再造訪 1 次即可晉升為「古蹟守護者」。", lang: lang)
             default:
-                return "已晉升「古蹟守護者」，累積造訪 \(visits) 次並永誌守護者方章。"
+                return L10n.fmt("已晉升「古蹟守護者」，累積造訪 %d 次並永誌守護者方章。", lang: lang, visits)
             }
         }()
 
@@ -399,11 +402,11 @@ public struct LandmarkStorySheet: View {
                 Image(systemName: visits >= 3 ? "seal.fill" : "seal")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(palette.accent)
-                Text("熟客印記")
+                Text(L10n.tr("熟客印記", lang: lang))
                     .font(MistType.headline)
                     .foregroundStyle(palette.primaryText)
                 Spacer()
-                Text(visits >= 3 ? "古蹟守護者" : "已造訪 \(visits) 次")
+                Text(visits >= 3 ? L10n.tr("古蹟守護者", lang: lang) : L10n.fmt("已造訪 %d 次", lang: lang, visits))
                     .font(MistType.caption.weight(.semibold))
                     .foregroundStyle(palette.accent)
                     .padding(.horizontal, Space.s)
@@ -433,7 +436,7 @@ public struct LandmarkStorySheet: View {
                             }
                         }
 
-                        Text(tier.stage.sealTitle)
+                        Text(tier.stage.sealTitle(for: lang))
                             .font(MistType.caption.weight(reached ? .semibold : .regular))
                             .foregroundStyle(reached ? palette.primaryText : palette.mutedText)
 
@@ -504,7 +507,7 @@ public struct LandmarkStorySheet: View {
     /// 建築與文化亮點（單層卡片 + Divider 分隔，消除巢狀卡片）
     private var highlightsListView: some View {
         VStack(alignment: .leading, spacing: Space.m) {
-            sectionHeading(title: "建築與文化亮點", icon: "building.columns.fill")
+            sectionHeading(title: L10n.tr("建築與文化亮點", lang: lang), icon: "building.columns.fill")
 
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(landmark.architecturalHighlights.enumerated()), id: \.offset) { idx, highlight in
@@ -549,7 +552,7 @@ public struct LandmarkStorySheet: View {
                 Image(systemName: "lightbulb.fill")
                     .font(.subheadline)
                     .foregroundStyle(palette.accent)
-                Text("歷史冷知識 · 檔案筆記")
+                Text(L10n.tr("歷史冷知識 · 檔案筆記", lang: lang))
                     .font(MistType.headline)
                     .foregroundStyle(palette.primaryText)
                 Spacer()
@@ -582,12 +585,12 @@ public struct LandmarkStorySheet: View {
 
     private var archiveMetadataCard: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            if let category = landmark.category {
+            if let category = landmark.localizedCategory(for: lang) {
                 HStack(spacing: Space.s) {
                     Image(systemName: "rosette")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(palette.accent)
-                    Text("文資級別：\(category)")
+                    Text(L10n.fmt("文資級別：%@", lang: lang, category))
                         .font(MistType.body.weight(.medium))
                         .foregroundStyle(palette.primaryText)
                 }
@@ -600,7 +603,7 @@ public struct LandmarkStorySheet: View {
                     Image(systemName: "mappin.circle")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(palette.accent)
-                    Text("地點位址：\(address)")
+                    Text(L10n.fmt("地點位址：%@", lang: lang, address))
                         .font(MistType.body)
                         .foregroundStyle(palette.secondaryText)
                 }
@@ -623,13 +626,13 @@ public struct LandmarkStorySheet: View {
     private var personalJournalCard: some View {
         VStack(alignment: .leading, spacing: Space.m) {
             HStack {
-                sectionHeading(title: "我的足跡日記", icon: "pencil.and.outline")
+                sectionHeading(title: L10n.tr("我的足跡日記", lang: lang), icon: "pencil.and.outline")
                 if noteSavedBanner {
                     HStack(spacing: Space.xs) {
                         Circle()
                             .fill(palette.secondaryAccent)
                             .frame(width: 6, height: 6)
-                        Text("已儲存")
+                        Text(L10n.tr("已儲存", lang: lang))
                             .font(MistType.caption.weight(.semibold))
                             .foregroundStyle(palette.primaryText)
                     }
@@ -645,7 +648,7 @@ public struct LandmarkStorySheet: View {
                             MistTheme.Haptics.lightTap()
                             draftMood = mood
                         } label: {
-                            Text(mood)
+                            Text(L10n.tr(mood, lang: lang))
                                 .font(MistType.caption.weight(selected ? .semibold : .regular))
                                 .foregroundStyle(selected ? palette.accentForeground : palette.secondaryText)
                                 .padding(.horizontal, Space.m)
@@ -659,7 +662,7 @@ public struct LandmarkStorySheet: View {
                 }
             }
 
-            TextField("記錄你造訪「\(landmark.name)」的心情、天氣或旅途故事…", text: $draftNoteText, axis: .vertical)
+            TextField(L10n.fmt("記錄你造訪「%@」的心情、天氣或旅途故事…", lang: lang, landmark.localizedName(for: lang)), text: $draftNoteText, axis: .vertical)
                 .lineLimit(3...6)
                 .font(MistType.body)
                 .foregroundStyle(palette.primaryText)
@@ -684,7 +687,7 @@ public struct LandmarkStorySheet: View {
                         withAnimation { noteSavedBanner = false }
                     }
                 } label: {
-                    Label("儲存日記", systemImage: "checkmark.circle.fill")
+                    Label(L10n.tr("儲存日記", lang: lang), systemImage: "checkmark.circle.fill")
                         .font(MistType.caption.weight(.semibold))
                         .foregroundStyle(palette.accentForeground)
                         .padding(.horizontal, Space.l)
@@ -700,7 +703,7 @@ public struct LandmarkStorySheet: View {
                         draftNoteText = ""
                         onDeleteNote()
                     } label: {
-                        Label("清除", systemImage: "trash")
+                        Label(L10n.tr("清除", lang: lang), systemImage: "trash")
                             .font(MistType.caption.weight(.semibold))
                             .foregroundStyle(palette.sealColor)
                             .padding(.horizontal, Space.m)
@@ -713,7 +716,7 @@ public struct LandmarkStorySheet: View {
                 Spacer()
 
                 if let updated = existingNote?.updatedAt {
-                    Text(Self.dateFormatter.string(from: updated))
+                    Text(formattedDate(updated))
                         .font(MistType.mono)
                         .foregroundStyle(palette.mutedText)
                 }
@@ -745,27 +748,27 @@ public struct LandmarkStorySheet: View {
 
             VStack(alignment: .leading, spacing: Space.s) {
                 HStack(spacing: Space.s) {
-                    EraPillBadge(title: landmark.era.displayName, color: Color.white, icon: landmark.era.symbolName)
+                    EraPillBadge(title: landmark.era.displayName(for: lang), color: Color.white, icon: landmark.era.symbolName)
                     EraPillBadge(
-                        title: landmark.contentTier == .featured ? "典藏故事" : "登錄古蹟",
+                        title: landmark.contentTier == .featured ? L10n.tr("典藏故事", lang: lang) : L10n.tr("登錄古蹟", lang: lang),
                         color: Color.white,
                         icon: landmark.contentTier == .featured ? "star.fill" : "building.columns"
                     )
                 }
 
-                Text(landmark.name)
+                Text(landmark.localizedName(for: lang))
                     .font(MistType.display)
                     .foregroundStyle(Color.white)
                     .fixedSize(horizontal: false, vertical: true)
 
-                Text(landmark.subtitle)
+                Text(landmark.localizedSubtitle(for: lang))
                     .font(MistType.body)
                     .foregroundStyle(Color.white.opacity(0.90))
                     .fixedSize(horizontal: false, vertical: true)
 
                 HStack(spacing: Space.l) {
-                    Label(landmark.yearBuilt, systemImage: "calendar")
-                    Label("\(landmark.country) · \(landmark.city)", systemImage: "mappin.and.ellipse")
+                    Label(landmark.localizedYearBuilt(for: lang), systemImage: "calendar")
+                    Label("\(landmark.localizedCountry(for: lang)) · \(landmark.city)", systemImage: "mappin.and.ellipse")
                 }
                 .font(MistType.caption.weight(.medium))
                 .foregroundStyle(Color.white.opacity(0.85))
@@ -791,22 +794,22 @@ public struct LandmarkStorySheet: View {
                             .font(.caption)
                             .foregroundStyle(palette.accent)
                     }
-                    Text(unlockRecord != nil ? "\(effectiveStage.displayName) · 已造訪 \(max(1, visitCount)) 次" : "尚未踏足此處迷霧")
+                    Text(unlockRecord != nil ? L10n.fmt("%1$@ · 已造訪 %2$d 次", lang: lang, effectiveStage.displayName(for: lang), max(1, visitCount)) : L10n.tr("尚未踏足此處迷霧", lang: lang))
                         .font(MistType.headline)
                         .foregroundStyle(palette.primaryText)
                 }
 
                 if let unlockRecord {
-                    Text("初訪解鎖：\(Self.dateFormatter.string(from: unlockRecord.unlockedAt))")
+                    Text(L10n.fmt("初訪解鎖：%@", lang: lang, formattedDate(unlockRecord.unlockedAt)))
                         .font(MistType.caption)
                         .foregroundStyle(palette.secondaryText)
                 } else {
-                    Text("解鎖半徑：距離目標 \(Int(landmark.unlockRadiusMeters)) 公尺內自動解鎖")
+                    Text(L10n.fmt("解鎖半徑：距離目標 %d 公尺內自動解鎖", lang: lang, Int(landmark.unlockRadiusMeters)))
                         .font(MistType.caption)
                         .foregroundStyle(palette.secondaryText)
                 }
 
-                Text("座標戳記：\(landmark.coordinate.formattedDecimal)")
+                Text(L10n.fmt("座標戳記：%@", lang: lang, landmark.coordinate.formattedDecimal))
                     .font(MistType.mono)
                     .foregroundStyle(palette.accent)
             }
@@ -817,11 +820,11 @@ public struct LandmarkStorySheet: View {
                 let sealSpec: (top: String, bottom: String, shape: CinnabarSealView.ShapeKind) = {
                     switch effectiveStage {
                     case .mastered:
-                        return ("古蹟", "守護者", .square)
+                        return (L10n.tr("古蹟", lang: lang), L10n.tr("守護者", lang: lang), .square)
                     case .storyUnlocked:
-                        return ("熟客", "印記", .circular)
+                        return (L10n.tr("熟客", lang: lang), L10n.tr("印記", lang: lang), .circular)
                     case .summaryOnly, .locked:
-                        return ("初訪", "印記", .circular)
+                        return (L10n.tr("初訪", lang: lang), L10n.tr("印記", lang: lang), .circular)
                     }
                 }()
                 CinnabarSealView(
@@ -866,7 +869,7 @@ public struct LandmarkStorySheet: View {
                 } label: {
                     HStack(spacing: Space.s) {
                         Image(systemName: "scroll.fill")
-                        Text("查看專屬認證獎狀（\(certificate.certificateNumber)）")
+                        Text(L10n.fmt("查看專屬認證獎狀（%@）", lang: lang, certificate.certificateNumber))
                             .font(MistType.headline)
                     }
                     .foregroundStyle(palette.accentForeground)
@@ -889,7 +892,7 @@ public struct LandmarkStorySheet: View {
                 } label: {
                     HStack(spacing: Space.s) {
                         Image(systemName: "map.fill")
-                        Text("飛往地圖位置")
+                        Text(L10n.tr("飛往地圖位置", lang: lang))
                             .font(MistType.headline)
                     }
                     .foregroundStyle(palette.primaryText)
