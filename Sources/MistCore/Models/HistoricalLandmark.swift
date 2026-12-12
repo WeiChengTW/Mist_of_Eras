@@ -102,6 +102,8 @@ public struct HistoricalLandmark: Sendable, Codable, Hashable, Identifiable {
     public let yearBuilt: String
     public let yearBuiltNumeric: Int?
     public let sourceAttribution: String?
+    /// 內容後台的貢獻者署名（帳號名字），由 `sync_cms_stories.py pull` 寫入。
+    public let contributors: [String]
     public let summary: String
     public let fullStoryText: String?
     public let architecturalHighlights: [String]
@@ -149,6 +151,7 @@ public struct HistoricalLandmark: Sendable, Codable, Hashable, Identifiable {
         yearBuilt: String,
         yearBuiltNumeric: Int? = nil,
         sourceAttribution: String? = nil,
+        contributors: [String] = [],
         summary: String,
         fullStory: String? = nil,
         architecturalHighlights: [String] = [],
@@ -174,6 +177,7 @@ public struct HistoricalLandmark: Sendable, Codable, Hashable, Identifiable {
         self.yearBuilt = yearBuilt
         self.yearBuiltNumeric = yearBuiltNumeric
         self.sourceAttribution = sourceAttribution
+        self.contributors = contributors
         self.summary = summary
         self.fullStoryText = fullStory
         self.architecturalHighlights = architecturalHighlights
@@ -200,6 +204,7 @@ public struct HistoricalLandmark: Sendable, Codable, Hashable, Identifiable {
         case yearBuilt
         case yearBuiltNumeric
         case sourceAttribution
+        case contributors
         case summary
         case fullStory
         case architecturalHighlights
@@ -229,6 +234,7 @@ public struct HistoricalLandmark: Sendable, Codable, Hashable, Identifiable {
         self.yearBuilt = try container.decode(String.self, forKey: .yearBuilt)
         self.yearBuiltNumeric = try container.decodeIfPresent(Int.self, forKey: .yearBuiltNumeric)
         self.sourceAttribution = try container.decodeIfPresent(String.self, forKey: .sourceAttribution)
+        self.contributors = try container.decodeIfPresent([String].self, forKey: .contributors) ?? []
         self.summary = try container.decode(String.self, forKey: .summary)
         self.fullStoryText = try container.decodeIfPresent(String.self, forKey: .fullStory)
         self.architecturalHighlights = try container.decodeIfPresent([String].self, forKey: .architecturalHighlights) ?? []
@@ -256,6 +262,7 @@ public struct HistoricalLandmark: Sendable, Codable, Hashable, Identifiable {
         try container.encode(yearBuilt, forKey: .yearBuilt)
         try container.encodeIfPresent(yearBuiltNumeric, forKey: .yearBuiltNumeric)
         try container.encodeIfPresent(sourceAttribution, forKey: .sourceAttribution)
+        if !contributors.isEmpty { try container.encode(contributors, forKey: .contributors) }
         try container.encode(summary, forKey: .summary)
         try container.encodeIfPresent(fullStoryText, forKey: .fullStory)
         try container.encode(architecturalHighlights, forKey: .architecturalHighlights)

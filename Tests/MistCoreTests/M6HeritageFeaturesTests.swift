@@ -39,6 +39,16 @@ struct M6HeritageFeaturesTests {
         """
         let decoded = try JSONDecoder().decode(HistoricalLandmark.self, from: Data(legacyJSON.utf8))
         #expect(decoded.eraLayers == nil)
+        #expect(decoded.contributors.isEmpty)
+
+        // 後台署名：解碼後可再編碼回來
+        let credited = try JSONDecoder().decode(
+            HistoricalLandmark.self,
+            from: Data(legacyJSON.replacingOccurrences(of: "\"summary\"", with: "\"contributors\": [\"小明\", \"Amy\"], \"summary\"").utf8)
+        )
+        #expect(credited.contributors == ["小明", "Amy"])
+        let roundTrip = try JSONDecoder().decode(HistoricalLandmark.self, from: JSONEncoder().encode(credited))
+        #expect(roundTrip.contributors == ["小明", "Amy"])
     }
 
     @Test("C4: PlaceNameOriginCatalog discovers place-name origins once and merges across backups")

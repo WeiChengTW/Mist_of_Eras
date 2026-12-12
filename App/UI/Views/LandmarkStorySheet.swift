@@ -142,6 +142,17 @@ public struct LandmarkStorySheet: View {
                                 }
                             }
 
+                            if !landmark.contributors.isEmpty {
+                                HStack(alignment: .top, spacing: Space.s) {
+                                    Image(systemName: "person.2")
+                                        .font(.caption)
+                                        .foregroundStyle(palette.mutedText)
+                                    Text(L10n.fmt("故事貢獻：%@", lang: lang, landmark.contributors.joined(separator: L10n.tr("、", lang: lang))))
+                                        .font(MistType.caption)
+                                        .foregroundStyle(palette.mutedText)
+                                }
+                            }
+
                             actionButtons
                                 .padding(.top, Space.xs)
                                 .padding(.bottom, Space.xl)

@@ -84,6 +84,35 @@ export const Landmarks: CollectionConfig = {
       admin: { position: 'sidebar', description: '署名用；投稿採用時自動加入' },
     },
     {
+      // App 署名用：只輸出帳號的「名字」，沒填名字的不列（不外流 email）
+      name: 'credits',
+      type: 'text',
+      hasMany: true,
+      virtual: true,
+      admin: { hidden: true },
+      hooks: {
+        afterRead: [
+          async ({ data, req }) => {
+            const ids = ((data?.contributors ?? []) as (number | { id: number })[]).map((c) =>
+              typeof c === 'object' ? c.id : c,
+            )
+            if (!ids.length) return []
+            // ponytail: 每筆古蹟一次查詢，列表很大時再改批次
+            const { docs } = await req.payload.find({
+              collection: 'users',
+              where: { id: { in: ids } },
+              depth: 0,
+              pagination: false,
+              overrideAccess: true,
+              req,
+            })
+            const names = new Map(docs.map((u) => [u.id, u.name?.trim()]))
+            return ids.map((id) => names.get(id)).filter(Boolean)
+          },
+        ],
+      },
+    },
+    {
       type: 'tabs',
       tabs: [
         {

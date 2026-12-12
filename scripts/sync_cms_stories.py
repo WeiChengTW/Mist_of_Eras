@@ -67,6 +67,7 @@ def to_app(doc):
         "yearBuilt": doc.get("yearBuilt"),
         "yearBuiltNumeric": doc.get("yearBuiltNumeric"),
         "sourceAttribution": doc.get("sourceAttribution"),
+        "contributors": doc.get("credits"),
         "summary": doc.get("summary"),
         "fullStory": doc.get("fullStory"),
         "architecturalHighlights": [h["text"] for h in doc.get("architecturalHighlights") or [] if h.get("text")],
@@ -99,7 +100,7 @@ def to_app(doc):
 
 def to_cms(lm):
     """landmarks.json 格式 → 後台文件（push 用）。"""
-    doc = {k: v for k, v in lm.items() if k not in ("id", "contentTier", "architecturalHighlights", "eraLayers")}
+    doc = {k: v for k, v in lm.items() if k not in ("id", "contentTier", "architecturalHighlights", "eraLayers", "contributors")}
     doc["landmarkId"] = lm["id"]
     doc["architecturalHighlights"] = [{"text": t} for t in lm.get("architecturalHighlights", [])]
     doc["eraLayers"] = [{**{k: v for k, v in l.items() if k != "id"}, "layerId": l["id"]} for l in lm.get("eraLayers") or []]

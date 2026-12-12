@@ -213,6 +213,7 @@ export interface Landmark {
    * 署名用；投稿採用時自動加入
    */
   contributors?: (number | User)[] | null;
+  credits?: string[] | null;
   /**
    * 英數小寫加連字號，例如 taipei-north-gate。要覆蓋現有古蹟時填相同 ID。
    */
@@ -439,6 +440,7 @@ export interface LandmarksSelect<T extends boolean = true> {
   missing?: T;
   nearby?: T;
   contributors?: T;
+  credits?: T;
   landmarkId?: T;
   name?: T;
   subtitle?: T;
