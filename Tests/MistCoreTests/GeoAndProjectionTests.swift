@@ -53,7 +53,7 @@ struct GeoAndProjectionTests {
         #expect(landmarkIDs.count == LandmarkCatalog.all.count)
 
         let featured = LandmarkCatalog.all.filter { $0.contentTier == .featured }
-        #expect(featured.count == 14)
+        #expect(featured.count >= 14)  // 內容後台會持續新增精選故事
 
         for landmark in LandmarkCatalog.all {
             #expect(!landmark.name.isEmpty)
