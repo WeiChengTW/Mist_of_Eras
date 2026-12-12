@@ -73,8 +73,14 @@ public struct ExploreView: View {
                 selectedEraFilter: viewModel.selectedEraFilter,
                 isEraserMode: viewModel.isEraserMode,
                 eraserRadiusMeters: viewModel.eraserRadiusMeters,
+                onBeginEraseStroke: {
+                    viewModel.beginEraseStroke()
+                },
                 onEraseCoordinate: { coord in
                     viewModel.eraseFog(at: coord)
+                },
+                onEndEraseStroke: {
+                    viewModel.endEraseStroke()
                 },
                 onSelectLandmark: { landmark in
                     MistTheme.Haptics.lightTap()

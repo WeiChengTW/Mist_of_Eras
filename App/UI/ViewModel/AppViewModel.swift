@@ -141,8 +141,13 @@ public final class AppViewModel: ObservableObject {
             restored = try persistence.load() ?? ExplorerProgress(referenceAreaSquareMeters: configuration.referenceAreaSquareMeters)
         } catch {
             Self.logger.error("Failed to load explorer progress JSON: \(error.localizedDescription, privacy: .public)")
+            let backupFileName = Self.preserveCorruptProgressFile(at: persistence.fileURL)
             restored = ExplorerProgress(referenceAreaSquareMeters: configuration.referenceAreaSquareMeters)
-            loadErrorText = "讀取既有探索紀錄時發生錯誤（\(error.localizedDescription)），已暫時以新狀態啟動。"
+            if let backupFileName {
+                loadErrorText = "讀取既有探索紀錄失敗（\(error.localizedDescription)），已將損毀原檔備份保留為 \(backupFileName)，並以新狀態啟動。"
+            } else {
+                loadErrorText = "讀取既有探索紀錄失敗（\(error.localizedDescription)），已暫時以新狀態啟動。"
+            }
         }
 
         // Load LZFSE-compressed binary fog cells if available (reconciling highest visit counts)
@@ -359,8 +364,17 @@ public final class AppViewModel: ObservableObject {
             }
             lastEraseSummary = "單指點擊或拖曳塗抹地圖即可擦除 GPS 漂移迷霧（雙指移動地圖）"
         } else {
+            fogEngine.endEraseStroke()
             lastEraseSummary = nil
         }
+    }
+
+    public func beginEraseStroke() {
+        fogEngine.beginEraseStroke()
+    }
+
+    public func endEraseStroke() {
+        fogEngine.endEraseStroke()
     }
 
     public func eraseFog(at coordinate: GeoCoordinate) {
@@ -992,23 +1006,52 @@ public final class AppViewModel: ObservableObject {
         }
     }
 
+    /// Immediately cancels any pending throttled save and persists the latest progress snapshot.
+    public func flushPersistenceNow() {
+        pendingSaveTask?.cancel()
+        pendingSaveTask = nil
+        persistSnapshot(progress)
+    }
+
     /// Immediately saves current progress and LZFSE binary fog store, reporting any disk error instead of swallowing it.
     public func retrySaveProgress() {
-        pendingSaveTask?.cancel()
-        persistSnapshot(progress)
+        flushPersistenceNow()
     }
 
     public func dismissPersistenceError() {
         persistenceErrorMessage = nil
     }
 
+    /// Throttles persistence saves to at most once every 800ms without endlessly postponing under continuous updates.
     private func schedulePersistenceSave() {
-        pendingSaveTask?.cancel()
-        let snapshotToSave = progress
+        guard pendingSaveTask == nil else { return }
         pendingSaveTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(800))
-            guard !Task.isCancelled, let self else { return }
-            self.persistSnapshot(snapshotToSave)
+            guard let self else { return }
+            self.pendingSaveTask = nil
+            guard !Task.isCancelled else { return }
+            self.persistSnapshot(self.progress)
+        }
+    }
+
+    private static func preserveCorruptProgressFile(at sourceURL: URL) -> String? {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: sourceURL.path) else { return nil }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyyMMdd-HHmmss"
+        let backupName = "explorer_progress.corrupt-\(formatter.string(from: Date())).json"
+        let destinationURL = sourceURL.deletingLastPathComponent().appendingPathComponent(backupName)
+        do {
+            if fm.fileExists(atPath: destinationURL.path) {
+                try fm.removeItem(at: destinationURL)
+            }
+            try fm.moveItem(at: sourceURL, to: destinationURL)
+            Self.logger.notice("Preserved corrupt progress file at \(backupName, privacy: .public)")
+            return backupName
+        } catch {
+            Self.logger.error("Failed to rename corrupt progress file: \(error.localizedDescription, privacy: .public)")
+            return nil
         }
     }
 

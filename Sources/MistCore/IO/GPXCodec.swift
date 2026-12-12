@@ -391,7 +391,8 @@ private final class DateFormatterCache: @unchecked Sendable {
 
 private final class GPXParserDelegate: NSObject, XMLParserDelegate {
     private let defaultBaseDate: Date
-    private var syntheticIndex: Int = 0
+    private var syntheticElapsedSeconds: TimeInterval = 0
+    private var lastSyntheticCoordinate: GeoCoordinate?
 
     private var documentName: String?
     private var segments: [[RoutePoint]] = []
@@ -539,6 +540,7 @@ private final class GPXParserDelegate: NSObject, XMLParserDelegate {
         }
 
         if let lat = latValue, let lon = lonValue,
+           lat.isFinite, lon.isFinite,
            lat >= -90.0, lat <= 90.0,
            lon >= -180.0, lon <= 180.0 {
             activeCoordinate = GeoCoordinate(latitude: lat, longitude: lon)
@@ -556,8 +558,16 @@ private final class GPXParserDelegate: NSObject, XMLParserDelegate {
         }
         guard let kind = activePointKind, let coord = activeCoordinate else { return }
 
-        let timestamp = activeTimestamp ?? defaultBaseDate.addingTimeInterval(TimeInterval(syntheticIndex))
-        syntheticIndex += 1
+        let timestamp: Date
+        if let activeTimestamp {
+            timestamp = activeTimestamp
+        } else {
+            if let prevCoord = lastSyntheticCoordinate {
+                syntheticElapsedSeconds += max(1.0, prevCoord.distance(to: coord) / 1.5)
+            }
+            lastSyntheticCoordinate = coord
+            timestamp = defaultBaseDate.addingTimeInterval(syntheticElapsedSeconds)
+        }
         let point = RoutePoint(coordinate: coord, timestamp: timestamp)
 
         switch kind {

@@ -47,9 +47,12 @@ public final class FogOfWarEngine: @unchecked Sendable {
     private var _activeLandmarkIDs: Set<String> = []
     private var _powerProfile: TrackingPowerProfile = .balanced
     private var _eraseUndoStack: [ExplorerProgress] = []
+    private var _isInEraseStroke: Bool = false
+    private var _hasPushedStrokeSnapshot: Bool = false
     private var _journeyStartRouteIndex: Int = 0
     private var _journeyNewlyClearedCount: Int = 0
     private static let maxEraseUndoCount: Int = 20
+    public static let maxPlausibleSpeedMetersPerSecond: Double = 70.0
     public let landmarks: [HistoricalLandmark]
     public let medals: [Medal]
     public private(set) var configuration: FogConfiguration
@@ -135,6 +138,8 @@ public final class FogOfWarEngine: @unchecked Sendable {
         _activeFootprintTiles.removeAll(keepingCapacity: true)
         _activeLandmarkIDs.removeAll(keepingCapacity: true)
         _eraseUndoStack.removeAll(keepingCapacity: true)
+        _isInEraseStroke = false
+        _hasPushedStrokeSnapshot = false
         _journeyStartRouteIndex = _progress.routeHistory.count
         _journeyNewlyClearedCount = 0
         lock.unlock()
@@ -152,6 +157,8 @@ public final class FogOfWarEngine: @unchecked Sendable {
         _activeFootprintTiles.removeAll(keepingCapacity: true)
         _activeLandmarkIDs.removeAll(keepingCapacity: true)
         _eraseUndoStack.removeAll(keepingCapacity: true)
+        _isInEraseStroke = false
+        _hasPushedStrokeSnapshot = false
         _journeyStartRouteIndex = 0
         _journeyNewlyClearedCount = 0
         lock.unlock()
@@ -257,6 +264,23 @@ public final class FogOfWarEngine: @unchecked Sendable {
         return !_eraseUndoStack.isEmpty
     }
 
+    /// Begins a continuous drag-erase gesture so all `eraseFog` calls before `endEraseStroke()`
+    /// share at most one undo snapshot.
+    public func beginEraseStroke() {
+        lock.lock()
+        _isInEraseStroke = true
+        _hasPushedStrokeSnapshot = false
+        lock.unlock()
+    }
+
+    /// Ends the current drag-erase gesture.
+    public func endEraseStroke() {
+        lock.lock()
+        _isInEraseStroke = false
+        _hasPushedStrokeSnapshot = false
+        lock.unlock()
+    }
+
     /// Erases explored fog cells and drifted route points within `radiusMeters` of `center`,
     /// splitting affected route segments and recording an undo snapshot (up to 20 steps).
     @discardableResult
@@ -283,9 +307,14 @@ public final class FogOfWarEngine: @unchecked Sendable {
             )
         }
 
-        _eraseUndoStack.append(_progress)
-        if _eraseUndoStack.count > Self.maxEraseUndoCount {
-            _eraseUndoStack.removeFirst(_eraseUndoStack.count - Self.maxEraseUndoCount)
+        if !_isInEraseStroke || !_hasPushedStrokeSnapshot {
+            _eraseUndoStack.append(_progress)
+            if _eraseUndoStack.count > Self.maxEraseUndoCount {
+                _eraseUndoStack.removeFirst(_eraseUndoStack.count - Self.maxEraseUndoCount)
+            }
+            if _isInEraseStroke {
+                _hasPushedStrokeSnapshot = true
+            }
         }
 
         for key in keysToRemove {
@@ -637,6 +666,11 @@ public final class FogOfWarEngine: @unchecked Sendable {
 
         if !isManualBreak, let prevPoint = previousPoint {
             let segmentDistance = prevPoint.coordinate.distance(to: coordinate)
+            let dt = timestamp.timeIntervalSince(prevPoint.timestamp)
+            if dt >= 0.1 && (segmentDistance / dt) > Self.maxPlausibleSpeedMetersPerSecond {
+                // Reject implausible GPS jump (> 70 m/s ≈ 252 km/h): no interpolation, no distance, no fog clearing.
+                return FogRevealResult()
+            }
             if segmentDistance > 0 && segmentDistance <= configuration.maxTrackJumpMeters {
                 addedDistance = segmentDistance
                 samplePoints = interpolatedPoints(from: prevPoint.coordinate, to: coordinate)
@@ -661,6 +695,11 @@ public final class FogOfWarEngine: @unchecked Sendable {
             samplePoints = [coordinate]
             startsNewSegment = true
         }
+
+        // Any valid new exploration invalidates pre-exploration erase undo snapshots so undo cannot eat new progress.
+        _eraseUndoStack.removeAll(keepingCapacity: true)
+        _isInEraseStroke = false
+        _hasPushedStrokeSnapshot = false
 
         _progress.routeHistory.append(
             RoutePoint(
@@ -713,8 +752,10 @@ public final class FogOfWarEngine: @unchecked Sendable {
             }
         }
 
-        // Increment visitCount only when leaving & returning to a tile, or after revisitCooldownSeconds.
-        for key in visitedExistingKeysThisStep {
+        // Increment visitCount only when leaving & returning to a tile, or after revisitCooldownSeconds,
+        // excluding tiles newly created during this step so first-visit tiles stay at visitCount == 1.
+        let newlyClearedSet = Set(newlyCleared)
+        for key in visitedExistingKeysThisStep where !newlyClearedSet.contains(key) {
             if var existing = _progress.exploredCells[key] {
                 let leftAndReturned = !_activeFootprintTiles.contains(key)
                 let cooldownElapsed = timestamp.timeIntervalSince(existing.lastVisitedAt) >= configuration.revisitCooldownSeconds

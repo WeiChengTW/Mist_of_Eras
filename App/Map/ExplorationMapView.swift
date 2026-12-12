@@ -92,7 +92,9 @@ public struct ExplorationMapView: UIViewRepresentable {
     public let selectedEraFilter: HistoricalEra?
     public let isEraserMode: Bool
     public let eraserRadiusMeters: Double
+    public let onBeginEraseStroke: (() -> Void)?
     public let onEraseCoordinate: ((GeoCoordinate) -> Void)?
+    public let onEndEraseStroke: (() -> Void)?
     public let onSelectLandmark: (HistoricalLandmark) -> Void
 
     public init(
@@ -117,7 +119,9 @@ public struct ExplorationMapView: UIViewRepresentable {
         selectedEraFilter: HistoricalEra? = nil,
         isEraserMode: Bool = false,
         eraserRadiusMeters: Double = 65,
+        onBeginEraseStroke: (() -> Void)? = nil,
         onEraseCoordinate: ((GeoCoordinate) -> Void)? = nil,
+        onEndEraseStroke: (() -> Void)? = nil,
         onSelectLandmark: @escaping (HistoricalLandmark) -> Void
     ) {
         self.exploredTiles = exploredTiles
@@ -151,7 +155,9 @@ public struct ExplorationMapView: UIViewRepresentable {
         self.selectedEraFilter = selectedEraFilter
         self.isEraserMode = isEraserMode
         self.eraserRadiusMeters = max(10, eraserRadiusMeters)
+        self.onBeginEraseStroke = onBeginEraseStroke
         self.onEraseCoordinate = onEraseCoordinate
+        self.onEndEraseStroke = onEndEraseStroke
         self.onSelectLandmark = onSelectLandmark
     }
 
@@ -178,7 +184,9 @@ public struct ExplorationMapView: UIViewRepresentable {
         selectedEraFilter: HistoricalEra? = nil,
         isEraserMode: Bool = false,
         eraserRadiusMeters: Double = 65,
+        onBeginEraseStroke: (() -> Void)? = nil,
         onEraseCoordinate: ((GeoCoordinate) -> Void)? = nil,
+        onEndEraseStroke: (() -> Void)? = nil,
         onSelectLandmark: @escaping (HistoricalLandmark) -> Void
     ) {
         self.init(
@@ -205,7 +213,9 @@ public struct ExplorationMapView: UIViewRepresentable {
             selectedEraFilter: selectedEraFilter,
             isEraserMode: isEraserMode,
             eraserRadiusMeters: eraserRadiusMeters,
+            onBeginEraseStroke: onBeginEraseStroke,
             onEraseCoordinate: onEraseCoordinate,
+            onEndEraseStroke: onEndEraseStroke,
             onSelectLandmark: onSelectLandmark
         )
     }
@@ -563,7 +573,9 @@ public struct ExplorationMapView: UIViewRepresentable {
             let geo = mapView.convert(pt, toCoordinateFrom: mapView).geoCoordinate
             lastEraserTouchPoint = pt
             updateReticleGeometry(on: mapView, radiusMeters: parent.eraserRadiusMeters, at: pt)
+            parent.onBeginEraseStroke?()
             parent.onEraseCoordinate?(geo)
+            parent.onEndEraseStroke?()
             Task { @MainActor [weak self] in
                 try? await Task.sleep(for: .milliseconds(250))
                 guard let self, let mapView = self.mapViewRef else { return }
@@ -586,6 +598,7 @@ public struct ExplorationMapView: UIViewRepresentable {
                 lastEraserTouchPoint = pt
                 lastErasedCoordinate = geo
                 updateReticleGeometry(on: mapView, radiusMeters: parent.eraserRadiusMeters, at: pt)
+                parent.onBeginEraseStroke?()
                 parent.onEraseCoordinate?(geo)
 
             case .changed:
@@ -601,6 +614,7 @@ public struct ExplorationMapView: UIViewRepresentable {
                 lastEraserTouchPoint = nil
                 lastErasedCoordinate = nil
                 updateReticleGeometry(on: mapView, radiusMeters: parent.eraserRadiusMeters, at: nil)
+                parent.onEndEraseStroke?()
 
             default:
                 break

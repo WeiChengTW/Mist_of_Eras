@@ -21,6 +21,7 @@ public struct MistOfErasApp: App {
 private struct ThemeRootContainer: View {
     @ObservedObject var viewModel: AppViewModel
     @Environment(\.colorScheme) private var systemColorScheme
+    @Environment(\.scenePhase) private var scenePhase
 
     private var activePalette: ThemePalette {
         viewModel.resolvedPalette(for: systemColorScheme)
@@ -31,5 +32,10 @@ private struct ThemeRootContainer: View {
             .environment(\.mistPalette, activePalette)
             .preferredColorScheme(viewModel.appearanceMode.colorScheme)
             .tint(activePalette.accent)
+            .onChange(of: scenePhase) { _, newPhase in
+                if newPhase == .background {
+                    viewModel.flushPersistenceNow()
+                }
+            }
     }
 }

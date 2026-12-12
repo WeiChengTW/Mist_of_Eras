@@ -633,8 +633,7 @@ public final class LocationTrackingService: NSObject, ObservableObject {
             return
         }
 
-        let rawGeo = location.coordinate.geoCoordinate
-        let newGeo = CoordinateConverter.gcj02ToWGS84(rawGeo, mode: datumConversionMode)
+        let newGeo = location.coordinate.geoCoordinate
         let validAltitude: Double? = location.verticalAccuracy >= 0 ? location.altitude : nil
         var computedSpeed = location.speed >= 0 ? location.speed : 0
         var computedHeading = location.course >= 0 ? location.course : headingDegrees
@@ -656,10 +655,7 @@ public final class LocationTrackingService: NSObject, ObservableObject {
                 }
             }
             if location.course < 0 && deltaMeters >= 1.5 {
-                let prevGeo = CoordinateConverter.gcj02ToWGS84(
-                    previous.coordinate.geoCoordinate,
-                    mode: datumConversionMode
-                )
+                let prevGeo = previous.coordinate.geoCoordinate
                 computedHeading = prevGeo.bearing(to: newGeo)
             }
             sessionDistanceMeters += deltaMeters

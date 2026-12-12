@@ -10,6 +10,8 @@ public struct JourneysHistoryView: View {
     let onTapLandmark: (HistoricalLandmark) -> Void
     let onDeleteJourney: ((UUID) -> Void)?
 
+    @State private var journeyPendingDeletion: StoredJourneySnapshot?
+
     public init(
         journeys: [StoredJourneySnapshot],
         landmarks: [HistoricalLandmark],
@@ -51,6 +53,25 @@ public struct JourneysHistoryView: View {
                 }
             }
         }
+        .confirmationDialog(
+            "刪除此筆旅程紀錄？",
+            isPresented: Binding(
+                get: { journeyPendingDeletion != nil },
+                set: { if !$0 { journeyPendingDeletion = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: journeyPendingDeletion
+        ) { target in
+            Button("刪除旅程", role: .destructive) {
+                onDeleteJourney?(target.id)
+                journeyPendingDeletion = nil
+            }
+            Button("取消", role: .cancel) {
+                journeyPendingDeletion = nil
+            }
+        } message: { target in
+            Text("「\(target.title)」將從 SwiftData 旅程封存中永久移除（不影響已撥開的地圖迷霧）。")
+        }
     }
 
     private var emptyStateCard: some View {
@@ -91,16 +112,17 @@ public struct JourneysHistoryView: View {
                     .font(MistType.mono)
                     .foregroundStyle(palette.mutedText)
                 Spacer()
-                if let onDeleteJourney {
+                if onDeleteJourney != nil {
                     Button(role: .destructive) {
                         MistTheme.Haptics.lightTap()
-                        onDeleteJourney(journey.id)
+                        journeyPendingDeletion = journey
                     } label: {
                         Image(systemName: "trash")
                             .font(MistType.caption)
                             .foregroundStyle(palette.sealColor)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("刪除旅程")
                 }
             }
 

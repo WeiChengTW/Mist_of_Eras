@@ -29,12 +29,15 @@ public enum CSVTrackImporter {
         let timeIndex = headers.firstIndex(where: { ["time", "timestamp", "date", "utc", "datetime"].contains($0) })
         let segmentIndex = headers.firstIndex(where: { ["segment", "seg", "track", "track_id", "segment_id"].contains($0) })
         let accuracyIndex = headers.firstIndex(where: { ["accuracy", "horizontal_accuracy", "hdop"].contains($0) })
+        let altitudeIndex = headers.firstIndex(where: { ["altitude", "alt", "ele", "elevation"].contains($0) })
+        let speedIndex = headers.firstIndex(where: { ["speed", "velocity", "spd"].contains($0) })
 
         var segments: [[RoutePoint]] = []
         var currentSegment: [RoutePoint] = []
         var lastSegmentKey: String?
         var warnings: [String] = []
-        var syntheticOffset = 0
+        var syntheticElapsedSeconds: TimeInterval = 0
+        var lastSyntheticCoordinate: GeoCoordinate?
 
         for (lineOffset, line) in rawLines.dropFirst().enumerated() {
             let row = parseCSVRow(line)
@@ -47,6 +50,7 @@ public enum CSVTrackImporter {
             let latStr = row[latIndex].trimmingCharacters(in: .whitespacesAndNewlines)
             let lonStr = row[lonIndex].trimmingCharacters(in: .whitespacesAndNewlines)
             guard let lat = Double(latStr), let lon = Double(lonStr),
+                  lat.isFinite, lon.isFinite,
                   lat >= -90.0, lat <= 90.0,
                   lon >= -180.0, lon <= 180.0 else {
                 warnings.append("第 \(lineOffset + 2) 列經緯度無效，已略過。")
@@ -67,35 +71,43 @@ public enum CSVTrackImporter {
                 lastSegmentKey = segKey
             }
 
+            let coord = GeoCoordinate(latitude: lat, longitude: lon)
             let timestamp: Date
             if let timeIndex, timeIndex < row.count {
                 let rawTime = row[timeIndex].trimmingCharacters(in: .whitespacesAndNewlines)
                 if let parsed = GPXCodec.parseISO8601Date(rawTime) {
                     timestamp = parsed
-                } else if let unix = Double(rawTime) {
+                } else if let unix = Double(rawTime), unix.isFinite {
                     timestamp = Date(timeIntervalSince1970: unix)
                 } else {
-                    timestamp = defaultBaseDate.addingTimeInterval(TimeInterval(syntheticOffset))
+                    if let prevCoord = lastSyntheticCoordinate {
+                        syntheticElapsedSeconds += max(1.0, prevCoord.distance(to: coord) / 1.5)
+                    }
+                    lastSyntheticCoordinate = coord
+                    timestamp = defaultBaseDate.addingTimeInterval(syntheticElapsedSeconds)
                     if !rawTime.isEmpty {
                         warnings.append("第 \(lineOffset + 2) 列時間格式無法辨識，已使用序列時間。")
                     }
                 }
             } else {
-                timestamp = defaultBaseDate.addingTimeInterval(TimeInterval(syntheticOffset))
+                if let prevCoord = lastSyntheticCoordinate {
+                    syntheticElapsedSeconds += max(1.0, prevCoord.distance(to: coord) / 1.5)
+                }
+                lastSyntheticCoordinate = coord
+                timestamp = defaultBaseDate.addingTimeInterval(syntheticElapsedSeconds)
             }
-            syntheticOffset += 1
 
-            let accuracy: Double? = if let accuracyIndex, accuracyIndex < row.count {
-                Double(row[accuracyIndex].trimmingCharacters(in: .whitespacesAndNewlines))
-            } else {
-                nil
-            }
+            let accuracy: Double? = finiteDouble(in: row, at: accuracyIndex)
+            let altitude: Double? = finiteDouble(in: row, at: altitudeIndex)
+            let speed: Double? = finiteDouble(in: row, at: speedIndex)
 
             currentSegment.append(
                 RoutePoint(
-                    coordinate: GeoCoordinate(latitude: lat, longitude: lon),
+                    coordinate: coord,
                     timestamp: timestamp,
-                    horizontalAccuracy: accuracy
+                    horizontalAccuracy: accuracy,
+                    altitudeMeters: altitude,
+                    speedMetersPerSecond: speed
                 )
             )
         }
@@ -154,5 +166,12 @@ public enum CSVTrackImporter {
         }
         fields.append(current)
         return fields
+    }
+
+    private static func finiteDouble(in row: [String], at index: Int?) -> Double? {
+        guard let index, index < row.count else { return nil }
+        let raw = row[index].trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let value = Double(raw), value.isFinite else { return nil }
+        return value
     }
 }
