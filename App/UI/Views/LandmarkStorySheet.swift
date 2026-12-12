@@ -1,7 +1,7 @@
 import SwiftUI
 import MistCore
 
-/// 雜誌級歷史遺跡介紹與故事頁（克制博物館風：單層卡片、Noto Serif TC 標題 + PingFang 舒適正文、重訪漸進解鎖與個人足跡日記）
+/// 雜誌級歷史遺跡介紹與故事頁（克制博物館風：初訪全解鎖故事與冷知識、三階熟客印記進度與個人足跡日記）
 public struct LandmarkStorySheet: View {
     @Environment(\.mistPalette) private var palette
     @Environment(\.dismiss) private var dismiss
@@ -174,12 +174,18 @@ public struct LandmarkStorySheet: View {
         }
     }
 
-    // MARK: - Progressive Story Unlock Sections
+    // MARK: - Story Content & Patron Seal Progression
+
+    private var isLandmarkUnlocked: Bool {
+        effectiveStage.unlocksFullContent || unlockRecord != nil
+    }
 
     @ViewBuilder
     private var progressiveStoryContent: some View {
-        if landmark.contentTier == .featured {
-            if effectiveStage >= .storyUnlocked {
+        if isLandmarkUnlocked {
+            patronSealProgressCard
+
+            if !landmark.fullStory.isEmpty {
                 VStack(alignment: .leading, spacing: Space.m) {
                     sectionHeading(title: "歷史長卷", icon: "book.closed.fill")
                     Text(landmark.fullStory)
@@ -188,54 +194,131 @@ public struct LandmarkStorySheet: View {
                         .lineSpacing(7)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+            }
 
-                if !landmark.architecturalHighlights.isEmpty {
-                    highlightsListView
-                }
+            if !landmark.architecturalHighlights.isEmpty {
+                highlightsListView
+            }
 
-                if effectiveStage >= .mastered {
-                    funFactCard
-                } else {
-                    progressiveLockPrompt(
-                        stageBadge: "重訪進度 \(max(visitCount, 2)) / 3",
-                        title: "第 3 次造訪解鎖「深度歷史冷知識」與古蹟熟客金印",
-                        subtitle: "再次路過「\(landmark.name)」周邊（距離 \(Int(landmark.unlockRadiusMeters)) 公尺內），即可解鎖檔案冷知識筆記並升級為熟客。"
-                    )
-                }
-            } else if effectiveStage == .summaryOnly {
-                if !landmark.architecturalHighlights.isEmpty {
-                    highlightsListView
-                }
-
-                progressiveLockPrompt(
-                    stageBadge: "重訪進度 1 / 2",
-                    title: "再次重訪即可解鎖「完整歷史長卷」",
-                    subtitle: "初訪已收錄古蹟簡介與建築亮點；第 2 次重返「\(landmark.name)」將揭開完整歷史故事，第 3 次更可解鎖隱藏冷知識與熟客金印。"
-                )
-            } else {
-                progressiveLockPrompt(
-                    stageBadge: "尚未踏足",
-                    title: "迷霧籠罩中的歷史長卷",
-                    subtitle: "步行或以虛擬漫步靠近「\(landmark.name)」\(Int(landmark.unlockRadiusMeters)) 公尺內，即可逐層解鎖簡介、完整歷史故事與深度冷知識。"
-                )
+            if !landmark.funFact.isEmpty {
+                funFactCard
             }
         } else {
             if !landmark.architecturalHighlights.isEmpty {
                 highlightsListView
             }
-            if effectiveStage == .locked {
-                progressiveLockPrompt(
-                    stageBadge: "登錄古蹟 · 未踏足",
-                    title: "親臨現場即可點亮此文化資產",
-                    subtitle: "靠近「\(landmark.name)」\(Int(landmark.unlockRadiusMeters)) 公尺內即可解鎖認證獎狀並累積造訪紀錄。"
-                )
-            }
+
+            lockedHintCard(
+                stageBadge: landmark.contentTier == .featured ? "尚未踏足" : "登錄古蹟 · 未踏足",
+                title: landmark.contentTier == .featured ? "迷霧籠罩中的歷史檔案" : "親臨現場即可點亮此文化資產",
+                subtitle: "步行或以虛擬漫步靠近「\(landmark.name)」\(Int(landmark.unlockRadiusMeters)) 公尺內，第 1 次抵達即可完整解鎖歷史故事、建築亮點與冷知識，重訪可累積「初訪 → 熟客 → 守護者」印記。"
+            )
         }
     }
 
-    private func progressiveLockPrompt(stageBadge: String, title: String, subtitle: String) -> some View {
+    /// 熟客印記三階進度卡（初訪 1 次 → 熟客 2 次 → 守護者 3+ 次）
+    private var patronSealProgressCard: some View {
+        let visits = max(1, visitCount)
+        let tiers: [(stage: LandmarkUnlockStage, requirement: String, minVisits: Int)] = [
+            (.summaryOnly, "1 次", 1),
+            (.storyUnlocked, "2 次", 2),
+            (.mastered, "3+ 次", 3)
+        ]
+
+        let nextHint: String = {
+            switch visits {
+            case ...1:
+                return "已獲得初訪印記並完整解鎖故事與冷知識；再造訪 1 次升級為「熟客印記」。"
+            case 2:
+                return "已升級為熟客印記；再造訪 1 次即可晉升為「古蹟守護者」。"
+            default:
+                return "已晉升「古蹟守護者」，累積造訪 \(visits) 次並永誌守護者方章。"
+            }
+        }()
+
+        return VStack(alignment: .leading, spacing: Space.m) {
+            HStack(spacing: Space.s) {
+                Image(systemName: visits >= 3 ? "seal.fill" : "seal")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(palette.accent)
+                Text("熟客印記")
+                    .font(MistType.headline)
+                    .foregroundStyle(palette.primaryText)
+                Spacer()
+                Text(visits >= 3 ? "古蹟守護者" : "已造訪 \(visits) 次")
+                    .font(MistType.caption.weight(.semibold))
+                    .foregroundStyle(palette.accent)
+                    .padding(.horizontal, Space.s)
+                    .padding(.vertical, 3)
+                    .background(Capsule().fill(palette.accent.opacity(0.12)))
+            }
+
+            HStack(spacing: 0) {
+                ForEach(Array(tiers.enumerated()), id: \.offset) { idx, tier in
+                    let reached = visits >= tier.minVisits
+                    VStack(spacing: Space.xs) {
+                        ZStack {
+                            Circle()
+                                .fill(reached ? palette.accent : palette.elevatedSurface)
+                                .frame(width: 24, height: 24)
+                            Circle()
+                                .strokeBorder(reached ? palette.accent : palette.subtleBorder, lineWidth: 1)
+                                .frame(width: 24, height: 24)
+                            if reached {
+                                Image(systemName: tier.stage == .mastered ? "crown.fill" : "checkmark")
+                                    .font(.caption2.weight(.bold))
+                                    .foregroundStyle(palette.accentForeground)
+                            } else {
+                                Text("\(tier.minVisits)")
+                                    .font(MistType.caption)
+                                    .foregroundStyle(palette.mutedText)
+                            }
+                        }
+
+                        Text(tier.stage.sealTitle)
+                            .font(MistType.caption.weight(reached ? .semibold : .regular))
+                            .foregroundStyle(reached ? palette.primaryText : palette.mutedText)
+
+                        Text(tier.requirement)
+                            .font(MistType.caption)
+                            .foregroundStyle(palette.mutedText)
+                    }
+                    .frame(maxWidth: .infinity)
+
+                    if idx < tiers.count - 1 {
+                        let lineFilled = visits >= tiers[idx + 1].minVisits
+                        Rectangle()
+                            .fill(lineFilled ? palette.accent : palette.mistVeil)
+                            .frame(height: 2)
+                            .padding(.bottom, 30)
+                    }
+                }
+            }
+
+            Divider().overlay(palette.subtleBorder)
+
+            Text(nextHint)
+                .font(MistType.caption)
+                .foregroundStyle(palette.secondaryText)
+                .lineSpacing(3.5)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(Space.l)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                .fill(palette.surface)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                .strokeBorder(palette.subtleBorder, lineWidth: 0.5)
+        )
+        .accessibilityIdentifier("story_patron_seal_card")
+    }
+
+    private func lockedHintCard(stageBadge: String, title: String, subtitle: String) -> some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            EraPillBadge(title: stageBadge, color: palette.accent, icon: "lock.open.rotation")
+            EraPillBadge(title: stageBadge, color: palette.accent, icon: "lock.fill")
 
             Text(title)
                 .font(MistType.title)
@@ -312,12 +395,6 @@ public struct LandmarkStorySheet: View {
                     .font(MistType.headline)
                     .foregroundStyle(palette.primaryText)
                 Spacer()
-                Text("古蹟熟客專屬")
-                    .font(MistType.caption.weight(.semibold))
-                    .foregroundStyle(palette.accent)
-                    .padding(.horizontal, Space.s)
-                    .padding(.vertical, 3)
-                    .background(Capsule().fill(palette.accent.opacity(0.12)))
             }
 
             Text(landmark.funFact)
@@ -579,10 +656,20 @@ public struct LandmarkStorySheet: View {
             Spacer(minLength: Space.xs)
 
             if unlockRecord != nil {
+                let sealSpec: (top: String, bottom: String, shape: CinnabarSealView.ShapeKind) = {
+                    switch effectiveStage {
+                    case .mastered:
+                        return ("古蹟", "守護者", .square)
+                    case .storyUnlocked:
+                        return ("熟客", "印記", .circular)
+                    case .summaryOnly, .locked:
+                        return ("初訪", "印記", .circular)
+                    }
+                }()
                 CinnabarSealView(
-                    titleTop: effectiveStage == .mastered ? "古蹟" : "踏查",
-                    titleBottom: effectiveStage == .mastered ? "熟客金印" : "已解鎖",
-                    shape: effectiveStage == .mastered ? .square : .circular,
+                    titleTop: sealSpec.top,
+                    titleBottom: sealSpec.bottom,
+                    shape: sealSpec.shape,
                     size: 54,
                     animateDrop: false
                 )

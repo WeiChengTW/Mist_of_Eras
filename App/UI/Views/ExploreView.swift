@@ -16,7 +16,8 @@ public struct ExploreView: View {
     }
 
     private var activePreviewRoute: VirtualRoute? {
-        guard viewModel.locationService.trackingMode == .virtual,
+        guard !viewModel.hidesPreviewRouteForShowcase,
+              viewModel.locationService.trackingMode == .virtual,
               viewModel.locationService.virtualSnapshot.mode == .guidedRoute else {
             return nil
         }

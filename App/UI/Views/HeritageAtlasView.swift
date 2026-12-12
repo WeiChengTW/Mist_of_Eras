@@ -497,7 +497,7 @@ private struct LandmarkAtlasCard: View {
 
             HStack(spacing: Space.m) {
                 Button(action: onTapCard) {
-                    Text(isUnlocked ? (visitCount >= 2 ? "閱讀完整故事" : "檢視史蹟簡介") : "查看線索")
+                    Text(isUnlocked ? "閱讀完整故事" : "查看線索")
                         .font(MistType.caption)
                         .fontWeight(.semibold)
                         .foregroundStyle(palette.accent)
@@ -512,7 +512,8 @@ private struct LandmarkAtlasCard: View {
                 Spacer()
 
                 if isUnlocked && visitCount > 0 {
-                    Text("造訪 \(visitCount) 次")
+                    let stage = LandmarkUnlockStage(visitCount: visitCount)
+                    Text("\(stage.displayName) · \(visitCount) 次")
                         .font(MistType.caption)
                         .foregroundStyle(palette.secondaryText)
                 } else if let formattedDistance {

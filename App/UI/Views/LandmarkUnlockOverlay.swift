@@ -60,7 +60,7 @@ public struct LandmarkUnlockOverlay: View {
 
             VStack(spacing: Space.l) {
                 HStack {
-                    Text("史蹟解鎖")
+                    Text("史蹟解鎖 · 初訪印記")
                         .font(MistType.caption)
                         .fontWeight(.semibold)
                         .foregroundStyle(palette.accent)

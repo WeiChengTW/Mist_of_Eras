@@ -81,6 +81,7 @@ public final class AppViewModel: ObservableObject {
     @Published public var cameraCommand: MapCameraCommand?
     @Published public var mapStyle: MapAppearanceStyle = .darkMuted
     @Published public var showsVisitDepthHeat: Bool = true
+    @Published public var hidesPreviewRouteForShowcase: Bool = false
     @Published public var isUpcomingMedalsExpanded: Bool = true
 
     // Milestone 2 Interactive Map Controls
@@ -670,6 +671,7 @@ public final class AppViewModel: ObservableObject {
         lastImportReport = nil
         lastEraseSummary = nil
         isEraserMode = false
+        hidesPreviewRouteForShowcase = false
         syncSnapshotFromEngine()
         do {
             try persistence.delete()
@@ -710,6 +712,55 @@ public final class AppViewModel: ObservableObject {
         }
     }
 
+    /// Runs a deterministic 4-corridor showcase near Taipei North Gate demonstrating all four
+    /// `VisitDepthLevel` tiers (1x first visit, 3x familiar, 6x well-trodden, 10x legendary regular)
+    /// through the real `FogOfWarEngine` with proper track breaks and >120s revisit cooldowns.
+    public func runVisitDepthShowcase() {
+        let westLon = 121.50945
+        let eastLon = 121.51295 // ~353 m West-to-East corridor length at 25.05°N
+        let corridorSpecs: [(latitude: Double, passes: Int)] = [
+            (25.05000, 1),  // Row 1 (North): 1x 初探 — pure cleared map
+            (25.04845, 3),  // Row 2: 3x 熟悉 — subtle warmth (~172 m south)
+            (25.04690, 6),  // Row 3: 6x 熟門熟路 — medium warmth (~172 m south)
+            (25.04535, 10)  // Row 4 (South): 10x 傳奇常客 — deepest warmth (~172 m south)
+        ]
+
+        // Start timestamps far enough in the past so every pass advances by 180s (> 120s cooldown)
+        // and finishes near current time.
+        var cursorTime = Date().addingTimeInterval(-7_200)
+        let revisitInterval: TimeInterval = 180.0
+        let walkDuration: TimeInterval = 20.0
+
+        for spec in corridorSpecs {
+            let west = GeoCoordinate(latitude: spec.latitude, longitude: westLon)
+            let east = GeoCoordinate(latitude: spec.latitude, longitude: eastLon)
+
+            for _ in 0..<spec.passes {
+                fogEngine.markTrackBreak()
+                fogEngine.processLocation(west, timestamp: cursorTime)
+                fogEngine.processLocation(east, timestamp: cursorTime.addingTimeInterval(walkDuration))
+                cursorTime = cursorTime.addingTimeInterval(revisitInterval)
+            }
+        }
+
+        fogEngine.markTrackBreak()
+        syncSnapshotFromEngine()
+
+        // Suppress unlock popups / medal toasts and dashed preview route for clean visual inspection.
+        unlockQueue.removeAll()
+        currentBatchTotal = 0
+        currentBatchCompleted = 0
+        activeMedalToast = nil
+        showsVisitDepthHeat = true
+        hidesPreviewRouteForShowcase = true
+        isFollowingUser = false
+
+        // Center slightly south of geometric midpoint (25.047675) to balance bottom tab/CTA chrome,
+        // with 920m span (~0.0083° lat × 0.0091° lon) framing all 4 parallel corridors in the center.
+        let showcaseCenter = GeoCoordinate(latitude: 25.04740, longitude: 121.51120)
+        cameraCommand = .focusCoordinate(showcaseCenter, spanMeters: 920, animated: false)
+    }
+
     /// Processes optional simulator launch arguments for automated verification and screenshots.
     public func applyLaunchArguments(_ arguments: [String] = ProcessInfo.processInfo.arguments) {
         if arguments.contains("-resetProgress") {
@@ -723,7 +774,9 @@ public final class AppViewModel: ObservableObject {
         if arguments.contains("-speed10x") {
             locationService.setSpeedMultiplier(10.0)
         }
-        if arguments.contains("-importSampleGPX") {
+        if arguments.contains("-visitDepthShowcase") {
+            runVisitDepthShowcase()
+        } else if arguments.contains("-importSampleGPX") {
             importSampleTaipeiGPX()
             if arguments.contains("-dismissUnlock") {
                 unlockQueue.removeAll()
