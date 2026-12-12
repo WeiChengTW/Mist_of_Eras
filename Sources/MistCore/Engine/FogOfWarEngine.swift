@@ -35,6 +35,36 @@ public struct FogConfiguration: Sendable, Codable, Hashable {
     }
 }
 
+/// Nearest locked heritage site match with exact Haversine distance and 8-point compass direction.
+public struct NearestLandmarkMatch: Sendable, Hashable, Identifiable {
+    public var id: String { landmark.id }
+    public let landmark: HistoricalLandmark
+    public let distanceMeters: Double
+    public let bearingDegrees: Double
+    public let cardinalDirection: String
+
+    public init(
+        landmark: HistoricalLandmark,
+        distanceMeters: Double,
+        bearingDegrees: Double,
+        cardinalDirection: String? = nil
+    ) {
+        self.landmark = landmark
+        self.distanceMeters = distanceMeters
+        self.bearingDegrees = bearingDegrees
+        self.cardinalDirection = cardinalDirection ?? Self.cardinalDirection(for: bearingDegrees)
+    }
+
+    /// Converts a `[0, 360)` compass bearing into an 8-direction Traditional Chinese cardinal string.
+    public static func cardinalDirection(for bearingDegrees: Double) -> String {
+        let normalized = (bearingDegrees.truncatingRemainder(dividingBy: 360.0) + 360.0)
+            .truncatingRemainder(dividingBy: 360.0)
+        let directions = ["北", "東北", "東", "東南", "南", "西南", "西", "西北"]
+        let index = Int(((normalized + 22.5) / 45.0).rounded(.down)) % 8
+        return directions[index]
+    }
+}
+
 /// Core thread-safe fog-of-war exploration engine.
 ///
 /// Tracks explored Web Mercator grid cells, interpolates paths so fast movement never leaves gaps,
@@ -839,6 +869,41 @@ public final class FogOfWarEngine: @unchecked Sendable {
             }
         }
         return best
+    }
+
+    /// Returns up to `limit` nearest still-locked landmarks within `maxRadiusMeters`, sorted by ascending distance.
+    public func nearestLockedLandmarks(
+        from coordinate: GeoCoordinate,
+        limit: Int = 3,
+        maxRadiusMeters: Double = 25_000
+    ) -> [NearestLandmarkMatch] {
+        guard limit > 0 else { return [] }
+        lock.lock()
+        let unlocked = _progress.unlockedLandmarks
+        lock.unlock()
+
+        let candidates = landmarkIndex.candidates(near: coordinate, radiusMeters: maxRadiusMeters)
+        var matches: [(HistoricalLandmark, Double)] = []
+        matches.reserveCapacity(min(32, candidates.count))
+
+        for landmark in candidates where unlocked[landmark.id] == nil {
+            let distance = coordinate.distance(to: landmark.coordinate)
+            if distance <= maxRadiusMeters {
+                matches.append((landmark, distance))
+            }
+        }
+
+        return matches
+            .sorted { $0.1 < $1.1 }
+            .prefix(limit)
+            .map { landmark, distance in
+                let bearing = coordinate.bearing(to: landmark.coordinate)
+                return NearestLandmarkMatch(
+                    landmark: landmark,
+                    distanceMeters: distance,
+                    bearingDegrees: bearing
+                )
+            }
     }
 
     /// Generates evenly spaced sample points from `start` to `end` so rapid movement leaves no fog gaps.

@@ -29,6 +29,7 @@ public struct AchievementsView: View {
     let onSelectCertificate: (Certificate) -> Void
     let onOpenRecap: ((RecapPeriodEntry) -> Void)?
     let onFlyToCoordinate: ((GeoCoordinate) -> Void)?
+    let onOpenPoster: (() -> Void)?
 
     @State private var selectedSection: SectionTab = .medals
     @State private var sortOption: MedalSortOption = .completionDescending
@@ -42,7 +43,8 @@ public struct AchievementsView: View {
         hasUnreadRecap: Bool = false,
         onSelectCertificate: @escaping (Certificate) -> Void,
         onOpenRecap: ((RecapPeriodEntry) -> Void)? = nil,
-        onFlyToCoordinate: ((GeoCoordinate) -> Void)? = nil
+        onFlyToCoordinate: ((GeoCoordinate) -> Void)? = nil,
+        onOpenPoster: (() -> Void)? = nil
     ) {
         self.progress = progress
         self.landmarks = landmarks
@@ -52,6 +54,7 @@ public struct AchievementsView: View {
         self.onSelectCertificate = onSelectCertificate
         self.onOpenRecap = onOpenRecap
         self.onFlyToCoordinate = onFlyToCoordinate
+        self.onOpenPoster = onOpenPoster
     }
 
     private static let shortDateFormatter: DateFormatter = {
@@ -103,7 +106,8 @@ public struct AchievementsView: View {
                         case .passport:
                             FootprintPassportView(
                                 progress: progress,
-                                onFlyToCoordinate: onFlyToCoordinate
+                                onFlyToCoordinate: onFlyToCoordinate,
+                                onOpenPoster: onOpenPoster
                             )
                         }
                     }

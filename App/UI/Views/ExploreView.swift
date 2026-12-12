@@ -16,8 +16,13 @@ public struct ExploreView: View {
     }
 
     private var activePreviewRoute: VirtualRoute? {
-        guard !viewModel.hidesPreviewRouteForShowcase,
-              viewModel.locationService.trackingMode == .virtual,
+        guard !viewModel.hidesPreviewRouteForShowcase else {
+            return nil
+        }
+        if let guided = viewModel.activeGuidedRoute {
+            return guided
+        }
+        guard viewModel.locationService.trackingMode == .virtual,
               viewModel.locationService.virtualSnapshot.mode == .guidedRoute else {
             return nil
         }
@@ -240,6 +245,18 @@ public struct ExploreView: View {
                     viewModel.isThemeStudioPresented = true
                 } label: {
                     Label("外觀與主題工坊（\(viewModel.themePreset.displayName)）", systemImage: "paintpalette")
+                }
+
+                Button {
+                    viewModel.isThemedRoutesPresented = true
+                } label: {
+                    Label("主題散步路線（\(VirtualRouteCatalog.all.count) 條）", systemImage: "figure.walk")
+                }
+
+                Button {
+                    viewModel.isFootprintPosterPresented = true
+                } label: {
+                    Label("生成 9:16 典藏足跡海報", systemImage: "photo.artframe")
                 }
 
                 Button {
@@ -604,6 +621,7 @@ public struct ExploreView: View {
 private struct ExploreDetailSheet: View {
     @ObservedObject var viewModel: AppViewModel
     @Environment(\.mistPalette) private var palette
+    @Environment(\.dismiss) private var dismiss
     let onOpenRoutePicker: () -> Void
 
     var body: some View {
@@ -736,6 +754,71 @@ private struct ExploreDetailSheet: View {
                             }
                             .font(MistType.caption.weight(.semibold))
                             .foregroundStyle(palette.accent)
+                        }
+                    }
+
+                    Divider()
+
+                    HStack {
+                        Text("真實步行主題路線")
+                            .font(MistType.body)
+                            .foregroundStyle(palette.secondaryText)
+                        Spacer()
+                        Button {
+                            MistTheme.Haptics.lightTap()
+                            dismiss()
+                            Task { @MainActor in
+                                try? await Task.sleep(for: .milliseconds(220))
+                                viewModel.isThemedRoutesPresented = true
+                            }
+                        } label: {
+                            HStack(spacing: Space.xs) {
+                                Text(viewModel.activeGuidedRoute?.name ?? "挑選主題路線")
+                                    .font(MistType.body.weight(.semibold))
+                                    .lineLimit(1)
+                                Image(systemName: "chevron.right")
+                                    .font(MistType.caption)
+                            }
+                            .foregroundStyle(palette.accent)
+                        }
+                        .accessibilityIdentifier("explore_open_themed_routes_button")
+                    }
+                }
+
+                // Nearest Locked Landmarks Quick Guidance (M5)
+                if !viewModel.cachedNearestLockedLandmarks.isEmpty {
+                    Divider()
+
+                    VStack(alignment: .leading, spacing: Space.s) {
+                        Text("附近未解鎖古蹟")
+                            .font(MistType.caption)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(palette.secondaryText)
+
+                        ForEach(viewModel.cachedNearestLockedLandmarks) { match in
+                            Button {
+                                MistTheme.Haptics.lightTap()
+                                dismiss()
+                                viewModel.flyToLandmark(match.landmark)
+                            } label: {
+                                HStack(spacing: Space.s) {
+                                    Image(systemName: "safari")
+                                        .font(MistType.caption)
+                                        .foregroundStyle(palette.accent)
+                                    Text(match.landmark.name)
+                                        .font(MistType.body)
+                                        .foregroundStyle(palette.primaryText)
+                                        .lineLimit(1)
+                                    Spacer()
+                                    Text("\(match.cardinalDirection)方 · \(CoordinateConverter.formatDistance(match.distanceMeters))")
+                                        .font(MistType.caption.monospacedDigit())
+                                        .foregroundStyle(palette.accent)
+                                }
+                                .padding(.vertical, 2)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("\(match.landmark.name)，位於\(match.cardinalDirection)方，距離 \(CoordinateConverter.formatDistance(match.distanceMeters))，點擊飛往定位")
                         }
                     }
                 }

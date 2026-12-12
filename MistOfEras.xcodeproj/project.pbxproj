@@ -29,6 +29,7 @@
 		8A1B2C3D4E5F6A7B8C9D0E03 /* PlaceVisitRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0E13 /* PlaceVisitRecord.swift */; };
 		0E1DDBF474333666C4C09FFB /* RegionExplorationSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B99A1D8CFEB9F769A676B65 /* RegionExplorationSummary.swift */; };
 		04017FB799966AC9E7B085DA /* TrackingPowerProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D9D480D8BC45B55C382D428 /* TrackingPowerProfile.swift */; };
+		8A1B2C3D4E5F6A7B8C9D0E0D /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0E1D /* WidgetSnapshot.swift */; };
 		C4EA4B91E0EBD5CFC0A8DD7D /* VirtualPlayerEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E585D2EA433CC000E61EB47 /* VirtualPlayerEngine.swift */; };
 		F656E652BE8570B3BE3BA935 /* VirtualRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC7D1E93B7F3266903E2412C /* VirtualRoute.swift */; };
 		4906578EE757DA513BEA6DB9 /* MistOfErasApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E69BCAB5B34C5046277C663 /* MistOfErasApp.swift */; };
@@ -56,6 +57,7 @@
 		3F902B6A6B2F5D455AE59567 /* DataManagementSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 622ACF66CE3975DA11736156 /* DataManagementSheet.swift */; };
 		7E16F7A48BFA32E8D1C80875 /* ExploreView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E29B0226E26A1302D54E10E8 /* ExploreView.swift */; };
 		8A1B2C3D4E5F6A7B8C9D0E07 /* FootprintPassportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0E17 /* FootprintPassportView.swift */; };
+		8A1B2C3D4E5F6A7B8C9D0E0E /* FootprintPosterSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0E1E /* FootprintPosterSheet.swift */; };
 		84D556275A60B96F539D9380 /* HeritageAtlasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 070F52B340C9F6A89E122742 /* HeritageAtlasView.swift */; };
 		DAD475D17BB2178E6EA2E952 /* JourneysHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 634BD6B499DB48656E065573 /* JourneysHistoryView.swift */; };
 		5A9337940D88C10527F1DA54 /* LandmarkStorySheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 230B90571DBFDB079A0FAAD7 /* LandmarkStorySheet.swift */; };
@@ -64,6 +66,7 @@
 		8A1B2C3D4E5F6A7B8C9D0E08 /* RecapExhibitionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0E18 /* RecapExhibitionView.swift */; };
 		8A4B70851460A3B5D05C2F48 /* RegionStatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF7599C42BCEA85AEC3B045F /* RegionStatsView.swift */; };
 		AA845AB7A473833AD9590635 /* ThemeStudioView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7DA6EDFB973E96B7DBBFC23 /* ThemeStudioView.swift */; };
+		8A1B2C3D4E5F6A7B8C9D0E0F /* ThemedRoutesSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0E1F /* ThemedRoutesSheet.swift */; };
 		9FDAB620A2D6BEF4DC1F9E80 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 27C99B137E486904634496A4 /* Assets.xcassets */; };
 		D3EA653F43B6C2112E4663DE /* landmarks.json in Resources */ = {isa = PBXBuildFile; fileRef = 189AFDBB501046C9BA61CF9D /* landmarks.json */; };
 		8A1B2C3D4E5F6A7B8C9D0E05 /* countries.geojson in Resources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0E15 /* countries.geojson */; };
@@ -113,6 +116,7 @@
 		8A1B2C3D4E5F6A7B8C9D0E13 /* PlaceVisitRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PlaceVisitRecord.swift"; path = "Sources/MistCore/Models/PlaceVisitRecord.swift"; sourceTree = SOURCE_ROOT; };
 		1B99A1D8CFEB9F769A676B65 /* RegionExplorationSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "RegionExplorationSummary.swift"; path = "Sources/MistCore/Models/RegionExplorationSummary.swift"; sourceTree = SOURCE_ROOT; };
 		1D9D480D8BC45B55C382D428 /* TrackingPowerProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "TrackingPowerProfile.swift"; path = "Sources/MistCore/Models/TrackingPowerProfile.swift"; sourceTree = SOURCE_ROOT; };
+		8A1B2C3D4E5F6A7B8C9D0E1D /* WidgetSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "WidgetSnapshot.swift"; path = "Sources/MistCore/Models/WidgetSnapshot.swift"; sourceTree = SOURCE_ROOT; };
 		9E585D2EA433CC000E61EB47 /* VirtualPlayerEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "VirtualPlayerEngine.swift"; path = "Sources/MistCore/Simulation/VirtualPlayerEngine.swift"; sourceTree = SOURCE_ROOT; };
 		DC7D1E93B7F3266903E2412C /* VirtualRoute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "VirtualRoute.swift"; path = "Sources/MistCore/Simulation/VirtualRoute.swift"; sourceTree = SOURCE_ROOT; };
 		3E69BCAB5B34C5046277C663 /* MistOfErasApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MistOfErasApp.swift"; path = "App/MistOfErasApp.swift"; sourceTree = SOURCE_ROOT; };
@@ -140,6 +144,7 @@
 		622ACF66CE3975DA11736156 /* DataManagementSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "DataManagementSheet.swift"; path = "App/UI/Views/DataManagementSheet.swift"; sourceTree = SOURCE_ROOT; };
 		E29B0226E26A1302D54E10E8 /* ExploreView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ExploreView.swift"; path = "App/UI/Views/ExploreView.swift"; sourceTree = SOURCE_ROOT; };
 		8A1B2C3D4E5F6A7B8C9D0E17 /* FootprintPassportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "FootprintPassportView.swift"; path = "App/UI/Views/FootprintPassportView.swift"; sourceTree = SOURCE_ROOT; };
+		8A1B2C3D4E5F6A7B8C9D0E1E /* FootprintPosterSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "FootprintPosterSheet.swift"; path = "App/UI/Views/FootprintPosterSheet.swift"; sourceTree = SOURCE_ROOT; };
 		070F52B340C9F6A89E122742 /* HeritageAtlasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "HeritageAtlasView.swift"; path = "App/UI/Views/HeritageAtlasView.swift"; sourceTree = SOURCE_ROOT; };
 		634BD6B499DB48656E065573 /* JourneysHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "JourneysHistoryView.swift"; path = "App/UI/Views/JourneysHistoryView.swift"; sourceTree = SOURCE_ROOT; };
 		230B90571DBFDB079A0FAAD7 /* LandmarkStorySheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LandmarkStorySheet.swift"; path = "App/UI/Views/LandmarkStorySheet.swift"; sourceTree = SOURCE_ROOT; };
@@ -148,6 +153,7 @@
 		8A1B2C3D4E5F6A7B8C9D0E18 /* RecapExhibitionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "RecapExhibitionView.swift"; path = "App/UI/Views/RecapExhibitionView.swift"; sourceTree = SOURCE_ROOT; };
 		DF7599C42BCEA85AEC3B045F /* RegionStatsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "RegionStatsView.swift"; path = "App/UI/Views/RegionStatsView.swift"; sourceTree = SOURCE_ROOT; };
 		A7DA6EDFB973E96B7DBBFC23 /* ThemeStudioView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ThemeStudioView.swift"; path = "App/UI/Views/ThemeStudioView.swift"; sourceTree = SOURCE_ROOT; };
+		8A1B2C3D4E5F6A7B8C9D0E1F /* ThemedRoutesSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ThemedRoutesSheet.swift"; path = "App/UI/Views/ThemedRoutesSheet.swift"; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -246,6 +252,7 @@
 				8A1B2C3D4E5F6A7B8C9D0E13 /* PlaceVisitRecord.swift */,
 				1B99A1D8CFEB9F769A676B65 /* RegionExplorationSummary.swift */,
 				1D9D480D8BC45B55C382D428 /* TrackingPowerProfile.swift */,
+				8A1B2C3D4E5F6A7B8C9D0E1D /* WidgetSnapshot.swift */,
 			);
 			name = "Models";
 			sourceTree = "<group>";
@@ -380,6 +387,7 @@
 				622ACF66CE3975DA11736156 /* DataManagementSheet.swift */,
 				E29B0226E26A1302D54E10E8 /* ExploreView.swift */,
 				8A1B2C3D4E5F6A7B8C9D0E17 /* FootprintPassportView.swift */,
+				8A1B2C3D4E5F6A7B8C9D0E1E /* FootprintPosterSheet.swift */,
 				070F52B340C9F6A89E122742 /* HeritageAtlasView.swift */,
 				634BD6B499DB48656E065573 /* JourneysHistoryView.swift */,
 				230B90571DBFDB079A0FAAD7 /* LandmarkStorySheet.swift */,
@@ -388,6 +396,7 @@
 				8A1B2C3D4E5F6A7B8C9D0E18 /* RecapExhibitionView.swift */,
 				DF7599C42BCEA85AEC3B045F /* RegionStatsView.swift */,
 				A7DA6EDFB973E96B7DBBFC23 /* ThemeStudioView.swift */,
+				8A1B2C3D4E5F6A7B8C9D0E1F /* ThemedRoutesSheet.swift */,
 			);
 			name = "Views";
 			sourceTree = "<group>";
@@ -509,6 +518,7 @@
 				8A1B2C3D4E5F6A7B8C9D0E03 /* PlaceVisitRecord.swift in Sources */,
 				0E1DDBF474333666C4C09FFB /* RegionExplorationSummary.swift in Sources */,
 				04017FB799966AC9E7B085DA /* TrackingPowerProfile.swift in Sources */,
+				8A1B2C3D4E5F6A7B8C9D0E0D /* WidgetSnapshot.swift in Sources */,
 				C4EA4B91E0EBD5CFC0A8DD7D /* VirtualPlayerEngine.swift in Sources */,
 				F656E652BE8570B3BE3BA935 /* VirtualRoute.swift in Sources */,
 			);
@@ -543,6 +553,7 @@
 				3F902B6A6B2F5D455AE59567 /* DataManagementSheet.swift in Sources */,
 				7E16F7A48BFA32E8D1C80875 /* ExploreView.swift in Sources */,
 				8A1B2C3D4E5F6A7B8C9D0E07 /* FootprintPassportView.swift in Sources */,
+				8A1B2C3D4E5F6A7B8C9D0E0E /* FootprintPosterSheet.swift in Sources */,
 				84D556275A60B96F539D9380 /* HeritageAtlasView.swift in Sources */,
 				DAD475D17BB2178E6EA2E952 /* JourneysHistoryView.swift in Sources */,
 				5A9337940D88C10527F1DA54 /* LandmarkStorySheet.swift in Sources */,
@@ -551,6 +562,7 @@
 				8A1B2C3D4E5F6A7B8C9D0E08 /* RecapExhibitionView.swift in Sources */,
 				8A4B70851460A3B5D05C2F48 /* RegionStatsView.swift in Sources */,
 				AA845AB7A473833AD9590635 /* ThemeStudioView.swift in Sources */,
+				8A1B2C3D4E5F6A7B8C9D0E0F /* ThemedRoutesSheet.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -68,9 +68,12 @@ private actor PersistenceWriter {
         self.binaryStore = binaryStore
     }
 
-    func write(snapshot: ExplorerProgress) throws -> Int {
+    func write(snapshot: ExplorerProgress, widgetSnapshot: WidgetSnapshot? = nil) throws -> Int {
         try persistence.save(snapshot, stripExploredCells: true)
         try binaryStore.save(snapshot.exploredCells)
+        if let widgetSnapshot {
+            try? WidgetSnapshotStore.save(widgetSnapshot)
+        }
         return binaryFileSizeBytes()
     }
 
@@ -129,6 +132,9 @@ public final class AppViewModel: ObservableObject {
     @Published public private(set) var cachedTimelineSummary: HistoricalTimelineSummary
     @Published public private(set) var cachedTopRevisitedHotspots: [RevisitHotspot]
     @Published public private(set) var cachedTopUpcomingMedals: [MedalProgressItem]
+    @Published public private(set) var cachedNearestLockedLandmarks: [NearestLandmarkMatch] = []
+    @Published public private(set) var latestWidgetSnapshot: WidgetSnapshot
+    @Published public var activeGuidedRoute: VirtualRoute? = nil
 
     private var lastStatsCellCount: Int = -1
     private var lastStatsUnlockedCount: Int = -1
@@ -177,6 +183,8 @@ public final class AppViewModel: ObservableObject {
     @Published public private(set) var recapEntries: [RecapPeriodEntry] = []
     @Published public private(set) var hasUnreadRecap: Bool = false
     @Published public var isRoutePickerPresented: Bool = false
+    @Published public var isThemedRoutesPresented: Bool = false
+    @Published public var isFootprintPosterPresented: Bool = false
     @Published public var isDataManagementPresented: Bool = false
     @Published public var isThemeStudioPresented: Bool = false
     @Published public private(set) var lastImportReport: ImportReport?
@@ -286,6 +294,15 @@ public final class AppViewModel: ObservableObject {
             progress: initialProgress,
             landmarks: engine.landmarks,
             limit: 2
+        )
+        let refCoord = service.currentCoordinate ?? initialProgress.routeHistory.last?.coordinate
+        if let refCoord {
+            self.cachedNearestLockedLandmarks = engine.nearestLockedLandmarks(from: refCoord, limit: 3)
+        }
+        self.latestWidgetSnapshot = WidgetSnapshotStore.makeSnapshot(
+            from: initialProgress,
+            landmarks: engine.landmarks,
+            currentCoordinate: refCoord
         )
         self.lastStatsCellCount = initialProgress.exploredCells.count
         self.lastStatsUnlockedCount = initialProgress.unlockedLandmarks.count
@@ -602,6 +619,24 @@ public final class AppViewModel: ObservableObject {
         isFollowingUser = false
         cameraCommand = .fitRoute(route)
         isRoutePickerPresented = false
+    }
+
+    /// Previews a themed walking route on the map for real-world GPS following without switching into virtual mode.
+    public func selectGuidedThemedRoute(_ route: VirtualRoute?) {
+        MistTheme.Haptics.lightTap()
+        activeGuidedRoute = route
+        if let route {
+            selectedTab = .explore
+            isFollowingUser = false
+            cameraCommand = .fitRoute(route)
+        }
+    }
+
+    public func flyToThemedRouteStart(_ route: VirtualRoute) {
+        guard let first = route.waypoints.first else { return }
+        selectedTab = .explore
+        isFollowingUser = false
+        cameraCommand = .focusCoordinate(first, spanMeters: 650)
     }
 
     public func startFreeRoam() {
@@ -1622,6 +1657,15 @@ public final class AppViewModel: ObservableObject {
                 landmarks: landmarks,
                 limit: 2
             )
+            let refCoord = locationService.currentCoordinate ?? snapshot.routeHistory.last?.coordinate
+            if let refCoord {
+                cachedNearestLockedLandmarks = fogEngine.nearestLockedLandmarks(from: refCoord, limit: 3)
+            }
+            latestWidgetSnapshot = WidgetSnapshotStore.makeSnapshot(
+                from: snapshot,
+                landmarks: landmarks,
+                currentCoordinate: refCoord
+            )
         }
 
         lastStatsCellCount = cellCount
@@ -1730,6 +1774,12 @@ public final class AppViewModel: ObservableObject {
 
     private func persistSnapshotOffMain(_ snapshotToSave: ExplorerProgress, useBackgroundTask: Bool) {
         let writer = persistenceWriter
+        let widgetSnap = WidgetSnapshotStore.makeSnapshot(
+            from: snapshotToSave,
+            landmarks: landmarks,
+            currentCoordinate: locationService.currentCoordinate ?? snapshotToSave.routeHistory.last?.coordinate
+        )
+        latestWidgetSnapshot = widgetSnap
         #if canImport(UIKit)
         final class BackgroundTaskHolder: @unchecked Sendable {
             private let lock = NSLock()
@@ -1766,7 +1816,7 @@ public final class AppViewModel: ObservableObject {
 
         Task.detached(priority: .utility) { [weak self] in
             do {
-                let binarySize = try await writer.write(snapshot: snapshotToSave)
+                let binarySize = try await writer.write(snapshot: snapshotToSave, widgetSnapshot: widgetSnap)
                 await MainActor.run { [weak self] in
                     self?.binaryFogFileSizeBytes = binarySize
                     if self?.persistenceErrorMessage != nil {

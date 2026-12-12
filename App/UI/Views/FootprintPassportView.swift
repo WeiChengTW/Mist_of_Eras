@@ -7,6 +7,7 @@ public struct FootprintPassportView: View {
 
     let progress: ExplorerProgress
     let onFlyToCoordinate: ((GeoCoordinate) -> Void)?
+    let onOpenPoster: (() -> Void)?
 
     private static let shortDateFormatter: DateFormatter = {
         let f = DateFormatter()
@@ -17,10 +18,12 @@ public struct FootprintPassportView: View {
 
     public init(
         progress: ExplorerProgress,
-        onFlyToCoordinate: ((GeoCoordinate) -> Void)? = nil
+        onFlyToCoordinate: ((GeoCoordinate) -> Void)? = nil,
+        onOpenPoster: (() -> Void)? = nil
     ) {
         self.progress = progress
         self.onFlyToCoordinate = onFlyToCoordinate
+        self.onOpenPoster = onOpenPoster
     }
 
     private var visitedCountryCodes: Set<String> {
@@ -139,6 +142,24 @@ public struct FootprintPassportView: View {
                         .foregroundStyle(palette.mutedText)
                 }
                 Spacer()
+
+                if let onOpenPoster {
+                    Button {
+                        MistTheme.Haptics.lightTap()
+                        onOpenPoster()
+                    } label: {
+                        HStack(spacing: Space.xs) {
+                            Image(systemName: "photo.artframe")
+                                .font(MistType.caption)
+                            Text("9:16 足跡海報")
+                                .font(MistType.caption.weight(.semibold))
+                        }
+                        .foregroundStyle(palette.accent)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("開啟 9 比 16 足跡海報分享")
+                    .accessibilityIdentifier("passport_open_poster_button")
+                }
             }
         }
         .padding(Space.l)
@@ -404,14 +425,28 @@ public struct FootprintPassportView: View {
 }
 
 /// 離線世界國界填色地圖畫布（使用 `CountryResolver.shared.allShapes` 簡化多邊形）
-private struct WorldFootprintCanvas: View {
-    let shapes: [CountryPolygonShape]
-    let visitedISOCodes: Set<String>
-    let visitedFill: Color
-    let unvisitedFill: Color
-    let borderColor: Color
+public struct WorldFootprintCanvas: View {
+    public let shapes: [CountryPolygonShape]
+    public let visitedISOCodes: Set<String>
+    public let visitedFill: Color
+    public let unvisitedFill: Color
+    public let borderColor: Color
 
-    var body: some View {
+    public init(
+        shapes: [CountryPolygonShape],
+        visitedISOCodes: Set<String>,
+        visitedFill: Color,
+        unvisitedFill: Color,
+        borderColor: Color
+    ) {
+        self.shapes = shapes
+        self.visitedISOCodes = visitedISOCodes
+        self.visitedFill = visitedFill
+        self.unvisitedFill = unvisitedFill
+        self.borderColor = borderColor
+    }
+
+    public var body: some View {
         Canvas { context, size in
             // Crop below -58°S (Antarctica) so inhabited continents occupy the frame generously.
             let minLat = -58.0

@@ -59,6 +59,9 @@ public struct MainTabView: View {
                         },
                         onFlyToCoordinate: { coordinate in
                             viewModel.flyToCoordinate(coordinate)
+                        },
+                        onOpenPoster: {
+                            viewModel.isFootprintPosterPresented = true
                         }
                     )
                 }
@@ -176,6 +179,34 @@ public struct MainTabView: View {
                 .environment(\.mistPalette, palette)
                 .preferredColorScheme(viewModel.appearanceMode.colorScheme)
                 .tint(palette.accent)
+        }
+        .sheet(isPresented: $viewModel.isThemedRoutesPresented) {
+            ThemedRoutesSheet(
+                routes: VirtualRouteCatalog.all,
+                progress: viewModel.progress,
+                activeGuidedRouteID: viewModel.activeGuidedRoute?.id,
+                onStartGuidedRoute: { route in
+                    viewModel.selectGuidedThemedRoute(route)
+                },
+                onFlyToStart: { route in
+                    viewModel.flyToThemedRouteStart(route)
+                },
+                onClearGuidedRoute: {
+                    viewModel.selectGuidedThemedRoute(nil)
+                }
+            )
+            .environment(\.mistPalette, palette)
+            .preferredColorScheme(viewModel.appearanceMode.colorScheme)
+            .tint(palette.accent)
+        }
+        .sheet(isPresented: $viewModel.isFootprintPosterPresented) {
+            FootprintPosterSheet(
+                progress: viewModel.progress,
+                totalLandmarksCount: viewModel.landmarks.count
+            )
+            .environment(\.mistPalette, palette)
+            .preferredColorScheme(viewModel.appearanceMode.colorScheme)
+            .tint(palette.accent)
         }
         .fullScreenCover(item: $viewModel.presentedRecapEntry) { entry in
             RecapExhibitionView(

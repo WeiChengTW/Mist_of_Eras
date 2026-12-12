@@ -39,6 +39,7 @@ public struct DataManagementSheet: View {
                         datumConversionSection
                         trackImportSection
                         backupAndExportSection
+                        widgetSnapshotPreviewSection
 
                         if let feedbackError {
                             HStack(spacing: Space.s) {
@@ -864,6 +865,52 @@ public struct DataManagementSheet: View {
             .padding(Space.l)
             .background(flatCardBackground)
             .overlay(flatCardBorder)
+        }
+    }
+
+    // MARK: - Home Screen Widget Snapshot Preview
+
+    private var widgetSnapshotPreviewSection: some View {
+        let snap = viewModel.latestWidgetSnapshot
+        return VStack(alignment: .leading, spacing: Space.s) {
+            sectionTitle("桌面小工具共享快照預覽", icon: "rectangle.grid.2x2.fill")
+
+            VStack(alignment: .leading, spacing: Space.m) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(snap.explorerName)
+                            .font(MistType.headline)
+                            .foregroundStyle(palette.primaryText)
+                        Text("已撥開 \(String(format: "%.2f%%", snap.exploredPercentage)) · \(snap.visitedCountryCount) 國 \(snap.visitedCityCount) 城")
+                            .font(MistType.caption)
+                            .foregroundStyle(palette.secondaryText)
+                    }
+                    Spacer()
+                    Text("\(snap.unlockedLandmarkCount)/\(snap.totalLandmarkCount)")
+                        .font(MistType.metricCompact)
+                        .foregroundStyle(palette.accent)
+                }
+
+                Divider().overlay(palette.subtleBorder)
+
+                HStack {
+                    if let nearestName = snap.nearestLockedName, let dist = snap.nearestLockedDistanceMeters {
+                        Label("最近未解鎖：\(nearestName)（\(CoordinateConverter.formatDistance(dist))）", systemImage: "safari")
+                            .font(MistType.caption)
+                            .foregroundStyle(palette.primaryText)
+                            .lineLimit(1)
+                    } else {
+                        Text("每次探索存檔自動同步至 App Group 共享快照供小工具讀取。")
+                            .font(MistType.caption)
+                            .foregroundStyle(palette.mutedText)
+                    }
+                    Spacer()
+                }
+            }
+            .padding(Space.l)
+            .background(flatCardBackground)
+            .overlay(flatCardBorder)
+            .accessibilityIdentifier("settings_widget_snapshot_preview")
         }
     }
 
