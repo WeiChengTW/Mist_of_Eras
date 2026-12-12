@@ -2,7 +2,54 @@
 
 走出門，撥開地圖上的迷霧。抵達歷史遺跡時，自動解鎖它的故事、時代地層與專屬認證獎狀。
 
-一款以「古典製圖學 × 克制博物館」美學打造的 iOS 歷史迷霧探索 App：你走過的每一條路都會從地圖迷霧中顯露出來，散落在全臺 22 縣市與世界各地的 **2,313 處歷史遺跡**，搭配百年歷史古地圖疊圖、足跡護照與 11 展廳回顧特展，記錄你穿梭時空的足跡。
+一款以「古典製圖學 × 克制博物館」美學打造的 iOS 歷史迷霧探索 App：你走過的每一條路都會從地圖迷霧中顯露出來，散落在全臺 22 縣市與世界各地的 **3,550 處歷史遺跡**（2,313 處臺灣文化資產 ＋ 1,237 處聯合國教科文組織世界遺產），搭配百年歷史古地圖疊圖、足跡護照、11 展廳回顧特展與繁中／英文／日文即時切換，記錄你穿梭時空的足跡。
+
+## 實機畫面預覽
+
+<table>
+  <tr>
+    <td align="center">
+      <img src="docs/screenshots/01-explore-zh.png" width="250" alt="探索地圖與迷霧引擎" /><br />
+      <sub>探索地圖與迷霧引擎</sub>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/02-historical-map.png" width="250" alt="1904 臺灣堡圖疊圖" /><br />
+      <sub>1904 臺灣堡圖疊圖</sub>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/03-atlas-zh.png" width="250" alt="3,550 處雙層遺跡圖鑑" /><br />
+      <sub>3,550 處雙層遺跡圖鑑</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="docs/screenshots/04-story-zh.png" width="250" alt="典藏故事與語音導覽" /><br />
+      <sub>典藏故事與語音導覽</sub>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/05-certificate-zh.png" width="250" alt="朱砂落印認證獎狀" /><br />
+      <sub>朱砂落印認證獎狀</sub>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/06-recap-zh.png" width="250" alt="11 展廳年度探索特展" /><br />
+      <sub>11 展廳年度探索特展</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="docs/screenshots/07-theme-studio.png" width="250" alt="主題工作室與迷霧筆觸" /><br />
+      <sub>主題工作室與迷霧筆觸</sub>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/08-settings-language.png" width="250" alt="多國語言設定・English" /><br />
+      <sub>多國語言設定・English</sub>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/09-story-ja.png" width="250" alt="日本語介面與史蹟故事" /><br />
+      <sub>日本語介面與史蹟故事</sub>
+    </td>
+  </tr>
+</table>
 
 ## 核心功能
 
@@ -15,8 +62,8 @@
 - **虛擬漫步沙盒隔離**：虛擬巡禮與自由漫步於隔離沙盒中運行，絕不污染正式 GPS 探索紀錄
 - **專業定位體驗**：精準跑步／日常平衡／長途省電三種定位檔位、海拔爬升與即時速度記錄、中國大陸自動 GCJ-02 座標轉換、鎖定螢幕背景定位與精確位置關閉提示
 
-**2,313 座雙層歷史遺跡圖鑑與史蹟誌**
-- **雙層文化資產資料庫**：收錄全臺 22 縣市 2,313 處文化資產（14 處深度精選故事古蹟 ＋ 2,299 處文化部文資局開放資料古蹟）與世界經典古蹟，搭配 R-tree / 網格空間索引 (`LandmarkSpatialIndex`) 與地圖聚合標記，千筆資料流暢瀏覽與分批載入
+**3,550 座雙層歷史遺跡圖鑑與史蹟誌**
+- **雙層文化資產資料庫**：收錄 **3,550 處**歷史遺跡——包含全臺 22 縣市 **2,313 處**文化資產（14 處深度精選故事古蹟 ＋ 2,299 處文化部文資局開放資料古蹟）與全球 **1,237 處** UNESCO 世界遺產，全數補齊真實繁體中文名稱、簡介與歷史年代，搭配 R-tree / 網格空間索引 (`LandmarkSpatialIndex`) 與地圖聚合標記，千筆資料流暢瀏覽與分批載入
 - **初訪即全解鎖 ＋ 熟客三階印記**：第 1 次親臨現場即完整解鎖歷史故事、建築亮點與冷知識，重訪累積「初訪 1 次 → 熟客 2 次 → 守護者 3+ 次」印記
 - **時代地層剖面（C3）**：精選古蹟故事頁內建垂直「時代地層」時間線，對照同一地點自荷西、明清、日治到戰後的歷史演變
 - **史蹟誌 — 地名由來・歷史人物・歷史上的今天（C4 / C6 / C7）**：
@@ -24,7 +71,7 @@
   - **地名由來印記**：走進艋舺、大稻埕、打狗、雞籠、諸羅、竹塹、府城、鹿港、滬尾、大員、蛤仔難、卑南等 12 座古地名範圍，自動解鎖古名典故印記
   - **歷史人物足跡**：追蹤鄭成功、劉銘傳、八田與一、沈葆楨等歷史人物關聯古蹟集齊進度與生平
 - **臺灣與世界對照年表（C8）**：個人歷史時間軸為每座解鎖古蹟自動配上同時期世界大事（如 1624 熱蘭遮城 ↔ 日本江戶幕府與歐洲三十年戰爭、1884 臺北北門 ↔ 自由女神像巴黎竣工）
-- **繁體中文語音導覽**：內建 `AVSpeechSynthesizer`（`zh-TW`）朗讀古蹟故事，自動輕壓背景音樂（`.duckOthers`），並支援抵達自動播報開關
+- **多國語言語音導覽**：內建 `AVSpeechSynthesizer`，依目前介面語言自動切換 `zh-TW` / `en-US` / `ja-JP` 朗讀古蹟故事，自動輕壓背景音樂（`.duckOthers`），並支援抵達自動播報開關
 - **低耗電地理圍欄**：接近未解鎖古蹟時背景提醒（動態維護最近的 20 處區域）
 
 **獎章、獎狀、足跡護照與 11 展廳回顧特展**
@@ -41,7 +88,8 @@
 - **LZFSE 二進位迷霧儲存 ＋ SwiftData V2 遷移**：背景執行緒序列寫入，支援 `UIBackgroundTask` 確保退背景零掉檔
 - **桌面小工具共享快照 (`WidgetSnapshotStore`)**：自動同步最新探索數據與最近未解鎖古蹟至共享容器，供 Widget Extension 即時讀取
 
-**克制博物館視覺與無障礙**
+**多國語言、克制博物館視覺與無障礙**
+- **即時多國語言切換**：支援「跟隨系統 / 繁體中文 / English / 日本語」，於設定頁即可免重啟即時切換全介面（946 組 UI 詞條）、1,237 處世界遺產與 14 處精選故事古蹟內容、匯出獎狀／海報與語音導覽
 - 12 套配色主題（6 組風格 × 深色／淺色，全數符合 WCAG AA ≥ 4.5:1 對比）
 - 標題採用內嵌字型 Noto Serif CJK TC SemiBold，內文全面支援 Dynamic Type
 - 完整支援「減少動態效果 (`Reduce Motion`)」與 VoiceOver 無障礙標籤
@@ -54,16 +102,20 @@ Sources/MistCore/      純 Swift 套件（Swift 6，不依賴 UIKit／MapKit，�
   Models/              座標、遺跡與時代地層、地名由來、歷史人物、歷史上的今天、獎章、獎狀、
                        旅程、對照年表、足跡紀錄、小工具快照
   IO/                  GPX、CSV、文資開放資料匯入、備份合併、LZFSE 二進位迷霧儲存
+  Localization/        即時多語系管理（AppLocalization）與地標多語系資料載入（LandmarkLocalizationStore）
   Simulation/          5 條主題步行路線目錄與虛擬玩家引擎
-  Resources/           landmarks.json（3,550 處：臺灣文資 2,304、世界遺產 1,246）、countries.geojson（離線國界）
+  Resources/           landmarks.json（3,550 處：臺灣文資 2,313、世界遺產 1,237）、
+                       l10n.json（946 組英／日介面詞條）、landmarks_i18n.json（1,251 處英／日地標譯文）、
+                       countries.geojson（離線國界）
 App/                   iOS App（SwiftUI + MapKit + SwiftData + HealthKit + AVSpeech）
   Map/                 地圖、迷霧渲染、百年古地圖疊圖、定位、地理圍欄、HealthKit 匯入、座標轉換
   UI/                  AppViewModel、主題系統、SwiftData 儲存、iCloud 同步、語音導覽與各功能畫面
   Resources/Fonts/     Noto Serif CJK TC SemiBold 與 SIL OFL 授權檔
 Tests/MistCoreTests/   MistCore 單元測試套件
 cms/                   精選故事內容後台（Payload CMS，部署於 Vercel + Supabase），見 cms/README.md
-scripts/               build_landmark_packs.py（Wikidata 世界遺產）、sync_cms_stories.py（後台故事同步）
-docs/                  RELEASE_CHECKLIST.md（上架前需手動設定的事項）
+scripts/               build_landmark_packs.py（世界遺產資料建置）、sync_cms_stories.py（後台故事同步）、
+                       capture_screenshots.sh（模擬器實機截圖腳本）
+docs/                  RELEASE_CHECKLIST.md（上架前需手動設定的事項）、screenshots/（README 實機畫面截圖）
 ```
 
 ## 環境需求
@@ -96,6 +148,13 @@ App 本體：用 Xcode 開啟 `MistOfEras.xcodeproj`，選擇 `MistOfEras` schem
 | `-historicalMap <圖層>` | 啟動時疊加歷史古地圖，如 `taiwan1904FortMap`、`taiwan1921Topographic`、`taiwan1945CityPlan` |
 | `-fogStyle <樣式>` | 指定迷霧邊緣樣式，如 `softFeathered`、`stippledDotMatrix` |
 | `-atlasSection <分頁>` | 指定圖鑑初始分頁，如 `catalog`、`compendium`、`regions`、`journeys` |
+| `-openTab <分頁>` | 指定啟動初始分頁，如 `explore`、`atlas`、`achievements` |
+| `-appLanguage <語言>` | 指定介面顯示語言，如 `system`、`zh-Hant`、`en`、`ja` |
+| `-openCertificate` | 直接開啟認證獎狀預覽（搭配 `-demoShowcase`） |
+| `-openDataSheet` | 直接開啟設定與資料管理頁 |
+| `-openThemeStudio` | 直接開啟外觀與主題工作室 |
+| `-appearance <模式>` | 指定深淺色模式，如 `system`、`light`、`dark` |
+| `-theme <主題>` | 指定主題風格，如 `archivalGold`、`imperialJade`、`maritimeChart`、`kyotoVermilion`、`classicalMarble`、`nordicMist` |
 | `-speed10x` | 虛擬模式 10 倍速 |
 
 ## 權限說明
@@ -111,7 +170,7 @@ App 本體：用 Xcode 開啟 `MistOfEras.xcodeproj`，選擇 `MistOfEras` schem
 ## 資料來源與授權
 
 - **古蹟文化資產資料**：文化部文化資產局國家文化資產網開放資料（政府資料開放授權條款）
-- **世界遺產**：Wikidata（CC0），由 `scripts/build_landmark_packs.py` 產生
+- **世界遺產**：UNESCO World Heritage Centre（CC BY-SA 4.0）、Wikidata（CC0）與 Wikipedia（CC BY-SA 4.0），由 `scripts/build_landmark_packs.py` 建置並補齊多語系與歷史資料
 - **國界**：Natural Earth（公有領域）
 - **百年歷史古地圖圖磚**：中央研究院人文社會科學研究中心地理資訊科學研究專題中心「臺灣百年歷史地圖」WMTS（授權確認前僅開發版顯示）
 - **內嵌字型**：Noto Serif CJK TC 依 SIL Open Font License 1.1 授權，見 [App/Resources/Fonts/OFL.txt](App/Resources/Fonts/OFL.txt)

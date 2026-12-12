@@ -1,0 +1,32 @@
+#!/bin/bash
+# 於已開機的 iOS 模擬器擷取 README 用的 App 畫面。
+# 用法：scripts/capture_screenshots.sh [輸出資料夾]（需先安裝 com.mistoferas.app）
+set -u
+BID="com.mistoferas.app"
+OUT="${1:-docs/screenshots}"
+mkdir -p "$OUT"
+
+xcrun simctl privacy booted grant location-always "$BID" 2>/dev/null
+xcrun simctl status_bar booted override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 2>/dev/null
+
+shot() {
+  local name="$1"; shift
+  xcrun simctl terminate booted "$BID" 2>/dev/null
+  xcrun simctl launch booted "$BID" "$@" >/dev/null
+  sleep 6
+  xcrun simctl io booted screenshot --type=png "$OUT/$name.png" >/dev/null 2>&1
+  sips --resampleWidth 540 "$OUT/$name.png" >/dev/null 2>&1
+  echo "captured $name"
+}
+
+shot 01-explore-zh        -resetProgress -demoShowcase -dismissUnlock -historicalMap modern -appLanguage zh-Hant
+shot 02-historical-map    -resetProgress -demoShowcase -dismissUnlock -historicalMap taiwan1904FortMap -appLanguage zh-Hant
+shot 03-atlas-zh          -resetProgress -demoShowcase -dismissUnlock -historicalMap modern -openTab atlas -atlasSection catalog -appLanguage zh-Hant
+shot 04-story-zh          -resetProgress -demoShowcase -dismissUnlock -historicalMap modern -openStory -appLanguage zh-Hant
+shot 05-certificate-zh    -resetProgress -demoShowcase -dismissUnlock -historicalMap modern -openCertificate -appLanguage zh-Hant
+shot 06-recap-zh          -resetProgress -recapShowcase -appLanguage zh-Hant
+shot 07-theme-studio      -resetProgress -demoShowcase -dismissUnlock -historicalMap modern -openThemeStudio -appLanguage zh-Hant
+shot 08-settings-language -resetProgress -demoShowcase -dismissUnlock -historicalMap modern -openDataSheet -appLanguage en
+shot 09-story-ja          -resetProgress -demoShowcase -dismissUnlock -historicalMap modern -openStory -appLanguage ja
+
+xcrun simctl status_bar booted clear 2>/dev/null
