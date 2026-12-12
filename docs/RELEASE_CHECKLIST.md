@@ -51,11 +51,14 @@
 
 詳細步驟見 `cms/README.md`。
 
-- [ ] **建立 Supabase 專案**：取得資料庫連線字串（Transaction pooler）；建立 Public bucket `media` 和 S3 access key。
-- [ ] **建立資料表**：用 Supabase 的連線字串執行 `npm run migrate:create`，把產生的 `src/migrations/` commit 進 repo。
-- [ ] **部署到 Vercel**：Root Directory 設 `cms`、Build Command 設 `npm run ci`，並填入 `.env.example` 列出的環境變數。
-- [ ] **建立帳號**：建立第一個管理員帳號和作者帳號。
-- [ ] **搬移現有故事**：用管理員的 API Key 執行 `python3 scripts/sync_cms_stories.py push`，把現有 14 篇精選故事搬上後台。
+- [x] **建立 Supabase 專案**：取得資料庫連線字串（Transaction pooler）；建立 Public bucket `media` 和 S3 access key。
+- [x] **建立資料表**：用 Supabase 的連線字串執行 `npm run migrate:create`，把產生的 `src/migrations/` commit 進 repo。
+- [x] **部署到 Vercel**：Root Directory 設 `cms`、Build Command 設 `npm run ci`，並填入 `.env.example` 列出的環境變數。
+- [x] **建立帳號**：建立第一個管理員帳號和作者帳號。
+- [x] **搬移現有故事**：用管理員的 API Key 執行 `python3 scripts/sync_cms_stories.py push`，把現有 14 篇精選故事搬上後台。
+- [ ] **寄送邀請信（Resend）**：註冊 Resend 並建立 API key，在 Vercel 加 `RESEND_API_KEY`；驗證網域後再加 `EMAIL_FROM`。沒驗證網域時只能寄到 Resend 帳號本人的信箱；沒設定時不會寄信，邀請時要自己告訴對方密碼。
+- [ ] **每日自動同步（GitHub Action）**：在後台建一個投稿者帳號（例如 sync-bot）並開啟 API Key；GitHub repo 的 Secrets 加 `CMS_URL`、`CMS_API_KEY`；Settings → Actions 開啟「Allow GitHub Actions to create and approve pull requests」。
+- [ ] **換掉測試用金鑰**：測試期間在對話中出現過的管理員、作者 API Key 和 Supabase 資料庫密碼，正式上線前全部作廢重產，並更新 Vercel 與 `cms/.env`。
 - [ ] **改版前同步**：每次改版前執行 `pull`，跑 `swift test` 後 commit。
 - [ ] **App 開始收費前**：Vercel 改用 Pro 方案，因為 Hobby 方案限非商業使用。
 
