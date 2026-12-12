@@ -7,7 +7,7 @@ import UIKit
 /// High-performance `MKOverlayRenderer` that draws the historical fog-of-war veil, carves
 /// clearings aligned 1:1 with `MistCore`'s Web Mercator `FogTileKey` grid (supporting both
 /// `.stippledDotMatrix` engraved halftone dots and `.softFeathered` radial mist gradients),
-/// and paints theme-aware familiarity warmth over frequently revisited paths (`VisitDepthLevel`).
+/// and paints uniform tiered warmth over revisited paths (`VisitDepthLevel`) via transparency layers.
 public final class FogOverlayRenderer: MKOverlayRenderer {
 
     private struct StippleSample {
@@ -46,6 +46,8 @@ public final class FogOverlayRenderer: MKOverlayRenderer {
         super.init(overlay: overlay)
     }
 
+    /// Generates full-alpha gradients used inside per-tier `CGContext` transparency layers
+    /// so adjacent cells coalesce into a uniform, blotch-free ribbon at exact tier opacity.
     private func resolvedHeatGradients() -> (familiar: CGGradient?, wellTrodden: CGGradient?, legendary: CGGradient?) {
         let baseColor = fogOverlay.visitHeatBaseColor
         let peakColor = fogOverlay.visitHeatPeakColor
@@ -55,23 +57,11 @@ public final class FogOverlayRenderer: MKOverlayRenderer {
 
         if cachedBaseColor != baseColor || cachedPeakColor != peakColor || familiarHeatGradient == nil {
             let colorSpace = CGColorSpaceCreateDeviceRGB()
-            let midColor = Self.blend(baseColor, with: peakColor, fraction: 0.45)
+            let midColor = Self.blend(baseColor, with: peakColor, fraction: 0.48)
 
-            familiarHeatGradient = Self.makeHeatGradient(
-                colorSpace: colorSpace,
-                color: baseColor,
-                centerAlpha: 0.075
-            )
-            wellTroddenHeatGradient = Self.makeHeatGradient(
-                colorSpace: colorSpace,
-                color: midColor,
-                centerAlpha: 0.135
-            )
-            legendaryHeatGradient = Self.makeHeatGradient(
-                colorSpace: colorSpace,
-                color: peakColor,
-                centerAlpha: 0.200
-            )
+            familiarHeatGradient = Self.makeLayerHeatGradient(colorSpace: colorSpace, color: baseColor)
+            wellTroddenHeatGradient = Self.makeLayerHeatGradient(colorSpace: colorSpace, color: midColor)
+            legendaryHeatGradient = Self.makeLayerHeatGradient(colorSpace: colorSpace, color: peakColor)
             cachedBaseColor = baseColor
             cachedPeakColor = peakColor
         }
@@ -93,20 +83,20 @@ public final class FogOverlayRenderer: MKOverlayRenderer {
         )
     }
 
-    private static func makeHeatGradient(
+    private static func makeLayerHeatGradient(
         colorSpace: CGColorSpace,
-        color: UIColor,
-        centerAlpha: CGFloat
+        color: UIColor
     ) -> CGGradient? {
+        let solid = color.withAlphaComponent(1.0)
         let colors: [CGColor] = [
-            color.withAlphaComponent(centerAlpha).cgColor,
-            color.withAlphaComponent(centerAlpha * 0.45).cgColor,
-            color.withAlphaComponent(0.0).cgColor
+            solid.cgColor,
+            solid.cgColor,
+            solid.withAlphaComponent(0.0).cgColor
         ]
         return CGGradient(
             colorsSpace: colorSpace,
             colors: colors as CFArray,
-            locations: [0.0, 0.55, 1.0]
+            locations: [0.0, 0.72, 1.0]
         )
     }
 
@@ -168,34 +158,62 @@ public final class FogOverlayRenderer: MKOverlayRenderer {
             )
         }
 
-        // 4. Optional Pass: Paint subtle theme-matched familiarity glow over revisited paths.
+        // 4. Paint cumulative transparency-layered familiarity warmth over revisited paths:
+        //    1x = 0% (pure map), 2-3x = ~22%, 4-7x = ~41%, 8+x = ~58%
         if !revisitedCenters.isEmpty && fogOverlay.showsVisitDepthHeat {
-            let gradients = resolvedHeatGradients()
-            context.setBlendMode(.normal)
-            let heatRadiusCG = tileCGWidth * 0.92
-            for item in revisitedCenters {
-                let gradient: CGGradient?
-                switch item.depth {
-                case .firstVisit:
-                    gradient = nil
-                case .familiar:
-                    gradient = gradients.familiar
-                case .wellTrodden:
-                    gradient = gradients.wellTrodden
-                case .legendaryRegular:
-                    gradient = gradients.legendary
-                }
-                guard let gradient else { continue }
+            drawVisitDepthLayers(
+                revisitedCenters: revisitedCenters,
+                cgBounds: cgBounds,
+                tileCGWidth: tileCGWidth,
+                safeZoomScale: safeZoomScale,
+                in: context
+            )
+        }
+    }
+
+    private func drawVisitDepthLayers(
+        revisitedCenters: [(center: CGPoint, depth: VisitDepthLevel)],
+        cgBounds: CGRect,
+        tileCGWidth: CGFloat,
+        safeZoomScale: CGFloat,
+        in context: CGContext
+    ) {
+        let gradients = resolvedHeatGradients()
+        let heatRadiusCG = max(tileCGWidth * 1.08, CGFloat(1.8 / safeZoomScale))
+
+        context.saveGState()
+        context.clip(to: cgBounds)
+        context.setBlendMode(.normal)
+
+        let tiers: [(minDepth: VisitDepthLevel, alpha: CGFloat, gradient: CGGradient?)] = [
+            (.familiar, 0.22, gradients.familiar),
+            (.wellTrodden, 0.24, gradients.wellTrodden),
+            (.legendaryRegular, 0.30, gradients.legendary)
+        ]
+
+        for tier in tiers {
+            guard let gradient = tier.gradient else { continue }
+            let centers = revisitedCenters.compactMap { $0.depth >= tier.minDepth ? $0.center : nil }
+            guard !centers.isEmpty else { continue }
+
+            context.saveGState()
+            context.setAlpha(tier.alpha)
+            context.beginTransparencyLayer(auxiliaryInfo: nil)
+            for center in centers {
                 context.drawRadialGradient(
                     gradient,
-                    startCenter: item.center,
+                    startCenter: center,
                     startRadius: 0,
-                    endCenter: item.center,
+                    endCenter: center,
                     endRadius: heatRadiusCG,
                     options: []
                 )
             }
+            context.endTransparencyLayer()
+            context.restoreGState()
         }
+
+        context.restoreGState()
     }
 
     // MARK: - Stippled Dot-Matrix Carving
@@ -233,7 +251,6 @@ public final class FogOverlayRenderer: MKOverlayRenderer {
                 revisitedCenters.append((centerCG, cell.depthLevel))
             }
 
-            // Solid inner clearing so the walked corridor is 100% crisp and clear.
             let coreRect = CGRect(
                 x: centerCG.x - coreRadiusCG,
                 y: centerCG.y - coreRadiusCG,
@@ -242,7 +259,6 @@ public final class FogOverlayRenderer: MKOverlayRenderer {
             )
             context.fillEllipse(in: coreRect)
 
-            // Populate world-anchored halftone dots in the surrounding mist annulus.
             let minGX = Int64(floor((centerMP.x - outerRadiusMapPoints) / latticeStep))
             let maxGX = Int64(floor((centerMP.x + outerRadiusMapPoints) / latticeStep))
             let minGY = Int64(floor((centerMP.y - outerRadiusMapPoints) / latticeStep))
@@ -353,7 +369,7 @@ public final class FogOverlayRenderer: MKOverlayRenderer {
             let centerMapPoint = CoordinateConverter.centerMapPoint(of: cell.key)
             let centerCG = point(for: centerMapPoint)
 
-            if cell.visitCount >= 2 && useGradient {
+            if cell.visitCount >= 2 {
                 revisitedCenters.append((centerCG, cell.depthLevel))
             }
 

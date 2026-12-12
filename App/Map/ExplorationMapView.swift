@@ -139,7 +139,7 @@ public struct ExplorationMapView: UIViewRepresentable {
         if let trailColor { resolvedPalette.trailColor = trailColor }
         if let visitHeatTintColor {
             resolvedPalette.visitHeatBaseColor = visitHeatTintColor
-            resolvedPalette.visitHeatPeakColor = visitHeatTintColor
+            resolvedPalette.visitHeatPeakColor = Self.derivedPeakHeatColor(from: visitHeatTintColor)
         }
         if let accentColor {
             resolvedPalette.playerAccentColor = accentColor
@@ -387,6 +387,19 @@ public struct ExplorationMapView: UIViewRepresentable {
             config.pointOfInterestFilter = .excludingAll
             mapView.preferredConfiguration = config
         }
+    }
+
+    private static func derivedPeakHeatColor(from color: UIColor) -> UIColor {
+        var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        if color.getHue(&h, saturation: &s, brightness: &b, alpha: &a) {
+            let boostedSat = min(1.0, max(0.58, s * 1.32 + 0.14))
+            let shiftedHue: CGFloat = (h >= 0.06 && h <= 0.22) ? max(0.03, h - 0.045) : h
+            let adjustedBrightness: CGFloat = b >= 0.55
+                ? max(0.48, b * 0.88)
+                : max(0.28, b * 0.72)
+            return UIColor(hue: shiftedHue, saturation: boostedSat, brightness: adjustedBrightness, alpha: a)
+        }
+        return color
     }
 
     private static func eraFilteredFogColor(base: UIColor, era: HistoricalEra?) -> UIColor {
