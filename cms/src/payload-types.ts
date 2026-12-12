@@ -122,16 +122,25 @@ export interface UserAuthOperations {
   };
 }
 /**
+ * 想補充或修正古蹟故事、推薦新景點、分享感想或彩蛋，都從這裡投稿。
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "submissions".
  */
 export interface Submission {
   id: number;
-  kind: 'correction' | 'story' | 'reflection' | 'easterEgg';
+  kind: 'correction' | 'story' | 'newPlace' | 'reflection' | 'easterEgg';
   /**
-   * 可不選，例如新古蹟的故事
+   * 輸入名稱搜尋 App 裡的古蹟；新景點不用選
    */
-  landmark?: (number | null) | Landmark;
+  landmarkRef?: string | null;
+  /**
+   * 貼上 Google 地圖的分享連結，或直接輸入「緯度, 經度」
+   */
+  mapLink?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  nearby?: string | null;
   title: string;
   body: {
     root: {
@@ -148,11 +157,43 @@ export interface Submission {
     };
     [k: string]: unknown;
   };
+  /**
+   * 自己拍的或可公開使用的照片；上傳時要填來源與授權
+   */
+  photos?: (number | Media)[] | null;
+  /**
+   * 標成「採用」會自動建立古蹟草稿
+   */
   status: 'pending' | 'accepted' | 'rejected';
   reviewNote?: string | null;
+  landmark?: (number | null) | Landmark;
   author?: (number | null) | User;
   updatedAt: string;
   createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "media".
+ */
+export interface Media {
+  id: number;
+  alt: string;
+  /**
+   * 例如：Wikimedia Commons, CC BY-SA 4.0
+   */
+  credit: string;
+  _objectKey?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  focalX?: number | null;
+  focalY?: number | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -160,6 +201,18 @@ export interface Submission {
  */
 export interface Landmark {
   id: number;
+  /**
+   * 空白代表欄位齊全，可以發布
+   */
+  missing?: string | null;
+  /**
+   * 確認不是重複景點
+   */
+  nearby?: string | null;
+  /**
+   * 署名用；投稿採用時自動加入
+   */
+  contributors?: (number | User)[] | null;
   /**
    * 英數小寫加連字號，例如 taipei-north-gate。要覆蓋現有古蹟時填相同 ID。
    */
@@ -239,37 +292,18 @@ export interface Landmark {
   _status?: ('draft' | 'published') | null;
 }
 /**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "media".
- */
-export interface Media {
-  id: number;
-  alt: string;
-  /**
-   * 例如：Wikimedia Commons, CC BY-SA 4.0
-   */
-  credit: string;
-  _objectKey?: string | null;
-  updatedAt: string;
-  createdAt: string;
-  url?: string | null;
-  thumbnailURL?: string | null;
-  filename?: string | null;
-  mimeType?: string | null;
-  filesize?: number | null;
-  width?: number | null;
-  height?: number | null;
-  focalX?: number | null;
-  focalY?: number | null;
-}
-/**
+ * 新增帳號時密碼隨意填；系統會寄一封「設定密碼」信給對方（需設定 RESEND_API_KEY）。
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users".
  */
 export interface User {
   id: number;
+  /**
+   * 署名時顯示的名字
+   */
   name?: string | null;
-  role: 'admin' | 'editor';
+  role: 'admin' | 'editor' | 'contributor';
   updatedAt: string;
   createdAt: string;
   enableAPIKey?: boolean | null;
@@ -382,11 +416,17 @@ export interface PayloadMigration {
  */
 export interface SubmissionsSelect<T extends boolean = true> {
   kind?: T;
-  landmark?: T;
+  landmarkRef?: T;
+  mapLink?: T;
+  latitude?: T;
+  longitude?: T;
+  nearby?: T;
   title?: T;
   body?: T;
+  photos?: T;
   status?: T;
   reviewNote?: T;
+  landmark?: T;
   author?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -396,6 +436,9 @@ export interface SubmissionsSelect<T extends boolean = true> {
  * via the `definition` "landmarks_select".
  */
 export interface LandmarksSelect<T extends boolean = true> {
+  missing?: T;
+  nearby?: T;
+  contributors?: T;
   landmarkId?: T;
   name?: T;
   subtitle?: T;

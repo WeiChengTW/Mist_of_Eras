@@ -1,8 +1,10 @@
 import type { Access, CollectionConfig, Field } from 'payload'
-import { isAdmin, isLoggedIn } from './Users'
+import { canEditLandmarks, isAdmin, isLoggedIn } from './Users'
+import { nearbyLandmarks } from '../lib/landmarkIndex'
+import { missingFields } from '../lib/missing'
 
 // 和 App 的 HistoricalEra 一致（Sources/MistCore/Models/HistoricalEra.swift）
-const eraOptions = [
+export const eraOptions = [
   { label: '史前與古文明', value: 'prehistoricAndAncient' },
   { label: '大航海荷西時期', value: 'dutchAndSpanish' },
   { label: '明清史蹟', value: 'mingQing' },
@@ -12,12 +14,15 @@ const eraOptions = [
 ]
 
 // 和 App 的 LandmarkGrade 對應：選這些值才會被算進正確的等級
-const categoryOptions = ['UNESCO 世界遺產', '國定古蹟', '國定考古遺址', '直轄市定古蹟', '縣(市)定古蹟', '歷史建築', '歷史風貌特定專用區'].map(
+export const continents = ['亞洲', '歐洲', '非洲', '北美洲', '南美洲', '大洋洲']
+
+export const categoryOptions = ['UNESCO 世界遺產', '國定古蹟', '國定考古遺址', '直轄市定古蹟', '縣(市)定古蹟', '歷史建築', '歷史風貌特定專用區'].map(
   (v) => ({ label: v, value: v }),
 )
 
+// 作者只能存草稿；投稿者不能直接改古蹟
 const draftsOnlyForEditors: Access = ({ req, data }) =>
-  req.user?.role === 'admin' || (Boolean(req.user) && data?._status !== 'published')
+  req.user?.role === 'admin' || (canEditLandmarks(req.user) && data?._status !== 'published')
 
 const text = (name: string, label: string, extra: Partial<Field> = {}): Field =>
   ({ name, label, type: 'text', ...extra }) as Field
@@ -31,18 +36,53 @@ export const Landmarks: CollectionConfig = {
   labels: { singular: '古蹟故事', plural: '古蹟故事' },
   admin: {
     useAsTitle: 'name',
-    defaultColumns: ['name', 'landmarkId', 'era', 'category', 'city', '_status', 'updatedAt'],
+    defaultColumns: ['name', 'missing', 'city', '_status', 'contributors', 'updatedAt'],
+    hidden: ({ user }) => !canEditLandmarks(user),
     listSearchableFields: ['name', 'landmarkId', 'city', 'region'],
   },
   versions: { drafts: true, maxPerDoc: 50 },
   access: {
     read: isLoggedIn,
-    // 作者只能存草稿；發布（_status = published）限管理員。新增和修改都要擋
     create: draftsOnlyForEditors,
     update: draftsOnlyForEditors,
     delete: isAdmin,
   },
   fields: [
+    {
+      name: 'missing',
+      label: '發布前待補',
+      type: 'text',
+      virtual: true,
+      admin: { readOnly: true, position: 'sidebar', description: '空白代表欄位齊全，可以發布' },
+      hooks: { afterRead: [({ data }) => missingFields(data ?? {}).join('、')] },
+    },
+    {
+      name: 'nearby',
+      label: '200 公尺內已有古蹟',
+      type: 'text',
+      virtual: true,
+      admin: { readOnly: true, position: 'sidebar', description: '確認不是重複景點' },
+      hooks: {
+        afterRead: [
+          ({ data }) => {
+            const c = data?.coordinate
+            if (c?.latitude == null || c?.longitude == null) return ''
+            return nearbyLandmarks(c.latitude, c.longitude, 200, data?.landmarkId)
+              .slice(0, 5)
+              .map((l) => `${l.name}（${l.distance}m）`)
+              .join('、')
+          },
+        ],
+      },
+    },
+    {
+      name: 'contributors',
+      label: '貢獻者',
+      type: 'relationship',
+      relationTo: 'users',
+      hasMany: true,
+      admin: { position: 'sidebar', description: '署名用；投稿採用時自動加入' },
+    },
     {
       type: 'tabs',
       tabs: [
@@ -106,7 +146,7 @@ export const Landmarks: CollectionConfig = {
               type: 'select',
               required: true,
               defaultValue: '亞洲',
-              options: ['亞洲', '歐洲', '非洲', '北美洲', '南美洲', '大洋洲'].map((v) => ({ label: v, value: v })),
+              options: continents.map((v) => ({ label: v, value: v })),
             },
             text('address', '地址'),
           ],

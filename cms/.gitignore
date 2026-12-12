@@ -51,3 +51,4 @@ node_modules/
 *.db
 dev.log
 *.db-*
+AGENTS.md

@@ -5,6 +5,9 @@
       把後台「已發布」的古蹟故事寫進 landmarks.json：同 ID 的整筆覆蓋，新 ID 則新增。
   推上後台：python3 scripts/sync_cms_stories.py push
       第一次使用時，把 landmarks.json 裡現有的精選故事上傳到後台（後台已有的 ID 會略過）。
+  更新索引：python3 scripts/sync_cms_stories.py index
+      從 landmarks.json 產生 cms/src/data/landmark-index.json，供後台挑選古蹟、檢查重複景點。
+      landmarks.json 有增減古蹟時重跑並 commit。
 
 環境變數：
   CMS_URL      後台網址，例如 https://mist-cms.vercel.app（預設 http://localhost:3000）
@@ -137,5 +140,19 @@ def push():
     print(f"上傳 {created} 筆，略過 {len(featured) - created} 筆已存在的故事。")
 
 
+INDEX = LANDMARKS.parent.parent.parent.parent / "cms/src/data/landmark-index.json"
+INDEX_KEYS = ["id", "name", "subtitle", "era", "category", "yearBuilt", "yearBuiltNumeric", "region", "city",
+              "country", "continent", "address", "unlockRadiusMeters", "sourceAttribution"]
+
+
+def index():
+    rows = [{**{k: lm[k] for k in INDEX_KEYS if lm.get(k) not in (None, "")},
+             "lat": lm["coordinate"]["latitude"], "lng": lm["coordinate"]["longitude"]}
+            for lm in json.loads(LANDMARKS.read_text())]
+    INDEX.parent.mkdir(exist_ok=True)
+    INDEX.write_text(json.dumps(rows, ensure_ascii=False, separators=(",", ":")) + "\n")
+    print(f"寫入 {len(rows)} 筆到 {INDEX.relative_to(LANDMARKS.parents[3])}")
+
+
 if __name__ == "__main__":
-    {"pull": pull, "push": push}.get(sys.argv[1] if len(sys.argv) > 1 else "", lambda: sys.exit(__doc__))()
+    {"pull": pull, "push": push, "index": index}.get(sys.argv[1] if len(sys.argv) > 1 else "", lambda: sys.exit(__doc__))()

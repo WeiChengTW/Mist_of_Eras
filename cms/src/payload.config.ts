@@ -2,6 +2,7 @@ import { postgresAdapter } from '@payloadcms/db-postgres'
 import { sqliteAdapter } from '@payloadcms/db-sqlite'
 import { s3Storage } from '@payloadcms/storage-s3'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
+import { resendAdapter } from '@payloadcms/email-resend'
 import path from 'path'
 import { buildConfig } from 'payload'
 import { fileURLToPath } from 'url'
@@ -24,7 +25,16 @@ export default buildConfig({
     importMap: {
       baseDir: path.resolve(dirname),
     },
+    components: { beforeDashboard: ['/components/Todo#Todo'] },
   },
+  // 邀請信／忘記密碼信。沒設 RESEND_API_KEY 時信件內容只印在伺服器 log
+  email: process.env.RESEND_API_KEY
+    ? resendAdapter({
+        apiKey: process.env.RESEND_API_KEY,
+        defaultFromAddress: process.env.EMAIL_FROM || 'onboarding@resend.dev',
+        defaultFromName: '時代迷霧內容後台',
+      })
+    : undefined,
   collections: [Submissions, Landmarks, Media, Users],
   // 後台介面預設繁體中文
   i18n: { supportedLanguages: { 'zh-TW': zhTw, en }, fallbackLanguage: 'zh-TW' },
