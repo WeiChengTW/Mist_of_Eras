@@ -4,6 +4,7 @@ import SwiftUI
 /// 探索數據與歷史統計總覽（克制博物館：單層卡片＋Divider 分隔、單一強調色、無千分位逗號年份、Dynamic Type）
 public struct RegionStatsView: View {
     @Environment(\.mistPalette) private var palette
+    @State private var showAll = false
 
     let progress: ExplorerProgress
     let landmarks: [HistoricalLandmark]
@@ -58,21 +59,50 @@ public struct RegionStatsView: View {
         let currentEraCoverage = eraCoverage
         let currentTimeline = timeline
 
+        // 預設只顯示有資料的區塊與列；「顯示全部」才列出空白項目
+        let cities = Array(currentReport.cities.filter { showAll || $0.hasProgress }.prefix(8))
+        let continents = currentReport.continents.filter { showAll || $0.hasProgress }
+        let countries = currentReport.countries.filter { showAll || $0.hasProgress }
+        let hasHidden = currentTimeline.nodes.isEmpty
+            || currentEraCoverage.items.contains { $0.visitedCount == 0 }
+            || currentReport.cities.contains { !$0.hasProgress }
+            || currentReport.continents.contains { !$0.hasProgress }
+            || currentReport.countries.contains { !$0.hasProgress }
+
         VStack(alignment: .leading, spacing: Space.xl) {
             globalOverviewCard(currentReport.global)
-            historicalTimelineSection(currentTimeline)
-            eraCoverageSection(currentEraCoverage)
+
+            if showAll || !currentTimeline.nodes.isEmpty {
+                historicalTimelineSection(currentTimeline)
+            }
+            if showAll || currentEraCoverage.totalVisitedCount > 0 {
+                eraCoverageSection(currentEraCoverage)
+            }
 
             if !hotspots.isEmpty {
                 revisitHotspotsSection
             }
 
-            if !currentReport.cities.isEmpty {
-                regionListSection(title: "縣市古蹟進度", stats: Array(currentReport.cities.prefix(8)), interactive: false)
+            if !cities.isEmpty {
+                regionListSection(title: "縣市古蹟進度", stats: cities, interactive: false)
+            }
+            if !continents.isEmpty {
+                regionListSection(title: "各洲探索分佈", stats: continents, interactive: false)
+            }
+            if !countries.isEmpty {
+                regionListSection(title: "國家與地區統計", stats: countries, interactive: onSelectCountry != nil)
             }
 
-            regionListSection(title: "各洲探索分佈", stats: currentReport.continents, interactive: false)
-            regionListSection(title: "國家與地區統計", stats: currentReport.countries, interactive: onSelectCountry != nil)
+            if hasHidden {
+                Button(showAll ? "只顯示有資料的項目" : "顯示全部") {
+                    MistTheme.Haptics.lightTap()
+                    withAnimation(.easeInOut(duration: 0.2)) { showAll.toggle() }
+                }
+                .font(MistType.caption.weight(.semibold))
+                .foregroundStyle(palette.accent)
+                .frame(maxWidth: .infinity)
+                .accessibilityIdentifier("stats_show_all_toggle")
+            }
         }
     }
 
@@ -90,56 +120,71 @@ public struct RegionStatsView: View {
                 }
             }
 
-            HStack(spacing: Space.l) {
+            HStack(alignment: .firstTextBaseline, spacing: Space.l) {
                 VStack(alignment: .leading, spacing: Space.xs) {
-                    Text("已消除面積")
+                    Text("探索面積")
                         .font(MistType.caption)
                         .foregroundStyle(palette.secondaryText)
-                    Text(formatArea(global.exploredAreaSquareMeters))
+                    Text(StatFormat.area(global.exploredAreaSquareMeters))
                         .font(MistType.metric)
                         .foregroundStyle(palette.primaryText)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: Space.xs) {
-                    Text("探索格數")
+                    Text("古蹟收集")
                         .font(MistType.caption)
                         .foregroundStyle(palette.secondaryText)
-                    Text("\(global.exploredCellCount) 格")
+                    Text("\(StatFormat.count(global.unlockedLandmarkCount)) / \(StatFormat.count(global.totalLandmarkCount))")
                         .font(MistType.metric)
                         .foregroundStyle(palette.accent)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                 }
             }
 
-            Divider()
+            if global.exploredCellCount == 0 {
+                Text("開始探索後，這裡會出現你的足跡統計。")
+                    .font(MistType.caption)
+                    .foregroundStyle(palette.mutedText)
+            } else {
+                Text([StatFormat.footballFields(global.exploredAreaSquareMeters), "\(StatFormat.count(global.exploredCellCount)) 格"]
+                    .compactMap { $0 }
+                    .joined(separator: " · "))
+                    .font(MistType.caption)
+                    .foregroundStyle(palette.mutedText)
+            }
 
-            HStack(spacing: Space.m) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("累計爬升")
-                        .font(MistType.caption)
-                        .foregroundStyle(palette.mutedText)
-                    Text("+\(Int(progress.totalElevationGainMeters.rounded())) m")
-                        .font(MistType.metricCompact)
-                        .foregroundStyle(palette.primaryText)
-                }
-                Spacer()
-                VStack(alignment: .center, spacing: 2) {
-                    Text("全球陸地占比")
-                        .font(MistType.caption)
-                        .foregroundStyle(palette.mutedText)
-                    Text(formatWorldPercent(global.exploredPercentage))
-                        .font(MistType.mono)
-                        .foregroundStyle(palette.primaryText)
-                }
-                Spacer()
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text("古蹟收集")
-                        .font(MistType.caption)
-                        .foregroundStyle(palette.mutedText)
-                    Text("\(global.unlockedLandmarkCount) / \(global.totalLandmarkCount)")
-                        .font(MistType.metricCompact)
-                        .foregroundStyle(palette.accent)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.82)
+            // 只顯示有意義的次要數字：爬升為 0、陸地占比小到看不出來時都不顯示
+            let elevation = Int(progress.totalElevationGainMeters.rounded())
+            let showLandShare = global.exploredPercentage >= 0.01
+            if elevation > 0 || showLandShare {
+                Divider()
+                HStack(spacing: Space.m) {
+                    if elevation > 0 {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("累計爬升")
+                                .font(MistType.caption)
+                                .foregroundStyle(palette.mutedText)
+                            Text("+\(StatFormat.count(elevation)) m")
+                                .font(MistType.metricCompact)
+                                .foregroundStyle(palette.primaryText)
+                                .lineLimit(1)
+                        }
+                    }
+                    Spacer()
+                    if showLandShare {
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text("全球陸地占比")
+                                .font(MistType.caption)
+                                .foregroundStyle(palette.mutedText)
+                            Text(String(format: "%.2f%%", global.exploredPercentage))
+                                .font(MistType.metricCompact)
+                                .foregroundStyle(palette.primaryText)
+                                .lineLimit(1)
+                        }
+                    }
                 }
             }
         }
@@ -250,7 +295,7 @@ public struct RegionStatsView: View {
             }
 
             VStack(spacing: Space.m) {
-                ForEach(coverage.items) { item in
+                ForEach(coverage.items.filter { showAll || $0.visitedCount > 0 }) { item in
                     VStack(alignment: .leading, spacing: Space.xs) {
                         HStack {
                             Text(item.era.displayName)
@@ -274,6 +319,14 @@ public struct RegionStatsView: View {
                         }
                         .frame(height: 4)
                     }
+                }
+
+                let unvisitedEras = coverage.items.filter { $0.visitedCount == 0 }.count
+                if !showAll && unvisitedEras > 0 {
+                    Text("另有 \(unvisitedEras) 個時代尚未探索")
+                        .font(MistType.caption)
+                        .foregroundStyle(palette.mutedText)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
             .padding(Space.l)
@@ -365,7 +418,7 @@ public struct RegionStatsView: View {
                                 }
                                 Text(
                                     stat.exploredCellCount > 0
-                                        ? "已探索 \(stat.exploredCellCount) 格 · \(formatArea(stat.exploredAreaSquareMeters))"
+                                        ? "已探索 \(StatFormat.area(stat.exploredAreaSquareMeters))"
                                         : "尚未踏足"
                                 )
                                 .font(MistType.caption)
@@ -417,28 +470,6 @@ public struct RegionStatsView: View {
             .padding(.horizontal, Space.l)
             .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(palette.surface))
             .overlay(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(palette.subtleBorder, lineWidth: 0.5))
-        }
-    }
-
-    private func formatArea(_ area: Double) -> String {
-        if area >= 1_000_000 {
-            return String(format: "%.2f km²", area / 1_000_000.0)
-        } else if area >= 10_000 {
-            return String(format: "%.1fK m²", area / 1_000.0)
-        } else {
-            return String(format: "%.0f m²", area)
-        }
-    }
-
-    private func formatWorldPercent(_ pct: Double) -> String {
-        if pct <= 0 {
-            return "0.000000%"
-        } else if pct < 0.0001 {
-            return String(format: "%.7f%%", pct)
-        } else if pct < 0.01 {
-            return String(format: "%.5f%%", pct)
-        } else {
-            return String(format: "%.3f%%", pct)
         }
     }
 }

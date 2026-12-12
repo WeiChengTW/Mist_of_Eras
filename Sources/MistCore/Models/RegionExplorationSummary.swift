@@ -21,6 +21,8 @@ public struct RegionExplorationStat: Sendable, Hashable, Identifiable {
     public let unlockedLandmarkCount: Int
     public let totalLandmarkCount: Int
 
+    public var hasProgress: Bool { exploredCellCount > 0 || unlockedLandmarkCount > 0 }
+
     public var landmarkUnlockRatio: Double {
         guard totalLandmarkCount > 0 else { return 0 }
         return Double(unlockedLandmarkCount) / Double(totalLandmarkCount)

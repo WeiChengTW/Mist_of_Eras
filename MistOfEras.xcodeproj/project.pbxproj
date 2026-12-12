@@ -32,6 +32,7 @@
 		8A1B2C3D4E5F6A7B8C9D0E03 /* PlaceVisitRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0E13 /* PlaceVisitRecord.swift */; };
 		0E1DDBF474333666C4C09FFB /* RegionExplorationSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B99A1D8CFEB9F769A676B65 /* RegionExplorationSummary.swift */; };
 		04017FB799966AC9E7B085DA /* TrackingPowerProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D9D480D8BC45B55C382D428 /* TrackingPowerProfile.swift */; };
+		5A7F0C0DE0000000000000A1 /* StatFormat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7F0C0DE0000000000000A2 /* StatFormat.swift */; };
 		8A1B2C3D4E5F6A7B8C9D0E0D /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0E1D /* WidgetSnapshot.swift */; };
 		C4EA4B91E0EBD5CFC0A8DD7D /* VirtualPlayerEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E585D2EA433CC000E61EB47 /* VirtualPlayerEngine.swift */; };
 		F656E652BE8570B3BE3BA935 /* VirtualRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC7D1E93B7F3266903E2412C /* VirtualRoute.swift */; };
@@ -124,6 +125,7 @@
 		8A1B2C3D4E5F6A7B8C9D0E13 /* PlaceVisitRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PlaceVisitRecord.swift"; path = "Sources/MistCore/Models/PlaceVisitRecord.swift"; sourceTree = SOURCE_ROOT; };
 		1B99A1D8CFEB9F769A676B65 /* RegionExplorationSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "RegionExplorationSummary.swift"; path = "Sources/MistCore/Models/RegionExplorationSummary.swift"; sourceTree = SOURCE_ROOT; };
 		1D9D480D8BC45B55C382D428 /* TrackingPowerProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "TrackingPowerProfile.swift"; path = "Sources/MistCore/Models/TrackingPowerProfile.swift"; sourceTree = SOURCE_ROOT; };
+		5A7F0C0DE0000000000000A2 /* StatFormat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "StatFormat.swift"; path = "Sources/MistCore/Models/StatFormat.swift"; sourceTree = SOURCE_ROOT; };
 		8A1B2C3D4E5F6A7B8C9D0E1D /* WidgetSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "WidgetSnapshot.swift"; path = "Sources/MistCore/Models/WidgetSnapshot.swift"; sourceTree = SOURCE_ROOT; };
 		9E585D2EA433CC000E61EB47 /* VirtualPlayerEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "VirtualPlayerEngine.swift"; path = "Sources/MistCore/Simulation/VirtualPlayerEngine.swift"; sourceTree = SOURCE_ROOT; };
 		DC7D1E93B7F3266903E2412C /* VirtualRoute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "VirtualRoute.swift"; path = "Sources/MistCore/Simulation/VirtualRoute.swift"; sourceTree = SOURCE_ROOT; };
@@ -265,6 +267,7 @@
 				8A1B2C3D4E5F6A7B8C9D0E13 /* PlaceVisitRecord.swift */,
 				1B99A1D8CFEB9F769A676B65 /* RegionExplorationSummary.swift */,
 				1D9D480D8BC45B55C382D428 /* TrackingPowerProfile.swift */,
+				5A7F0C0DE0000000000000A2 /* StatFormat.swift */,
 				8A1B2C3D4E5F6A7B8C9D0E1D /* WidgetSnapshot.swift */,
 			);
 			name = "Models";
@@ -536,6 +539,7 @@
 				8A1B2C3D4E5F6A7B8C9D0E03 /* PlaceVisitRecord.swift in Sources */,
 				0E1DDBF474333666C4C09FFB /* RegionExplorationSummary.swift in Sources */,
 				04017FB799966AC9E7B085DA /* TrackingPowerProfile.swift in Sources */,
+				5A7F0C0DE0000000000000A1 /* StatFormat.swift in Sources */,
 				8A1B2C3D4E5F6A7B8C9D0E0D /* WidgetSnapshot.swift in Sources */,
 				C4EA4B91E0EBD5CFC0A8DD7D /* VirtualPlayerEngine.swift in Sources */,
 				F656E652BE8570B3BE3BA935 /* VirtualRoute.swift in Sources */,
