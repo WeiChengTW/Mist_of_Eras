@@ -55,12 +55,15 @@ Sources/MistCore/      純 Swift 套件（Swift 6，不依賴 UIKit／MapKit，�
                        旅程、對照年表、足跡紀錄、小工具快照
   IO/                  GPX、CSV、文資開放資料匯入、備份合併、LZFSE 二進位迷霧儲存
   Simulation/          5 條主題步行路線目錄與虛擬玩家引擎
-  Resources/           landmarks.json（2,313 處古蹟）、countries.geojson（離線國界）
+  Resources/           landmarks.json（3,550 處：臺灣文資 2,304、世界遺產 1,246）、countries.geojson（離線國界）
 App/                   iOS App（SwiftUI + MapKit + SwiftData + HealthKit + AVSpeech）
   Map/                 地圖、迷霧渲染、百年古地圖疊圖、定位、地理圍欄、HealthKit 匯入、座標轉換
   UI/                  AppViewModel、主題系統、SwiftData 儲存、iCloud 同步、語音導覽與各功能畫面
   Resources/Fonts/     Noto Serif CJK TC SemiBold 與 SIL OFL 授權檔
 Tests/MistCoreTests/   MistCore 單元測試套件
+cms/                   精選故事內容後台（Payload CMS，部署於 Vercel + Supabase），見 cms/README.md
+scripts/               build_landmark_packs.py（Wikidata 世界遺產）、sync_cms_stories.py（後台故事同步）
+docs/                  RELEASE_CHECKLIST.md（上架前需手動設定的事項）
 ```
 
 ## 環境需求
@@ -108,5 +111,7 @@ App 本體：用 Xcode 開啟 `MistOfEras.xcodeproj`，選擇 `MistOfEras` schem
 ## 資料來源與授權
 
 - **古蹟文化資產資料**：文化部文化資產局國家文化資產網開放資料（政府資料開放授權條款）
-- **百年歷史古地圖圖磚**：中央研究院人文社會科學研究中心地理資訊科學研究專題中心「臺灣百年歷史地圖」WMTS（正式上架前請確認授權規範）
+- **世界遺產**：Wikidata（CC0），由 `scripts/build_landmark_packs.py` 產生
+- **國界**：Natural Earth（公有領域）
+- **百年歷史古地圖圖磚**：中央研究院人文社會科學研究中心地理資訊科學研究專題中心「臺灣百年歷史地圖」WMTS（授權確認前僅開發版顯示）
 - **內嵌字型**：Noto Serif CJK TC 依 SIL Open Font License 1.1 授權，見 [App/Resources/Fonts/OFL.txt](App/Resources/Fonts/OFL.txt)
