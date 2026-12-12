@@ -14,6 +14,7 @@ public struct DataManagementSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var isImportingTrackFile: Bool = false
+    @State private var isImportingGoogleTimeline: Bool = false
     @State private var isImportingBackupFile: Bool = false
     @State private var selectedRestoreMode: BackupRestoreMode = .mergeSafely
     @State private var exportShareURL: URL?
@@ -93,6 +94,13 @@ public struct DataManagementSheet: View {
                 allowsMultipleSelection: false
             ) { result in
                 handleTrackFileImport(result)
+            }
+            .fileImporter(
+                isPresented: $isImportingGoogleTimeline,
+                allowedContentTypes: [.json, .xml, .plainText, .data],
+                allowsMultipleSelection: false
+            ) { result in
+                handleGoogleTimelineImport(result)
             }
             .fileImporter(
                 isPresented: $isImportingBackupFile,
@@ -764,9 +772,82 @@ public struct DataManagementSheet: View {
 
     private var trackImportSection: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            sectionTitle(L10n.tr("GPX / CSV 軌跡匯入", lang: lang), icon: "square.and.arrow.down.on.square.fill")
+            sectionTitle(L10n.tr("時間軸、GPX 與軌跡匯入", lang: lang), icon: "square.and.arrow.down.on.square.fill")
 
             VStack(spacing: Space.m) {
+                // Featured: Google Maps Timeline JSON / KML Importer
+                VStack(alignment: .leading, spacing: Space.s) {
+                    Button {
+                        feedbackError = nil
+                        isImportingGoogleTimeline = true
+                    } label: {
+                        HStack(spacing: Space.m) {
+                            Image(systemName: "clock.arrow.circlepath")
+                                .font(.headline)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(L10n.tr("匯入 Google Maps 時間軸（JSON / KML）", lang: lang))
+                                    .font(MistType.headline)
+                                Text(L10n.tr("自動支援 2024+ 本機 JSON、Takeout 與 KML，飛行段自動分離為大圓航弧", lang: lang))
+                                    .font(MistType.caption)
+                                    .opacity(0.90)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.caption.weight(.semibold))
+                        }
+                        .foregroundStyle(palette.accentForeground)
+                        .padding(Space.m)
+                        .background(
+                            RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                                .fill(palette.accent)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("import_google_timeline_button")
+
+                    Text(L10n.tr("匯出路徑：Google Maps › 你的時間軸 › 位置與隱私設定 › 匯出時間軸資料", lang: lang))
+                        .font(MistType.caption)
+                        .foregroundStyle(palette.mutedText)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    Button {
+                        feedbackError = nil
+                        _ = viewModel.importSampleGoogleTimeline()
+                    } label: {
+                        HStack(spacing: Space.s) {
+                            Image(systemName: "airplane.departure")
+                                .foregroundStyle(palette.accent)
+                            Text(L10n.tr("匯入範例 Google 時間軸（臺北步行＋飛往東京）", lang: lang))
+                                .font(MistType.caption.weight(.semibold))
+                                .foregroundStyle(palette.primaryText)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
+                            Spacer()
+                            Image(systemName: "sparkles")
+                                .font(.caption2)
+                                .foregroundStyle(palette.accent)
+                        }
+                        .padding(.horizontal, Space.m)
+                        .padding(.vertical, Space.s + 2)
+                        .background(
+                            RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                                .fill(palette.elevatedSurface)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                                .strokeBorder(palette.subtleBorder, lineWidth: 0.5)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("import_sample_google_timeline_button")
+
+                    if let timelineReport = viewModel.lastGoogleTimelineReport {
+                        googleTimelineReportCard(timelineReport)
+                    }
+                }
+
+                Divider().overlay(palette.subtleBorder)
+
                 Button {
                     feedbackError = nil
                     viewModel.importSampleTaipeiGPX()
@@ -774,22 +855,28 @@ public struct DataManagementSheet: View {
                     HStack(spacing: Space.m) {
                         Image(systemName: "sparkles")
                             .font(.headline)
+                            .foregroundStyle(palette.accent)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(L10n.tr("一鍵匯入範例 GPX 歷史路線", lang: lang))
-                                .font(MistType.headline)
+                                .font(MistType.body.weight(.semibold))
+                                .foregroundStyle(palette.primaryText)
                             Text(L10n.tr("臺北北門→大稻埕＋總統府→小南門（2 分段自動消霧並解鎖遺跡）", lang: lang))
                                 .font(MistType.caption)
-                                .opacity(0.88)
+                                .foregroundStyle(palette.secondaryText)
                         }
                         Spacer()
                         Image(systemName: "chevron.right")
                             .font(.caption.weight(.semibold))
+                            .foregroundStyle(palette.mutedText)
                     }
-                    .foregroundStyle(palette.accentForeground)
                     .padding(Space.m)
                     .background(
                         RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
-                            .fill(palette.accent)
+                            .fill(palette.elevatedSurface)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                            .strokeBorder(palette.subtleBorder, lineWidth: 0.5)
                     )
                 }
                 .buttonStyle(.plain)
@@ -942,6 +1029,62 @@ public struct DataManagementSheet: View {
             }
         }
         .accessibilityIdentifier("import_report_card")
+    }
+
+    private func googleTimelineReportCard(_ report: GoogleTimelineImportReport) -> some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            HStack(spacing: Space.s) {
+                Circle()
+                    .fill(palette.secondaryAccent)
+                    .frame(width: 7, height: 7)
+                Text(L10n.fmt("已匯入 Google 時間軸：清開 %1$d 格迷霧、補解鎖 %2$d 座古蹟、分離 %3$d 條跨海飛行航線！", lang: lang, report.newlyClearedCellCount, report.newlyUnlockedLandmarks.count, report.importedFlights.count))
+                    .font(MistType.caption.weight(.semibold))
+                    .foregroundStyle(palette.primaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Text(L10n.fmt("辨識格式：%@", lang: lang, L10n.tr(report.detectedFormat.displayName, lang: lang)))
+                .font(MistType.caption)
+                .foregroundStyle(palette.mutedText)
+
+            HStack(spacing: Space.s) {
+                reportMetric(label: L10n.tr("地面軌跡點", lang: lang), value: "\(report.importedGroundPoints)")
+                reportMetric(label: L10n.tr("自動分離航線", lang: lang), value: L10n.fmt("%d 趟", lang: lang, report.importedFlights.count))
+                reportMetric(label: L10n.tr("新清迷霧", lang: lang), value: L10n.fmt("%d 格", lang: lang, report.newlyClearedCellCount))
+                reportMetric(label: L10n.tr("補解鎖古蹟", lang: lang), value: L10n.fmt("%d 座", lang: lang, report.newlyUnlockedLandmarks.count))
+            }
+
+            if !report.importedFlights.isEmpty {
+                let labels = report.importedFlights.map(\.routeLabel).joined(separator: " · ")
+                Text(L10n.fmt("大圓飛行航弧：%@", lang: lang, labels))
+                    .font(MistType.mono)
+                    .foregroundStyle(palette.accent)
+            }
+
+            if !report.newlyUnlockedLandmarks.isEmpty {
+                let names = report.newlyUnlockedLandmarks.map { $0.localizedName(for: lang) }.joined(separator: "、")
+                Text(L10n.fmt("本次解鎖：%@", lang: lang, names))
+                    .font(MistType.caption.weight(.semibold))
+                    .foregroundStyle(palette.accent)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            if !report.warnings.isEmpty {
+                Text(L10n.fmt("提示：%@", lang: lang, report.warnings.prefix(2).joined(separator: "；")))
+                    .font(MistType.caption)
+                    .foregroundStyle(palette.mutedText)
+            }
+        }
+        .padding(Space.m)
+        .background(
+            RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                .fill(palette.elevatedSurface.opacity(0.65))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                .strokeBorder(palette.subtleBorder, lineWidth: 0.5)
+        )
+        .accessibilityIdentifier("google_timeline_import_report_card")
     }
 
     private func reportMetric(label: String, value: String) -> some View {
@@ -1231,6 +1374,24 @@ public struct DataManagementSheet: View {
             isShowingShareSheet = true
         } catch {
             feedbackError = L10n.fmt("JSON 備份匯出失敗：%@", lang: lang, error.localizedDescription)
+        }
+    }
+
+    private func handleGoogleTimelineImport(_ result: Result<[URL], Error>) {
+        switch result {
+        case .failure(let error):
+            feedbackError = L10n.fmt("選擇 Google 時間軸檔案失敗：%@", lang: lang, error.localizedDescription)
+        case .success(let urls):
+            guard let url = urls.first else { return }
+            let accessed = url.startAccessingSecurityScopedResource()
+            defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+            do {
+                let data = try Data(contentsOf: url)
+                _ = try viewModel.importGoogleTimelineData(data, fileName: url.lastPathComponent)
+                feedbackError = nil
+            } catch {
+                feedbackError = L10n.fmt("匯入 Google 時間軸失敗：%@", lang: lang, error.localizedDescription)
+            }
         }
     }
 

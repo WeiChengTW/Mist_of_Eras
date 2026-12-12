@@ -84,11 +84,12 @@
 - **5 條真實主題步行路線（[`ThemedRoutesSheet.swift`](../App/UI/Views/ThemedRoutesSheet.swift)）**：臺北府城古蹟巡禮、北門大稻埕老街漫步、淡水河岸洋樓夕照、萬華艋舺百年寺街、府城雙堡古道縱走，支援於真實地圖上預覽引導並追蹤沿線解鎖進度。
 - **9:16 博物館足跡海報（[`FootprintPosterSheet.swift`](../App/UI/Views/FootprintPosterSheet.swift)）**：隨時一鍵渲染 3x 高解析直式海報（世界足跡畫布、核心指標與探索者署名）存入相簿或分享。
 
-### 2.7 跨服務整合：HealthKit、iCloud、多語系與語音導覽
+### 2.7 跨服務整合：Google 時間軸、HealthKit、iCloud、多語系與語音導覽
+- **Google Maps 時間軸匯入（`GoogleTimelineImporter`）**：於「設定 → 時間軸、GPX 與軌跡匯入」一鍵匯入 4 種真實匯出格式——2024+ 手機本機 `semanticSegments` JSON（匯出路徑：`Google Maps › 你的時間軸 › 位置與隱私設定 › 匯出時間軸資料`）、舊版 Takeout `Records.json`、`Semantic Location History` JSON 與 `.kml`。自動分離 `FLYING` 或跨海高速（`> 150 km` 且 `> 300 km/h`）航段為大圓飛行航弧（60 km 內吸附機場代碼），地面段落則補撥迷霧、依 ≤ 35m 規則補解鎖古蹟並寫入 SwiftData（`JourneySource.googleTimeline`）；另提供「匯入範例 Google 時間軸（臺北步行＋飛往東京）」一鍵體驗。
 - **HealthKit 匯入（`HealthKitWorkoutImporter`）**：唯讀最近 90 天步行／跑步／健行／單車路線，依 `workout.uuid` 去重避免重複匯入，自動撥開迷霧並封存旅程。
 - **iCloud Drive 同步（`CloudSyncManager`）**：以 `.mergeSafely` 雙向合併本機與雲端紀錄，並透過 `NSUbiquitousKeyValueStore` 同步探索者姓名與主題偏好。
 - **GPX／CSV 軌跡匯入匯出**：支援單段／多段 GPX 匯入與完整 GPX 匯出、`CSVTrackImporter` 與本機校驗備份（`BackupManager`）。
-- **即時三語切換 ＋ 語音導覽**：支援「跟隨系統／繁體中文／English／日本語」免重啟全介面切換（1,014 組 UI 詞條 ＋ 1,251 處地標譯文）；[`StorySpeechService`](../App/UI/Services/StorySpeechService.swift) 自動依現行語言切換 `zh-TW` / `en-US` / `ja-JP` 語音朗讀故事，設定 `.playback` + `.duckOthers` 溫柔壓低背景音樂，並支援「抵達自動播報」開關。
+- **即時三語切換 ＋ 語音導覽**：支援「跟隨系統／繁體中文／English／日本語」免重啟全介面切換（1,015 組 UI 詞條 ＋ 1,251 處地標譯文）；[`StorySpeechService`](../App/UI/Services/StorySpeechService.swift) 自動依現行語言切換 `zh-TW` / `en-US` / `ja-JP` 語音朗讀故事，設定 `.playback` + `.duckOthers` 溫柔壓低背景音樂，並支援「抵達自動播報」開關。
 - **桌面小工具快照（`WidgetSnapshotStore`）**：每次存檔同步輸出輕量 `widget_snapshot.json`（預設容器 `group.com.mistoferas.app`，尚未建立 Widget Extension Target 前自動降級寫入 `Application Support/MistOfEras/`）。
 
 ---
@@ -103,7 +104,7 @@
 ### 3.2 常用建置與驗證指令
 
 ```bash
-# 1. 執行純 Swift 核心引擎單元測試（目前 72 項測試 / 16 套件，秒級完成）
+# 1. 執行純 Swift 核心引擎單元測試（目前 77 項測試 / 17 套件，秒級完成）
 swift test
 
 # 2. 靜態檢查 Xcode 專案檔與 Info.plist 語法
@@ -154,6 +155,7 @@ xcodebuild -project MistOfEras.xcodeproj \
 | `-fogStyle` | `stippledDotMatrix` \| `softFeathered` | 指定迷霧邊緣筆觸風格 |
 | `-landmarkDensity` | `smart` \| `featuredAndUnlockedOnly` \| `allClustered` | 指定地圖古蹟標記 LOD 密度模式 |
 | `-importSampleFlights` | *(無)* | 匯入內建 3 條範例飛行航線（`TPE→NRT`、`NRT→CDG`、`CDG→FCO`） |
+| `-importSampleGoogleTimeline` | *(無)* | 匯入內建 Google 時間軸範例 JSON（臺北北門步行 ＋ `FLYING TPE→NRT` 大圓航弧 ＋ 東京淺草漫步） |
 | `-openFlightLog` | *(無)* | 啟動時直接開啟飛行航線日誌頁 |
 | `-enableGeofence` | *(無)* | 啟動時開啟低耗電地理圍欄監測 |
 | `-openDataSheet` | *(無)* | 啟動時直接切換至第 4 分頁「設定」（`.settings`） |

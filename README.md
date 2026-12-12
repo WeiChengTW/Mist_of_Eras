@@ -129,6 +129,7 @@
 - **9:16 博物館足跡海報**：隨時一鍵生成含世界足跡畫布與核心數據的 3x 高解析直式海報
 
 **資料管理、同步與小工具快照**
+- **Google Maps 時間軸匯入（JSON / KML）**：自動偵測 2024+ 手機本機 `semanticSegments` JSON、舊版 Takeout `Records.json`、`Semantic Location History` 與 `.kml`，智慧分離 `FLYING`／跨海高速航段為地圖大圓航弧（不清海洋迷霧、不灌水步行面積），地面軌跡自動撥開迷霧、補解鎖沿途古蹟並封存至 SwiftData
 - **Apple 健康 App（HealthKit）匯入**：一鍵匯入近 90 天步行／跑步／健行／單車路線，自動撥開迷霧並封存旅程
 - **GPX／CSV 匯入與匯出**：支援單段／多段軌跡匯入與完整 GPX 匯出
 - **iCloud Drive 同步與本地加密校驗備份**：支援 `BackupManager` 安全合併（`.mergeSafely`）或覆寫還原，並完整納入 SwiftData 旅程紀錄
@@ -136,7 +137,7 @@
 - **桌面小工具共享快照 (`WidgetSnapshotStore`)**：自動同步最新探索數據與最近未解鎖古蹟至共享容器，供 Widget Extension 即時讀取
 
 **多國語言、克制博物館視覺與無障礙**
-- **即時多國語言切換**：支援「跟隨系統 / 繁體中文 / English / 日本語」，於設定分頁即可免重啟即時切換全介面（1,014 組 UI 詞條）、1,251 處世界遺產與精選故事古蹟內容、匯出獎狀／海報與語音導覽
+- **即時多國語言切換**：支援「跟隨系統 / 繁體中文 / English / 日本語」，於設定分頁即可免重啟即時切換全介面（1,015 組 UI 詞條）、1,251 處世界遺產與精選故事古蹟內容、匯出獎狀／海報與語音導覽
 - 12 套配色主題（6 組風格 × 深色／淺色，全數符合 WCAG AA ≥ 4.5:1 對比）
 - 標題採用內嵌字型 Noto Serif CJK TC SemiBold，內文全面支援 Dynamic Type
 - 完整支援「減少動態效果 (`Reduce Motion`)」與 VoiceOver 無障礙標籤
@@ -148,17 +149,17 @@ Sources/MistCore/      純 Swift 套件（Swift 6，不依賴 UIKit／MapKit，�
   Engine/              迷霧引擎、成就判定、空間索引、離線國家解析、回顧特展建構、進度存取
   Models/              座標、遺跡與時代地層、地名由來、歷史人物、歷史上的今天、獎章、獎狀、
                        旅程、對照年表、足跡紀錄、小工具快照
-  IO/                  GPX、CSV、文資開放資料匯入、備份合併、LZFSE 二進位迷霧儲存
+  IO/                  Google 時間軸匯入（JSON/KML）、GPX、CSV、文資開放資料匯入、備份合併、LZFSE 二進位迷霧儲存
   Localization/        即時多語系管理（AppLocalization）與地標多語系資料載入（LandmarkLocalizationStore）
   Simulation/          5 條主題步行路線目錄與虛擬玩家引擎
   Resources/           landmarks.json（3,550 處：臺灣 2,304、全球世界遺產與名勝 1,246）、
-                       l10n.json（1,014 組英／日介面詞條）、landmarks_i18n.json（1,251 處英／日地標譯文）、
+                       l10n.json（1,015 組英／日介面詞條）、landmarks_i18n.json（1,251 處英／日地標譯文）、
                        countries.geojson（242 國離線國界）
 App/                   iOS App（SwiftUI + MapKit + SwiftData + HealthKit + AVSpeech）
   Map/                 地圖、迷霧渲染、百年古地圖疊圖、定位、地理圍欄、HealthKit 匯入、座標轉換
   UI/                  AppViewModel、主題系統、SwiftData 儲存、iCloud 同步、語音導覽與各功能畫面
   Resources/Fonts/     Noto Serif CJK TC SemiBold 與 SIL OFL 授權檔
-Tests/MistCoreTests/   MistCore 單元測試套件（72 項測試 / 16 套件）
+Tests/MistCoreTests/   MistCore 單元測試套件（77 項測試 / 17 套件）
 cms/                   精選故事內容後台（Payload CMS，部署於 Vercel + Supabase），見 cms/README.md
 scripts/               build_landmark_packs.py（世界遺產資料建置）、sync_cms_stories.py（後台故事同步）、
                        capture_screenshots.sh（模擬器實機截圖腳本）
@@ -203,6 +204,7 @@ App 本體：用 Xcode 開啟 `MistOfEras.xcodeproj`，選擇 `MistOfEras` schem
 | `-enableSimulation` | 啟動時開啟模擬探索模式（進入虛擬沙盒並顯示搖桿） |
 | `-landmarkDensity <密度>` | 指定地圖古蹟標記 LOD 密度：`smart`、`featuredAndUnlockedOnly`、`allClustered` |
 | `-importSampleFlights` | 匯入範例飛行大圓航線（`TPE→NRT→CDG→FCO`） |
+| `-importSampleGoogleTimeline` | 匯入範例 Google 時間軸（臺北步行＋`FLYING TPE→NRT`＋東京漫步） |
 | `-openFlightLog` | 直接開啟飛行航線日誌頁 |
 | `-appLanguage <語言>` | 指定介面顯示語言，如 `system`、`zh-Hant`、`en`、`ja` |
 | `-openCertificate` | 直接開啟認證獎狀預覽（搭配 `-demoShowcase`） |
@@ -212,7 +214,7 @@ App 本體：用 Xcode 開啟 `MistOfEras.xcodeproj`，選擇 `MistOfEras` schem
 | `-theme <主題>` | 指定主題風格，如 `archivalGold`、`imperialJade`、`maritimeCartography`、`kyotoVermilion`、`classicalMarble`、`nordicMist` |
 | `-speed10x` | 虛擬模式 10 倍速 |
 
-> 完整 30 項啟動參數與細部說明請參閱 [docs/PRODUCT_SPEC.md](docs/PRODUCT_SPEC.md#4-模擬器啟動測試參數完整清單)。
+> 完整 31 項啟動參數與細部說明請參閱 [docs/PRODUCT_SPEC.md](docs/PRODUCT_SPEC.md#4-模擬器啟動測試參數完整清單)。
 
 ## 權限說明
 

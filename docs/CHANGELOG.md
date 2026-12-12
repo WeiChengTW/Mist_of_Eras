@@ -33,16 +33,17 @@
 - **`4f8e228` / `79d5b6d` / `904c80b` / `b10f1c8`** 新增 Release/Debug 分離 `.entitlements`、古地圖授權前限 `#if DEBUG`、統計頁精簡（僅顯示有進度項目 ＋ `StatFormat` 簡寫）、整合 **1,237 處 UNESCO 世界遺產**（總數達 3,550 處）、統一文資等級並將獎章改為門檻制。
 - **`a1949d9` – `8af57c8`** 建置 Payload CMS 精選故事後台（Vercel ＋ Supabase）與 `sync_cms_stories.py`、補齊全數 3,550 處繁中資料與貢獻者署名、導入 **繁中／English／日本語** 即時多語系引擎（`AppLocalization` ＋ `LandmarkLocalizationStore`）、跨年後保留去年年度特展（`f03a58b`）。
 
-### 階段 4：探索手感精煉、五階印章、飛行航線與四分頁革新（`82de0cb` – 現況）
+### 階段 4：探索手感精煉、五階印章、飛行航線、四分頁與 Google 時間軸匯入（`82de0cb` – 現況）
 - **`82de0cb`** 設定開關式虛擬搖桿與 5 段調速面板、地圖智慧三級縮放 LOD（遠／中／近景動態裁剪，精選與已解鎖永不聚合）。
-- **M7 文化與體驗升級（現行變更集）**：
+- **`80d3fa7`（M7 文化與體驗升級）**：
   - **五階統一風格差異化朱砂印章**（`SealGrade`：世界遺產八角御璽／國定重框方印／市定點陣圓印／歷史建築書卷橢圓／護照雙環郵戳）＋ 熟客／守護者框角朱點飾。
   - **飛行大圓航弧（`FlightRecord` ＋ `FlightLogSheet`）**：球面 SLERP 64 步跨換日線切分、41 座機場與 CSV 匯入，僅點亮起訖國／城市而不灌水地面迷霧與步行面積。
   - **本地／全球歷史上的今天**：擴充至 38 則臺灣＋全球 12 個月史蹟事件，支援 `DailyHistoryScope`（`.local` / `.global`）智慧切換。
   - **緊密古蹟解鎖半徑（`≤ 35m`）與迷霧中心格雙重檢核**：移除 `max(..., 95m)`，確保實際走近同路段且迷霧確實撥開覆蓋古蹟才解鎖（`JourneyAnalyzer` 與 `GPXCodec` 一致同步）。
   - **獨立第 4 分頁「設定」與預設自動記錄**：將設定由右上彈窗升格為頂層第 4 分頁；真實探索改為預設自動開啟記錄（移除底部佔空間「開始探索」大按鈕，暫停統一移至設定並自動封存旅程），並確保非模擬模式絕不自動移動虛擬玩家。
   - **遺跡圖鑑「已解鎖」優先與街區縮放對標 Zoom 17**：圖鑑快速篩選改預設顯示「已解鎖（已擁有）」（順序：`已解鎖 / 精選故事 / 全部 / 想去`）並附克制空狀態一鍵引導；定位箭頭與古蹟聚焦縮放收緊至 `380m` / `350m`（模擬搖桿 `420m`），對標 Google Maps Zoom ~17 街區尺度。
-  - **建立完整專案交接文件庫**：新增 `docs/DESIGN_SYSTEM.md`、`docs/ARCHITECTURE.md`、`docs/PRODUCT_SPEC.md`、`docs/CHANGELOG.md` 並更新 `README.md` 導覽。
+- **`a5a8a8c`（完整專案交接文件庫）**：新增 `docs/DESIGN_SYSTEM.md`、`docs/ARCHITECTURE.md`、`docs/PRODUCT_SPEC.md`、`docs/CHANGELOG.md` 並更新 `README.md` 導覽。
+- **Google Maps 時間軸匯入器（現行變更集）**：新增純 `Foundation` `GoogleTimelineImporter.swift` 與 `GoogleTimelineImporterTests.swift`（77/77 測試全過），自動偵測 2024+ `semanticSegments` JSON、Takeout `Records.json`、`Semantic Location History` 與 `.kml`；智慧分離 `FLYING`／跨海高速段為大圓飛行航弧（不清海洋迷霧、不灌水步行面積），地面段落補撥迷霧與解鎖古蹟並以 `JourneySource.googleTimeline` 寫入 SwiftData，同步於「設定」分頁提供檔案匯入、一鍵範例體驗與 `-importSampleGoogleTimeline` 啟動參數。
 
 ---
 

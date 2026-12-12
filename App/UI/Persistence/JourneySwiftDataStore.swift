@@ -164,6 +164,7 @@ public struct StoredJourneySnapshot: Identifiable, Hashable, Sendable {
         case "virtualWalk": return "虛擬漫步"
         case "gpxImport": return "GPX 匯入"
         case "csvImport": return "CSV 匯入"
+        case "googleTimeline": return "Google 時間軸"
         default: return "探索旅程"
         }
     }
@@ -178,6 +179,7 @@ public struct StoredJourneySnapshot: Identifiable, Hashable, Sendable {
         case "virtualWalk": return "figure.walk.motion"
         case "gpxImport": return "square.and.arrow.down.fill"
         case "csvImport": return "tablecells.fill"
+        case "googleTimeline": return "clock.arrow.circlepath"
         default: return "map.fill"
         }
     }

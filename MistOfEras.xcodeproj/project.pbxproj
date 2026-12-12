@@ -19,6 +19,7 @@
 		04C248EA7D6EA987D41C3A1C /* CSVTrackImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE1B793CD7C966F66A960397 /* CSVTrackImporter.swift */; };
 		6D92BE3971E8803727E2F416 /* FogBinaryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D70AC707B29D6A7C7344BACF /* FogBinaryStore.swift */; };
 		39420E93565E89C8E236CCFA /* GPXCodec.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62EBBC8CBDB23088C3CD216F /* GPXCodec.swift */; };
+		8A1B2C3D4E5F6A7B8C9D0F0A /* GoogleTimelineImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0F1A /* GoogleTimelineImporter.swift */; };
 		59161BBE73E77D67AE9C8F8C /* OpenDataLandmarkImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD90E25E83B2F5DE5D7E64FE /* OpenDataLandmarkImporter.swift */; };
 		912BB5239460F4D22A83A018 /* Certificate.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC7E4930326DD753FE9936BD /* Certificate.swift */; };
 		5F91F1AA60E8BCC60A58EA06 /* ExplorerProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A3DCA5BDE3023306E9A4D76 /* ExplorerProgress.swift */; };
@@ -122,6 +123,7 @@
 		FE1B793CD7C966F66A960397 /* CSVTrackImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "CSVTrackImporter.swift"; path = "Sources/MistCore/IO/CSVTrackImporter.swift"; sourceTree = SOURCE_ROOT; };
 		D70AC707B29D6A7C7344BACF /* FogBinaryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "FogBinaryStore.swift"; path = "Sources/MistCore/IO/FogBinaryStore.swift"; sourceTree = SOURCE_ROOT; };
 		62EBBC8CBDB23088C3CD216F /* GPXCodec.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "GPXCodec.swift"; path = "Sources/MistCore/IO/GPXCodec.swift"; sourceTree = SOURCE_ROOT; };
+		8A1B2C3D4E5F6A7B8C9D0F1A /* GoogleTimelineImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "GoogleTimelineImporter.swift"; path = "Sources/MistCore/IO/GoogleTimelineImporter.swift"; sourceTree = SOURCE_ROOT; };
 		BD90E25E83B2F5DE5D7E64FE /* OpenDataLandmarkImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "OpenDataLandmarkImporter.swift"; path = "Sources/MistCore/IO/OpenDataLandmarkImporter.swift"; sourceTree = SOURCE_ROOT; };
 		BC7E4930326DD753FE9936BD /* Certificate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "Certificate.swift"; path = "Sources/MistCore/Models/Certificate.swift"; sourceTree = SOURCE_ROOT; };
 		8A3DCA5BDE3023306E9A4D76 /* ExplorerProgress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ExplorerProgress.swift"; path = "Sources/MistCore/Models/ExplorerProgress.swift"; sourceTree = SOURCE_ROOT; };
@@ -262,6 +264,7 @@
 				FE1B793CD7C966F66A960397 /* CSVTrackImporter.swift */,
 				D70AC707B29D6A7C7344BACF /* FogBinaryStore.swift */,
 				62EBBC8CBDB23088C3CD216F /* GPXCodec.swift */,
+				8A1B2C3D4E5F6A7B8C9D0F1A /* GoogleTimelineImporter.swift */,
 				BD90E25E83B2F5DE5D7E64FE /* OpenDataLandmarkImporter.swift */,
 			);
 			name = "IO";
@@ -559,6 +562,7 @@
 				04C248EA7D6EA987D41C3A1C /* CSVTrackImporter.swift in Sources */,
 				6D92BE3971E8803727E2F416 /* FogBinaryStore.swift in Sources */,
 				39420E93565E89C8E236CCFA /* GPXCodec.swift in Sources */,
+				8A1B2C3D4E5F6A7B8C9D0F0A /* GoogleTimelineImporter.swift in Sources */,
 				59161BBE73E77D67AE9C8F8C /* OpenDataLandmarkImporter.swift in Sources */,
 				9B2C3D4E5F6A7B8C9D0E1001 /* AppLocalization.swift in Sources */,
 				9B2C3D4E5F6A7B8C9D0E1002 /* LandmarkLocalizationStore.swift in Sources */,

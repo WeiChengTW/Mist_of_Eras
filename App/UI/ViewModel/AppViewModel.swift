@@ -214,6 +214,7 @@ public final class AppViewModel: ObservableObject {
     @Published public var isDataManagementPresented: Bool = false
     @Published public var isThemeStudioPresented: Bool = false
     @Published public private(set) var lastImportReport: ImportReport?
+    @Published public private(set) var lastGoogleTimelineReport: GoogleTimelineImportReport?
     @Published public var persistenceErrorMessage: String?
 
     private nonisolated static let logger = Logger(subsystem: "com.mistoferas.app", category: "Persistence")
@@ -1097,6 +1098,57 @@ public final class AppViewModel: ObservableObject {
         focusOnLatestRoutePointIfAvailable()
     }
 
+    /// Imports Google Maps Timeline JSON (`semanticSegments`, Takeout `Records.json`,
+    /// `Semantic Location History`) or `.kml`, archiving ground journeys to SwiftData
+    /// while keeping air legs as great-circle flight arcs.
+    @discardableResult
+    public func importGoogleTimelineData(_ data: Data, fileName: String? = nil) throws -> GoogleTimelineImportReport {
+        exitVirtualSandboxIfNeeded()
+        let report = try GoogleTimelineImporter.importData(data, fileName: fileName, into: fogEngine)
+        lastGoogleTimelineReport = report
+
+        for journey in report.journeys {
+            persistJourneyRecord(journey)
+        }
+
+        syncSnapshotFromEngine(requiresFullFogRefresh: true)
+        if !progress.pendingGeocodeTiles.isEmpty {
+            placeGeocodingService.enqueuePendingTiles(progress.pendingGeocodeTiles)
+        }
+        refreshRecapsInBackground()
+        flushPersistenceNow()
+        MistTheme.Haptics.celebration()
+
+        if !report.newlyUnlockedLandmarks.isEmpty {
+            enqueueUnlockCelebrations(
+                landmarks: report.newlyUnlockedLandmarks,
+                certificates: report.newlyIssuedCertificates
+            )
+        }
+        if let firstMedal = report.newlyEarnedMedals.first {
+            showMedalToast(firstMedal)
+        }
+        if report.importedGroundPoints > 0 {
+            focusOnLatestRoutePointIfAvailable()
+        } else if let firstFlight = report.importedFlights.first {
+            isFollowingUser = false
+            cameraCommand = .focusCoordinate(firstFlight.arrivalCoordinate, spanMeters: 15_000)
+        }
+        return report
+    }
+
+    @discardableResult
+    public func importSampleGoogleTimeline() -> GoogleTimelineImportReport? {
+        do {
+            let data = Data(GoogleTimelineImporter.sampleTimelineJSON.utf8)
+            return try importGoogleTimelineData(data, fileName: "sample-timeline.json")
+        } catch {
+            Self.logger.error("Sample Google Timeline import failed: \(error.localizedDescription, privacy: .public)")
+            persistenceErrorMessage = "匯入範例 Google 時間軸失敗：\(error.localizedDescription)"
+            return nil
+        }
+    }
+
     /// Imports recent walking/running/hiking/cycling routes from Apple HealthKit through the
     /// standard `FogOfWarEngine` + `JourneyAnalyzer` + SwiftData pipeline.
     public func importHealthKitWorkouts(days: Int = 90) async {
@@ -1775,6 +1827,14 @@ public final class AppViewModel: ObservableObject {
            densityIdx + 1 < arguments.count,
            let density = LandmarkDisplayDensity.allCases.first(where: { $0.rawValue.lowercased() == arguments[densityIdx + 1].lowercased() }) {
             setLandmarkDisplayDensity(density)
+        }
+        if arguments.contains("-importSampleGoogleTimeline") {
+            _ = importSampleGoogleTimeline()
+            if arguments.contains("-dismissUnlock") {
+                unlockQueue.removeAll()
+                currentBatchTotal = 0
+                currentBatchCompleted = 0
+            }
         }
         if arguments.contains("-importSampleFlights") {
             importSampleFlightsCSV()

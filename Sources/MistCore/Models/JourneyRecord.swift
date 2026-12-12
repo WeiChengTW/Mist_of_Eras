@@ -6,6 +6,7 @@ public enum JourneySource: String, Sendable, Codable, Hashable, CaseIterable {
     case virtualWalk
     case gpxImport
     case csvImport
+    case googleTimeline
 
     public var displayName: String {
         switch self {
@@ -13,6 +14,7 @@ public enum JourneySource: String, Sendable, Codable, Hashable, CaseIterable {
         case .virtualWalk: return "虛擬漫步"
         case .gpxImport: return "GPX 匯入"
         case .csvImport: return "CSV 匯入"
+        case .googleTimeline: return "Google 時間軸匯入"
         }
     }
 }

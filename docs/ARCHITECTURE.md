@@ -165,7 +165,7 @@ flowchart TD
 |---|---:|---|
 | `landmarks.json` | **3,550 處**（173 國／地區） | 採雙層分級（`LandmarkContentTier`）：**14 處 `.featured` 典藏精選**（含完整深度故事、建築亮點、冷知識與時代地層）＋ **3,536 處 `.standard` 史蹟登錄**。<br>依來源區分：臺灣文化資產 **2,304 處**（其中 `boch-*` 2,257 處來自**文化部文資局開放資料 OGDL 1.0**）＋ 全球 **1,246 處**（UNESCO 世界遺產 1,237 處與精選世界名勝，取自 UNESCO WHC / Wikidata CC0 / Wikipedia CC BY-SA 4.0，由 `scripts/build_landmark_packs.py` 建置）。 |
 | `landmarks_i18n.json` | **1,251 筆** | 14 處精選故事古蹟與 1,237 處世界遺產之英文／日文譯文，由 `LandmarkLocalizationStore` 載入。 |
-| `l10n.json` | **1,014 組詞條 × 2 語系** | 完整 `en` / `ja` UI 與領域文本對照表，由 `AppLocalization`（`L10n`）支援免重啟即時切換。 |
+| `l10n.json` | **1,015 組詞條 × 2 語系** | 完整 `en` / `ja` UI 與領域文本對照表，由 `AppLocalization`（`L10n`）支援免重啟即時切換。 |
 | `countries.geojson` | **242 國／地區** | Natural Earth 公有領域國界多邊形，供 `CountryResolver` 純離線判定與足跡護照世界地圖繪製。 |
 
 > **內容管理後台（`cms/`）**：專案另備有部署於 Vercel ＋ Supabase 的 Payload CMS 後台（詳見 [`cms/README.md`](../cms/README.md)），支援投稿與審核精選故事，透過 [`scripts/sync_cms_stories.py`](../scripts/sync_cms_stories.py) 雙向同步並自動寫入 `HistoricalLandmark.contributors` 貢獻者署名。
@@ -205,3 +205,16 @@ flowchart TD
   | **日常平衡** (`balanced`) | `15m` | `10m` | `65m` | `12m` | 開啟 |
   | **長途省電** (`batterySaver`) | `40m` | `100m` | `120m` | `15m` | 開啟 |
 - **座標基準轉換（`CoordinateConverter.DatumConversionMode`）**：支援標準 WGS-84 與中國大陸境內自動 GCJ-02 偏移校正，確保實地軌跡與底圖街道吻合。
+
+### 4.6 Google Maps 時間軸匯入器（4 種格式自動偵測與空地分離）
+
+實作於純 `Foundation` 模組 [`Sources/MistCore/IO/GoogleTimelineImporter.swift`](../Sources/MistCore/IO/GoogleTimelineImporter.swift)：
+
+- **四格式自動偵測（`GoogleTimelineFormat`）**：
+  1. `.semanticSegmentsJSON`：2024+ 手機本機匯出 JSON（頂層 `semanticSegments`，支援 `timelinePath` 內 `"25.0476°, 121.5111°"` 與 `"geo:lat,lon"`、`visit.topCandidate.placeLocation.latLng`、`activity.start`/`end` 與活動類型）。
+  2. `.takeoutRecordsJSON`：舊版 Google Takeout `Records.json` / `Location History.json`（頂層 `locations`，`latitudeE7`/`longitudeE7 ÷ 1e7`、`timestamp` / `timestampMs`，自動過濾 `accuracy > 500m` 或非 finite 值）。
+  3. `.semanticHistoryJSON`：舊版 Takeout `Semantic Location History/*.json`（頂層 `timelineObjects`，解析 `placeVisit` 與 `activitySegment` 之 `waypointPath` / `simplifiedRawPath`）。
+  4. `.kml`：Google Maps 時間軸 `.kml`（透過 `XMLParser` 解析 `<gx:Track>`、`<LineString>` 與 `<Point>`）。
+- **飛行與地面智慧分離演算法**：
+  - 凡活動類型為 `FLYING`（不分大小寫），或相鄰點距離 **`> 150 km`** 且估算時速 **`> 300 km/h`**，自動轉為 `FlightRecord`（起降點在 `AirportCatalog` 任一機場 **`60 km`** 內時自動吸附 IATA 代碼與機場名稱，否則透過離線 `CountryResolver` 對應國碼與地區名），經 `engine.addFlights(...)` 繪製為大圓航弧並點亮起降護照國籍，**絕不清除海洋迷霧、絕不灌水步行面積與距離**。
+  - 其餘地面軌跡與停留點逐段執行 `engine.markTrackBreak()` → `engine.processLocation(...)`（函式尾端以 `defer { engine.markTrackBreak() }` 保護不與後續即時 GPS 誤連），沿用 `≤ 35m` 緊密半徑＋中心迷霧格雙重檢核補解鎖古蹟，並封存為 `JourneySource.googleTimeline` 旅程寫入 SwiftData。
