@@ -4,6 +4,7 @@
 set -u
 BID="com.mistoferas.app"
 OUT="${1:-docs/screenshots}"
+ONLY="${2:-}"
 mkdir -p "$OUT"
 
 xcrun simctl privacy booted grant location-always "$BID" 2>/dev/null
@@ -11,16 +12,24 @@ xcrun simctl status_bar booted override --time "9:41" --batteryState charged --b
 
 shot() {
   local name="$1"; shift
+  if [[ -n "$ONLY" && "$name" != "$ONLY" ]]; then
+    return 0
+  fi
+  local wait_sec=6
+  if [[ "$1" == "--wait" ]]; then
+    wait_sec="$2"
+    shift 2
+  fi
   xcrun simctl terminate booted "$BID" 2>/dev/null
   xcrun simctl launch booted "$BID" "$@" >/dev/null
-  sleep 6
+  sleep "$wait_sec"
   xcrun simctl io booted screenshot --type=png "$OUT/$name.png" >/dev/null 2>&1
   sips --resampleWidth 540 "$OUT/$name.png" >/dev/null 2>&1
   echo "captured $name"
 }
 
-shot 01-explore-zh        -resetProgress -demoShowcase -dismissUnlock -historicalMap modern -appLanguage zh-Hant
-shot 02-historical-map    -resetProgress -demoShowcase -dismissUnlock -historicalMap taiwan1904FortMap -appLanguage zh-Hant
+shot 01-explore-zh        --wait 8  -resetProgress -demoShowcase -dismissUnlock -historicalMap modern -appLanguage zh-Hant
+shot 02-historical-map    --wait 14 -resetProgress -demoShowcase -dismissUnlock -historicalMap taiwan1904FortMap -appLanguage zh-Hant
 shot 03-atlas-zh          -resetProgress -demoShowcase -dismissUnlock -historicalMap modern -openTab atlas -atlasSection catalog -appLanguage zh-Hant
 shot 04-story-zh          -resetProgress -demoShowcase -dismissUnlock -historicalMap modern -openStory -appLanguage zh-Hant
 shot 05-certificate-zh    -resetProgress -demoShowcase -dismissUnlock -historicalMap modern -openCertificate -appLanguage zh-Hant
