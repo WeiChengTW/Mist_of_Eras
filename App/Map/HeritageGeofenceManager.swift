@@ -18,10 +18,16 @@ public final class HeritageGeofenceManager: NSObject, ObservableObject {
     /// Minimum displacement (meters) before rotating the nearest 20 monitored regions.
     public static let defaultRefreshDistanceMeters: Double = 1_000.0
     private static let regionIdentifierPrefix = "moe.landmark."
+    private static let arrivalNotificationEnabledKey = "mist_of_eras.geofence.arrival_notification_enabled"
 
     // MARK: - Published State
 
     @Published public private(set) var isGeofencingEnabled: Bool = false
+    @Published public var isArrivalNotificationEnabled: Bool {
+        didSet {
+            UserDefaults.standard.set(isArrivalNotificationEnabled, forKey: Self.arrivalNotificationEnabledKey)
+        }
+    }
     @Published public private(set) var monitoredLandmarkIDs: [String] = []
     @Published public private(set) var monitoredRegionCount: Int = 0
     @Published public private(set) var lastRefreshCoordinate: GeoCoordinate?
@@ -47,6 +53,12 @@ public final class HeritageGeofenceManager: NSObject, ObservableObject {
 
     public override init() {
         let manager = CLLocationManager()
+        let defaults = UserDefaults.standard
+        if defaults.object(forKey: Self.arrivalNotificationEnabledKey) != nil {
+            self.isArrivalNotificationEnabled = defaults.bool(forKey: Self.arrivalNotificationEnabledKey)
+        } else {
+            self.isArrivalNotificationEnabled = true
+        }
         self.locationManager = manager
         self.authorizationStatus = manager.authorizationStatus
         self.hasAlwaysAuthorization = (manager.authorizationStatus == .authorizedAlways)
@@ -275,6 +287,7 @@ public final class HeritageGeofenceManager: NSObject, ObservableObject {
         lastEnteredLandmarkID = landmarkID
         onEnterLandmarkRegion?(landmarkID)
 
+        guard isArrivalNotificationEnabled else { return }
         let lang = preferredLanguage
         let landmarkName = cachedLandmarks.first(where: { $0.id == landmarkID })?.localizedName(for: lang)
             ?? L10n.tr("歷史遺跡", lang: lang)
@@ -282,7 +295,7 @@ public final class HeritageGeofenceManager: NSObject, ObservableObject {
     }
 
     private func scheduleProximityNotification(landmarkID: String, landmarkName: String, language lang: AppLanguage) {
-        guard notificationAuthorized else { return }
+        guard isArrivalNotificationEnabled, notificationAuthorized else { return }
         let content = UNMutableNotificationContent()
         content.title = L10n.tr("即將抵達歷史遺跡", lang: lang)
         content.body = L10n.fmt("「%@」就在附近，打開時代迷霧撥開歷史印記！", lang: lang, landmarkName)

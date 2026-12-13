@@ -198,4 +198,104 @@ struct FogOfWarEngineTests {
         )
         #expect(nearJourney.visitedLandmarkIDs.contains(northGate.id))
     }
+
+    @Test("Smart auto-split archives JourneyRecord on 30-min idle, midnight crossing (>=10m), and >5km teleport")
+    func smartAutoSplitJourneys() throws {
+        let engine = FogOfWarEngine()
+        var localCal = Calendar.current
+        localCal.timeZone = .current
+
+        // Build 23:45 on a fixed local calendar day
+        let day1Start = localCal.date(from: DateComponents(year: 2026, month: 6, day: 15, hour: 23, minute: 45, second: 0))!
+        let p0 = GeoCoordinate(latitude: 25.0475, longitude: 121.5110)
+        let p1 = p0.moved(byMeters: 80, bearingDegrees: 90)
+        let p2 = p1.moved(byMeters: 80, bearingDegrees: 90)
+
+        let r0 = engine.processLocation(p0, timestamp: day1Start)
+        let r1 = engine.processLocation(p1, timestamp: day1Start.addingTimeInterval(60))
+        let r2 = engine.processLocation(p2, timestamp: day1Start.addingTimeInterval(120)) // 23:47
+        #expect(r0.autoArchivedJourney == nil)
+        #expect(r1.autoArchivedJourney == nil)
+        #expect(r2.autoArchivedJourney == nil)
+
+        // 1) 35-min idle gap on another day or same day: let's first test short 5-min midnight crossing (23:57 -> 00:02 = 5 min < 10 min) -> should NOT split
+        let preMidnight = p2.moved(byMeters: 50, bearingDegrees: 90)
+        let almostMidnight = localCal.date(from: DateComponents(year: 2026, month: 6, day: 15, hour: 23, minute: 57, second: 0))!
+        let rPre = engine.processLocation(preMidnight, timestamp: almostMidnight)
+        #expect(rPre.autoArchivedJourney == nil)
+
+        let justAfterMidnight = localCal.date(from: DateComponents(year: 2026, month: 6, day: 16, hour: 0, minute: 2, second: 0))!
+        let postMidnightShort = preMidnight.moved(byMeters: 50, bearingDegrees: 90)
+        let rShortCross = engine.processLocation(postMidnightShort, timestamp: justAfterMidnight)
+        #expect(rShortCross.autoArchivedJourney == nil)
+
+        // 2) Midnight crossing with >= 10-min gap (day 2 23:49, 23:50 -> day 3 00:05 = 15 min >= 10 min) -> MUST split
+        let day2Night1 = localCal.date(from: DateComponents(year: 2026, month: 6, day: 16, hour: 23, minute: 49, second: 0))!
+        let day2Night2 = localCal.date(from: DateComponents(year: 2026, month: 6, day: 16, hour: 23, minute: 50, second: 0))!
+        let pNight1 = postMidnightShort.moved(byMeters: 40, bearingDegrees: 90)
+        let pNight2 = pNight1.moved(byMeters: 40, bearingDegrees: 90)
+        _ = engine.processLocation(pNight1, timestamp: day2Night1)
+        _ = engine.processLocation(pNight2, timestamp: day2Night2)
+
+        let day3Morning = localCal.date(from: DateComponents(year: 2026, month: 6, day: 17, hour: 0, minute: 5, second: 0))!
+        let pDay3 = pNight2.moved(byMeters: 50, bearingDegrees: 90)
+        let rMidnightSplit = engine.processLocation(pDay3, timestamp: day3Morning)
+        #expect(rMidnightSplit.autoArchivedJourney != nil)
+        #expect(rMidnightSplit.addedDistanceMeters == 0)
+        #expect(engine.progress.routeHistory.last?.startsNewSegment == true)
+
+        // 3) 30-min idle gap same day -> MUST split
+        let pWalk1 = pDay3.moved(byMeters: 60, bearingDegrees: 90)
+        let rWalk1 = engine.processLocation(pWalk1, timestamp: day3Morning.addingTimeInterval(60))
+        #expect(rWalk1.autoArchivedJourney == nil)
+
+        let pAfterIdle = pWalk1.moved(byMeters: 60, bearingDegrees: 90)
+        let rIdleSplit = engine.processLocation(pAfterIdle, timestamp: day3Morning.addingTimeInterval(60 + 31 * 60))
+        #expect(rIdleSplit.autoArchivedJourney != nil)
+        #expect(rIdleSplit.addedDistanceMeters == 0)
+        #expect(engine.progress.routeHistory.last?.startsNewSegment == true)
+
+        // 4) > 5 km teleport -> MUST split and clear fog at destination without inventing distance
+        let pWalk2 = pAfterIdle.moved(byMeters: 60, bearingDegrees: 90)
+        let rWalk2 = engine.processLocation(pWalk2, timestamp: day3Morning.addingTimeInterval(60 + 32 * 60))
+        #expect(rWalk2.autoArchivedJourney == nil)
+
+        let farPoint = pWalk2.moved(byMeters: 6_500, bearingDegrees: 180)
+        let rTeleportSplit = engine.processLocation(farPoint, timestamp: day3Morning.addingTimeInterval(60 + 33 * 60))
+        #expect(rTeleportSplit.autoArchivedJourney != nil)
+        #expect(rTeleportSplit.addedDistanceMeters == 0)
+        #expect(!rTeleportSplit.newlyClearedCells.isEmpty)
+        #expect(engine.progress.routeHistory.last?.startsNewSegment == true)
+    }
+
+    @Test("Landmark revisit strictly requires leaving radius AND waiting >= 4 hours")
+    func strictLandmarkRevisitCooldown() {
+        let northGate = LandmarkCatalog.landmark(id: "taipei-north-gate")!
+        let engine = FogOfWarEngine(landmarks: [northGate])
+        let outside = northGate.coordinate.moved(byMeters: 150, bearingDegrees: 0)
+        let t0 = Date(timeIntervalSince1970: 1_770_000_000)
+
+        // 1st arrival -> unlock, visitCount == 1
+        engine.processLocation(northGate.coordinate, timestamp: t0)
+        #expect(engine.visitCount(forLandmark: northGate.id) == 1)
+
+        // Stationary for 10 min -> MUST NOT increment
+        engine.processLocation(northGate.coordinate, timestamp: t0.addingTimeInterval(10 * 60))
+        #expect(engine.visitCount(forLandmark: northGate.id) == 1)
+
+        // Leave & return within 10 min (< 4h cooldown from t0) -> MUST NOT increment
+        engine.processLocation(outside, timestamp: t0.addingTimeInterval(15 * 60))
+        engine.processLocation(northGate.coordinate, timestamp: t0.addingTimeInterval(20 * 60))
+        #expect(engine.visitCount(forLandmark: northGate.id) == 1)
+
+        // Stationary inside radius for 5 hours without leaving -> MUST NOT increment
+        engine.processLocation(northGate.coordinate, timestamp: t0.addingTimeInterval(5 * 3600))
+        #expect(engine.visitCount(forLandmark: northGate.id) == 1)
+
+        // Leave & return after >= 4 hours -> MUST increment to 2
+        let tAfterCooldown = t0.addingTimeInterval(5 * 3600)
+        engine.processLocation(outside, timestamp: tAfterCooldown.addingTimeInterval(5 * 60))
+        engine.processLocation(northGate.coordinate, timestamp: tAfterCooldown.addingTimeInterval(10 * 60))
+        #expect(engine.visitCount(forLandmark: northGate.id) == 2)
+    }
 }

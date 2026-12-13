@@ -47,8 +47,8 @@ flowchart TD
 
 `FogOfWarEngine.processLocation(...)` 的安全防護鏈如下：
 
-1. **70 m/s 瞬移跳點防呆**：若連續兩筆定位間隔 `dt >= 0.1s` 且計算速度 `segmentDistance / dt > 70.0 m/s`（約 **252 km/h**，由 `FogOfWarEngine.maxPlausibleSpeedMetersPerSecond` 定義），視為異常 GPS 跳點，直接回傳空 `FogRevealResult()`——不插值、不加距離、不撥迷霧。
-2. **斷點與長距傳送保護**：若標記了 `markTrackBreak()` 或單段位移大於 `maxTrackJumpMeters = 5,000.0m`（例如搭機跨城或重啟定位），標記 `startsNewSegment = true`，僅於目的地清除迷霧，絕不在兩地間拉出直線假軌跡。
+1. **70 m/s 區域跳點防呆**：若連續兩筆定位距離 `<= maxTrackJumpMeters`（5 km）、時間間隔 `dt >= 0.1s` 且計算速度 `segmentDistance / dt > 70.0 m/s`（約 **252 km/h**，由 `FogOfWarEngine.maxPlausibleSpeedMetersPerSecond` 定義），視為異常 GPS 跳點，直接回傳空 `FogRevealResult()`——不插值、不加距離、不撥迷霧。
+2. **智慧自動分段歸檔（Auto-Split Journeys）與長距斷點**：`FogConfiguration` 定義 `journeyAutoSplitIdleSeconds = 30 * 60`（30 分鐘靜止）與 `journeyAutoSplitMidnightGapSeconds = 10 * 60`（跨當地午夜且間隔 ≥ 10 分鐘）。於非虛擬沙盒且目前旅程已有 `>= 2` 點時，只要新點滿足 ① 距上點 `>= 30 分鐘`、② 跨過當地日曆日且間隔 `>= 10 分鐘`、或 ③ 距離超過 `maxTrackJumpMeters`（`5,000.0m` 跨城位移），引擎會先自動將前一段軌跡封存為 `JourneyRecord`（`source: .liveGPS`）回傳於 `FogRevealResult.autoArchivedJourney`（由 `AppViewModel` 即時寫入 SwiftData），同時標記 `startsNewSegment = true` 不拉出假直線，並以新點自動展開下一趟旅程，讓使用者常駐開啟「自動探索記錄」即可無感分段歸檔。
 3. **動態步距插值**：正常連續移動時，依 `configuration.interpolationStepMeters`（預設 `10.0m`，會隨 `TrackingPowerProfile` 切換為精準 `10m`／平衡 `12m`／省電 `15m`）等距插值，確保慢跑、騎車或長途省電採樣下迷霧軌跡完全連貫無斷點。
 4. **海拔爬升過濾**：僅於前後兩點皆含海拔且單段正爬升 `0 < Δalt ≤ 300.0m` 時累加 `totalElevationGainMeters`，過濾氣壓／GPS 高度雜訊。
 5. **麵包屑壓縮**：當 `routeHistory.count > 5,000` 時，僅針對「目前進行中旅程起點之前」的舊點做 2:1 隔點降採樣（保留起點與所有 `startsNewSegment` 斷點），同時維持已完成旅程存於 SwiftData 的完整未壓縮軌跡。
@@ -79,6 +79,7 @@ flowchart TD
 - **雙重防呆檢核**：於每個插值樣本點透過 `landmarkIndex.landmarksContaining(sample, maxRadiusMeters: 35.0)` 檢索候選古蹟時，須**同時滿足兩項條件**才允許解鎖或累積重訪：
   1. 球面距離 `<= min(landmark.unlockRadiusMeters, configuration.maxLandmarkUnlockRadiusMeters)`（至多 `35m`，確保實際行經該路段，絕不隔一條街 60–90m 誤解鎖）。
   2. 古蹟中心所在的迷霧格點 `WebMercatorProjection.tileKey(for: landmark.coordinate, zoom: configuration.zoomLevel)` **已存在於 `_progress.exploredCells`**，保證「迷霧確實已撥開到該古蹟身上」。
+- **古蹟重複參觀嚴格防灌水**：`FogConfiguration` 獨立定義 **`landmarkRevisitCooldownSeconds = 4 * 3600`（4 小時）**（與路面格點 `revisitCooldownSeconds = 60.0s` 分開），且判定條件嚴格要求 **`leftAndReturned && landmarkCooldownElapsed`**——探索者必須實際離開古蹟解鎖半徑**且**間隔滿 4 小時後重返，才會遞增 `landmarkVisitCounts`（原地久站或短時間反覆進出絕不灌水進階）。
 - **全域一致**：`topRevisitedHotspots` 聚合半徑、`JourneyAnalyzer.buildJourneyRecord` 與 `GPXCodec.importGPX` 的沿途古蹟比對皆統一套用 `min(landmark.unlockRadiusMeters, 35.0)`。
 
 ### 2.5 O(1) 空間索引 `LandmarkSpatialIndex`
@@ -102,6 +103,7 @@ flowchart TD
   | **中景**（~2.2–9 km） | `0.02° < Δ ≤ 0.08°` | 最多 **18 座** | `latDelta × 0.13` | 篩選年代符合優先 → 國定／世界遺產 (3) > 市定古蹟 (2) > 歷史建築 (1) |
   | **近景**（≤ ~2.2 km） | `≤ 0.02°` | 最多 **65 座** | `0.00032°`（約 35 m） | 同上，細密呈現街區文資 |
 - 標記更新採用集合差異比對（`toRemove` / `toAdd` 增量 diff），避免移動鏡頭時全量移除重建造成閃爍。
+- **預設街區初始視野與分頁常駐鏡頭保留**：`ExplorationMapView.makeUIView` 預設初始視野對標 Google Maps Zoom ~17（**`380m × 380m`**，與定位箭頭 `focusPlayer(spanMeters: 380)` 一致），並提供 `initialRegion` / `onRegionDidChange` 雙向回報至 `AppViewModel.lastMapRegion`；搭配 `MainTabView` 常駐 `ZStack`（切換分頁時以 `.opacity(0)`＋`.allowsHitTesting(false)`＋`.accessibilityHidden(true)` 隱藏而不銷毀 `MKMapView`），確保切回探索頁時縮放與視角完全保留不跳遠。
 
 ---
 
@@ -165,7 +167,7 @@ flowchart TD
 |---|---:|---|
 | `landmarks.json` | **3,550 處**（173 國／地區） | 採雙層分級（`LandmarkContentTier`）：**14 處 `.featured` 典藏精選**（含完整深度故事、建築亮點、冷知識與時代地層）＋ **3,536 處 `.standard` 史蹟登錄**。<br>依來源區分：臺灣文化資產 **2,304 處**（其中 `boch-*` 2,257 處來自**文化部文資局開放資料 OGDL 1.0**）＋ 全球 **1,246 處**（UNESCO 世界遺產 1,237 處與精選世界名勝，取自 UNESCO WHC / Wikidata CC0 / Wikipedia CC BY-SA 4.0，由 `scripts/build_landmark_packs.py` 建置）。 |
 | `landmarks_i18n.json` | **1,251 筆** | 14 處精選故事古蹟與 1,237 處世界遺產之英文／日文譯文，由 `LandmarkLocalizationStore` 載入。 |
-| `l10n.json` | **1,015 組詞條 × 2 語系** | 完整 `en` / `ja` UI 與領域文本對照表，由 `AppLocalization`（`L10n`）支援免重啟即時切換。 |
+| `l10n.json` | **1,138 組詞條 × 2 語系** | 完整 `en` / `ja` UI 與領域文本對照表（全專案 0 漏翻），由 `AppLocalization`（`L10n`）支援免重啟即時切換。 |
 | `countries.geojson` | **242 國／地區** | Natural Earth 公有領域國界多邊形，供 `CountryResolver` 純離線判定與足跡護照世界地圖繪製。 |
 
 > **內容管理後台（`cms/`）**：專案另備有部署於 Vercel ＋ Supabase 的 Payload CMS 後台（詳見 [`cms/README.md`](../cms/README.md)），支援投稿與審核精選故事，透過 [`scripts/sync_cms_stories.py`](../scripts/sync_cms_stories.py) 雙向同步並自動寫入 `HistoricalLandmark.contributors` 貢獻者署名。
@@ -186,7 +188,7 @@ flowchart TD
 
 - 嚴格遵守 iOS CoreLocation 單一 App 同時監測上限 **`maxMonitoredRegions = 20`**（並扣除任何非本 App 註冊的系統圍欄名額）。
 - 使用 O(N) 平方等距預選 ＋ 精確 Haversine 決選（`selectNearestLandmarks`），優先挑選尚未達守護者（`visitCount < 3`）的最近 20 座古蹟，增量 diff 新增／移除 `CLCircularRegion`（半徑下限 80m 以配合系統蜂巢／Wi-Fi 圍欄靈敏度）。
-- 結合 `startMonitoringSignificantLocationChanges()`，當使用者位移超過 **`1,000m`**（`defaultRefreshDistanceMeters`）時自動輪替最近的 20 座古蹟圍欄；進入圍欄時發送本地通知並觸發 `handleGeofenceLandmarkEntry`（先插 `markTrackBreak()` 再解鎖）。
+- 結合 `startMonitoringSignificantLocationChanges()`，當使用者位移超過 **`1,000m`**（`defaultRefreshDistanceMeters`）時自動輪替最近的 20 座古蹟圍欄；進入圍欄時觸發 `handleGeofenceLandmarkEntry`（先插 `markTrackBreak()` 再解鎖），並依 `isArrivalNotificationEnabled`（預設 `true`，持久化於 `UserDefaults`）決定是否發送本地靠近提醒通知（關閉時仍照常完成解鎖與紀錄，不打擾使用者）。
 
 ### 4.4 飛行大圓航弧（與地面迷霧嚴格分離）
 

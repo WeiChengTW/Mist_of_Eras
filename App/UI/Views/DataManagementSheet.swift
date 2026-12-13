@@ -40,6 +40,7 @@ public struct DataManagementSheet: View {
                         appearanceAndThemeEntryCard
                         languageSection
                         simulationModeSection
+                        notificationSettingsSection
                         audioGuideSection
                         geofencingSection
                         cityGeocodingPrivacySection
@@ -140,7 +141,7 @@ public struct DataManagementSheet: View {
                         Text(L10n.tr("自動探索記錄", lang: lang))
                             .font(MistType.headline)
                             .foregroundStyle(palette.primaryText)
-                        Text(L10n.tr("開啟 App 時自動透過真實 GPS 撥開迷霧並記錄足跡；想暫停記錄時於此關閉，系統將自動封存本趟旅程。", lang: lang))
+                        Text(L10n.tr("開啟 App 時自動透過真實 GPS 撥開迷霧並記錄足跡；停留 30 分鐘或跨日時自動分段歸檔旅程，想暫停時於此關閉即可。", lang: lang))
                             .font(MistType.caption)
                             .foregroundStyle(palette.secondaryText)
                     }
@@ -366,6 +367,99 @@ public struct DataManagementSheet: View {
             .padding(Space.l)
             .background(flatCardBackground)
             .overlay(flatCardBorder)
+        }
+    }
+
+    // MARK: - Notification Preferences (Landmark Alerts & Recap Exhibitions)
+
+    private var notificationSettingsSection: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            sectionTitle(L10n.tr("通知設定", lang: lang), icon: "bell.badge.fill")
+
+            VStack(alignment: .leading, spacing: Space.m) {
+                Toggle(isOn: Binding(
+                    get: { viewModel.isLandmarkNotificationEnabled },
+                    set: { viewModel.setLandmarkNotificationEnabled($0) }
+                )) {
+                    VStack(alignment: .leading, spacing: Space.xs) {
+                        Text(L10n.tr("路過古蹟提醒", lang: lang))
+                            .font(MistType.headline)
+                            .foregroundStyle(palette.primaryText)
+                        Text(L10n.tr("於背景靠近或解鎖歷史遺跡時發送本機推播提醒。", lang: lang))
+                            .font(MistType.caption)
+                            .foregroundStyle(palette.secondaryText)
+                    }
+                }
+                .tint(palette.accent)
+                .accessibilityIdentifier("settings_landmark_notification_toggle")
+
+                Divider().overlay(palette.subtleBorder)
+
+                Toggle(isOn: Binding(
+                    get: { viewModel.isRecapNotificationEnabled },
+                    set: { viewModel.setRecapNotificationEnabled($0) }
+                )) {
+                    VStack(alignment: .leading, spacing: Space.xs) {
+                        Text(L10n.tr("季度與年度回顧開幕通知", lang: lang))
+                            .font(MistType.headline)
+                            .foregroundStyle(palette.primaryText)
+                        Text(L10n.tr("於每季初與年初上午 09:00 提醒開啟全新 11 展廳回顧特展。", lang: lang))
+                            .font(MistType.caption)
+                            .foregroundStyle(palette.secondaryText)
+                    }
+                }
+                .tint(palette.accent)
+                .accessibilityIdentifier("settings_recap_notification_toggle")
+
+                Divider().overlay(palette.subtleBorder)
+
+                HStack(spacing: Space.s) {
+                    Circle()
+                        .fill(notificationPermissionDotColor)
+                        .frame(width: 7, height: 7)
+                    Text(notificationPermissionStatusText)
+                        .font(MistType.caption)
+                        .foregroundStyle(palette.secondaryText)
+                    Spacer()
+                    if viewModel.notificationAuthorizationStatus == .denied {
+                        Button(L10n.tr("前往系統設定開啟", lang: lang)) {
+                            MistTheme.Haptics.lightTap()
+                            viewModel.openSystemSettings()
+                        }
+                        .font(MistType.caption.weight(.semibold))
+                        .foregroundStyle(palette.accent)
+                        .accessibilityIdentifier("settings_notifications_open_system_button")
+                    }
+                }
+            }
+            .padding(Space.l)
+            .background(flatCardBackground)
+            .overlay(flatCardBorder)
+            .onAppear {
+                viewModel.refreshNotificationAuthorizationStatus()
+            }
+        }
+    }
+
+    private var notificationPermissionDotColor: Color {
+        switch viewModel.notificationAuthorizationStatus {
+        case .authorized, .provisional, .ephemeral:
+            return palette.secondaryAccent
+        case .denied:
+            return palette.sealColor
+        default:
+            return palette.mutedText
+        }
+    }
+
+    private var notificationPermissionStatusText: String {
+        switch viewModel.notificationAuthorizationStatus {
+        case .authorized, .provisional, .ephemeral:
+            return L10n.tr("系統通知權限已允許", lang: lang)
+        case .denied:
+            return L10n.tr("系統通知權限已關閉，無法接收提醒", lang: lang)
+        default:
+            return L10n.tr("首次排程提醒時將向系統請求通知權限", lang: lang)
         }
     }
 

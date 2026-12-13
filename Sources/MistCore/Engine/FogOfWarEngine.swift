@@ -8,6 +8,9 @@ public struct FogConfiguration: Sendable, Codable, Hashable {
     public let maxTrackJumpMeters: Double
     public let referenceAreaSquareMeters: Double
     public let revisitCooldownSeconds: TimeInterval
+    public let landmarkRevisitCooldownSeconds: TimeInterval
+    public let journeyAutoSplitIdleSeconds: TimeInterval
+    public let journeyAutoSplitMidnightGapSeconds: TimeInterval
     public let maxLandmarkUnlockRadiusMeters: Double
 
     public static let `default` = FogConfiguration(
@@ -17,6 +20,9 @@ public struct FogConfiguration: Sendable, Codable, Hashable {
         maxTrackJumpMeters: 5_000.0,
         referenceAreaSquareMeters: ExplorerProgress.defaultReferenceAreaSquareMeters,
         revisitCooldownSeconds: 60.0,
+        landmarkRevisitCooldownSeconds: 4 * 3600.0,
+        journeyAutoSplitIdleSeconds: 30 * 60.0,
+        journeyAutoSplitMidnightGapSeconds: 10 * 60.0,
         maxLandmarkUnlockRadiusMeters: 35.0
     )
 
@@ -27,6 +33,9 @@ public struct FogConfiguration: Sendable, Codable, Hashable {
         maxTrackJumpMeters: Double = 5_000.0,
         referenceAreaSquareMeters: Double = ExplorerProgress.defaultReferenceAreaSquareMeters,
         revisitCooldownSeconds: TimeInterval = 60.0,
+        landmarkRevisitCooldownSeconds: TimeInterval = 4 * 3600.0,
+        journeyAutoSplitIdleSeconds: TimeInterval = 30 * 60.0,
+        journeyAutoSplitMidnightGapSeconds: TimeInterval = 10 * 60.0,
         maxLandmarkUnlockRadiusMeters: Double = 35.0
     ) {
         self.zoomLevel = min(23, max(14, zoomLevel))
@@ -35,6 +44,9 @@ public struct FogConfiguration: Sendable, Codable, Hashable {
         self.maxTrackJumpMeters = max(100.0, maxTrackJumpMeters)
         self.referenceAreaSquareMeters = max(1.0, referenceAreaSquareMeters)
         self.revisitCooldownSeconds = max(0.0, revisitCooldownSeconds)
+        self.landmarkRevisitCooldownSeconds = max(0.0, landmarkRevisitCooldownSeconds)
+        self.journeyAutoSplitIdleSeconds = max(60.0, journeyAutoSplitIdleSeconds)
+        self.journeyAutoSplitMidnightGapSeconds = max(60.0, journeyAutoSplitMidnightGapSeconds)
         self.maxLandmarkUnlockRadiusMeters = max(5.0, maxLandmarkUnlockRadiusMeters)
     }
 
@@ -45,6 +57,9 @@ public struct FogConfiguration: Sendable, Codable, Hashable {
         case maxTrackJumpMeters
         case referenceAreaSquareMeters
         case revisitCooldownSeconds
+        case landmarkRevisitCooldownSeconds
+        case journeyAutoSplitIdleSeconds
+        case journeyAutoSplitMidnightGapSeconds
         case maxLandmarkUnlockRadiusMeters
     }
 
@@ -56,6 +71,9 @@ public struct FogConfiguration: Sendable, Codable, Hashable {
         let maxJump = try container.decode(Double.self, forKey: .maxTrackJumpMeters)
         let refArea = try container.decode(Double.self, forKey: .referenceAreaSquareMeters)
         let cooldown = try container.decode(TimeInterval.self, forKey: .revisitCooldownSeconds)
+        let landmarkCooldown = try container.decodeIfPresent(TimeInterval.self, forKey: .landmarkRevisitCooldownSeconds) ?? (4 * 3600.0)
+        let autoSplitIdle = try container.decodeIfPresent(TimeInterval.self, forKey: .journeyAutoSplitIdleSeconds) ?? (30 * 60.0)
+        let autoSplitMidnight = try container.decodeIfPresent(TimeInterval.self, forKey: .journeyAutoSplitMidnightGapSeconds) ?? (10 * 60.0)
         let maxUnlock = try container.decodeIfPresent(Double.self, forKey: .maxLandmarkUnlockRadiusMeters) ?? 35.0
         self.init(
             zoomLevel: zoomLevel,
@@ -64,6 +82,9 @@ public struct FogConfiguration: Sendable, Codable, Hashable {
             maxTrackJumpMeters: maxJump,
             referenceAreaSquareMeters: refArea,
             revisitCooldownSeconds: cooldown,
+            landmarkRevisitCooldownSeconds: landmarkCooldown,
+            journeyAutoSplitIdleSeconds: autoSplitIdle,
+            journeyAutoSplitMidnightGapSeconds: autoSplitMidnight,
             maxLandmarkUnlockRadiusMeters: maxUnlock
         )
     }
@@ -185,6 +206,9 @@ public final class FogOfWarEngine: @unchecked Sendable {
             maxTrackJumpMeters: configuration.maxTrackJumpMeters,
             referenceAreaSquareMeters: configuration.referenceAreaSquareMeters,
             revisitCooldownSeconds: configuration.revisitCooldownSeconds,
+            landmarkRevisitCooldownSeconds: configuration.landmarkRevisitCooldownSeconds,
+            journeyAutoSplitIdleSeconds: configuration.journeyAutoSplitIdleSeconds,
+            journeyAutoSplitMidnightGapSeconds: configuration.journeyAutoSplitMidnightGapSeconds,
             maxLandmarkUnlockRadiusMeters: configuration.maxLandmarkUnlockRadiusMeters
         )
         lock.unlock()
@@ -1138,15 +1162,45 @@ public final class FogOfWarEngine: @unchecked Sendable {
         var addedDistance: Double = 0
         var addedElevationGain: Double = 0
         let startsNewSegment: Bool
+        var autoArchivedJourney: JourneyRecord?
+        let isSandbox = (_formalProgressBeforeSandbox != nil)
 
         if !isManualBreak, let prevPoint = previousPoint {
             let segmentDistance = prevPoint.coordinate.distance(to: coordinate)
             let dt = timestamp.timeIntervalSince(prevPoint.timestamp)
-            if dt >= 0.1 && (segmentDistance / dt) > Self.maxPlausibleSpeedMetersPerSecond {
-                // Reject implausible GPS jump (> 70 m/s ≈ 252 km/h): no interpolation, no distance, no fog clearing.
+            if segmentDistance <= configuration.maxTrackJumpMeters,
+               dt >= 0.1,
+               (segmentDistance / dt) > Self.maxPlausibleSpeedMetersPerSecond {
+                // Reject implausible local GPS jump (> 70 m/s ≈ 252 km/h): no interpolation, no distance, no fog clearing.
                 return FogRevealResult()
             }
-            if segmentDistance > 0 && segmentDistance <= configuration.maxTrackJumpMeters {
+
+            let isIdleGap = dt >= configuration.journeyAutoSplitIdleSeconds
+            let isMidnightGap = dt >= configuration.journeyAutoSplitMidnightGapSeconds &&
+                !Calendar.current.isDate(prevPoint.timestamp, inSameDayAs: timestamp)
+            let isTeleportJump = segmentDistance > configuration.maxTrackJumpMeters
+            let didAutoSplit = !isSandbox && (isIdleGap || isMidnightGap || isTeleportJump)
+
+            if didAutoSplit {
+                let startIdx = min(_journeyStartRouteIndex, _progress.routeHistory.count)
+                let priorPoints = Array(_progress.routeHistory[startIdx...])
+                if priorPoints.count >= 2 {
+                    autoArchivedJourney = JourneyAnalyzer.buildJourneyRecord(
+                        source: .liveGPS,
+                        routePoints: priorPoints,
+                        newlyClearedCellCount: _journeyNewlyClearedCount,
+                        landmarks: landmarks,
+                        interpolationStepMeters: configuration.interpolationStepMeters,
+                        maxSegmentJumpMeters: configuration.maxTrackJumpMeters,
+                        maxLandmarkUnlockRadiusMeters: configuration.maxLandmarkUnlockRadiusMeters
+                    )
+                }
+                _journeyStartRouteIndex = _progress.routeHistory.count
+                _journeyNewlyClearedCount = 0
+            }
+
+            if !didAutoSplit && !isIdleGap && !isMidnightGap &&
+                segmentDistance > 0 && segmentDistance <= configuration.maxTrackJumpMeters {
                 addedDistance = segmentDistance
                 samplePoints = interpolatedPoints(from: prevPoint.coordinate, to: coordinate)
                 startsNewSegment = false
@@ -1157,12 +1211,12 @@ public final class FogOfWarEngine: @unchecked Sendable {
                         addedElevationGain = deltaAlt
                     }
                 }
-            } else if segmentDistance == 0 {
+            } else if !didAutoSplit && !isIdleGap && !isMidnightGap && segmentDistance == 0 {
                 samplePoints = [coordinate]
                 startsNewSegment = false
             } else {
-                // First point after a long teleport (e.g. switching cities/routes):
-                // clear fog at destination without inventing travel distance.
+                // First point after a long teleport, idle gap (>= 30 min), or midnight crossing (>= 10 min):
+                // clear fog at destination without inventing straight-line travel distance.
                 samplePoints = [coordinate]
                 startsNewSegment = true
             }
@@ -1291,8 +1345,8 @@ public final class FogOfWarEngine: @unchecked Sendable {
             } else {
                 let leftAndReturned = !_activeLandmarkIDs.contains(landmark.id)
                 let lastVisited = _progress.landmarkLastVisitedAt[landmark.id] ?? .distantPast
-                let cooldownElapsed = timestamp.timeIntervalSince(lastVisited) >= configuration.revisitCooldownSeconds
-                if leftAndReturned || cooldownElapsed {
+                let landmarkCooldownElapsed = timestamp.timeIntervalSince(lastVisited) >= configuration.landmarkRevisitCooldownSeconds
+                if leftAndReturned && landmarkCooldownElapsed {
                     _progress.landmarkVisitCounts[landmark.id] = max(1, _progress.landmarkVisitCount(for: landmark.id)) + 1
                     _progress.landmarkLastVisitedAt[landmark.id] = timestamp
                 }
@@ -1355,7 +1409,8 @@ public final class FogOfWarEngine: @unchecked Sendable {
             newlyUnlockedLandmarks: unlockedNow,
             newlyEarnedMedals: medalEval.medals,
             newlyIssuedCertificates: issuedCertificates,
-            newlyDiscoveredPlaceOrigins: newlyDiscoveredOrigins
+            newlyDiscoveredPlaceOrigins: newlyDiscoveredOrigins,
+            autoArchivedJourney: autoArchivedJourney
         )
     }
 

@@ -99,7 +99,7 @@
 ## 核心功能
 
 **探索地圖與百年古地圖疊圖**
-- **預設自動記錄與四分頁架構**：開啟 App 即自動透過真實 GPS 撥開迷霧（移除底部佔空間大按鈕，地圖露出 ≥ 70%），需暫停記錄或調整設定時直接切至獨立第 4 分頁「設定」一鍵管理
+- **預設自動記錄、智慧分段歸檔與四分頁架構**：開啟 App 即自動透過真實 GPS 撥開迷霧（預設 380m 街區視野、切分頁保留鏡頭不跳遠、地圖露出 ≥ 70%），停留 30 分鐘或跨日自動切段封存旅程；需暫停記錄、管理通知開關或調整設定時切至獨立第 4 分頁「設定」一鍵管理
 - **迷霧引擎與緊密解鎖**：依 GPS 軌跡即時撥開迷霧（Zoom-21 網格、70 m/s 跳點防呆與動態插值補點），支援點描 (`stippledDotMatrix`) 與柔邊 (`softFeathered`) 兩種迷霧筆觸；古蹟解鎖半徑嚴格收緊至 `≤ 35m` 且須確認古蹟中心迷霧已撥開，避免隔街誤解鎖
 - **百年古地圖疊圖（C2）**：支援切換現代底圖、1904 臺灣堡圖（明治版）、1921 日治地形圖與 1945 美軍繪製臺灣城市地圖（中研院臺灣百年歷史地圖 WMTS），掛載於迷霧圖層正下方，實現「走到哪、撥開迷霧就露出百年前街廓」的獨特體驗，並支援即時透明度滑桿
 - **重訪熱度與防灌水**：同一區域重複造訪加深 4 階熱度（累積 Transparency Layer 無斑駁渲染），原地停留不灌水
@@ -137,7 +137,7 @@
 - **桌面小工具共享快照 (`WidgetSnapshotStore`)**：自動同步最新探索數據與最近未解鎖古蹟至共享容器，供 Widget Extension 即時讀取
 
 **多國語言、克制博物館視覺與無障礙**
-- **即時多國語言切換**：支援「跟隨系統 / 繁體中文 / English / 日本語」，於設定分頁即可免重啟即時切換全介面（1,015 組 UI 詞條）、1,251 處世界遺產與精選故事古蹟內容、匯出獎狀／海報與語音導覽
+- **即時多國語言切換**：支援「跟隨系統 / 繁體中文 / English / 日本語」，於設定分頁即可免重啟即時切換全介面（1,138 組 UI 詞條全站 0 漏翻）、五階朱砂印章刻字、1,251 處世界遺產與精選故事古蹟內容、匯出獎狀／海報與語音導覽
 - 12 套配色主題（6 組風格 × 深色／淺色，全數符合 WCAG AA ≥ 4.5:1 對比）
 - 標題採用內嵌字型 Noto Serif CJK TC SemiBold，內文全面支援 Dynamic Type
 - 完整支援「減少動態效果 (`Reduce Motion`)」與 VoiceOver 無障礙標籤
@@ -153,13 +153,13 @@ Sources/MistCore/      純 Swift 套件（Swift 6，不依賴 UIKit／MapKit，�
   Localization/        即時多語系管理（AppLocalization）與地標多語系資料載入（LandmarkLocalizationStore）
   Simulation/          5 條主題步行路線目錄與虛擬玩家引擎
   Resources/           landmarks.json（3,550 處：臺灣 2,304、全球世界遺產與名勝 1,246）、
-                       l10n.json（1,015 組英／日介面詞條）、landmarks_i18n.json（1,251 處英／日地標譯文）、
+                       l10n.json（1,138 組英／日介面詞條）、landmarks_i18n.json（1,251 處英／日地標譯文）、
                        countries.geojson（242 國離線國界）
 App/                   iOS App（SwiftUI + MapKit + SwiftData + HealthKit + AVSpeech）
   Map/                 地圖、迷霧渲染、百年古地圖疊圖、定位、地理圍欄、HealthKit 匯入、座標轉換
   UI/                  AppViewModel、主題系統、SwiftData 儲存、iCloud 同步、語音導覽與各功能畫面
   Resources/Fonts/     Noto Serif CJK TC SemiBold 與 SIL OFL 授權檔
-Tests/MistCoreTests/   MistCore 單元測試套件（77 項測試 / 17 套件）
+Tests/MistCoreTests/   MistCore 單元測試套件（79 項測試 / 17 套件）
 cms/                   精選故事內容後台（Payload CMS，部署於 Vercel + Supabase），見 cms/README.md
 scripts/               build_landmark_packs.py（世界遺產資料建置）、sync_cms_stories.py（後台故事同步）、
                        capture_screenshots.sh（模擬器實機截圖腳本）

@@ -43,6 +43,7 @@ public struct CinnabarSealView: View {
     }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.mistLanguage) private var lang
     var titleTop: String
     var titleBottom: String
     var grade: SealGrade
@@ -103,6 +104,18 @@ public struct CinnabarSealView: View {
         }
     }
 
+    private var localizedTop: String {
+        L10n.tr(titleTop, lang: lang)
+    }
+
+    private var localizedBottom: String {
+        L10n.tr(titleBottom, lang: lang)
+    }
+
+    private var sealTracking: CGFloat {
+        lang == .english ? -0.35 : 0
+    }
+
     public var body: some View {
         ZStack {
             if ringBurst {
@@ -122,7 +135,7 @@ public struct CinnabarSealView: View {
                 .opacity(stamped ? 0.94 : 0.0)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(grade.displayName) \(grade.formTitle)：\(titleTop) \(titleBottom)")
+        .accessibilityLabel("\(grade.displayName(for: lang)) \(L10n.tr(grade.formTitle, lang: lang)): \(localizedTop) \(localizedBottom)")
         .task {
             if animateDrop && !reduceMotion {
                 stamped = false
@@ -173,20 +186,22 @@ public struct CinnabarSealView: View {
             VStack(spacing: 1.5) {
                 Image(systemName: "globe.asia.australia.fill")
                     .font(.caption2)
-                Text(titleTop)
+                Text(localizedTop)
                     .font(MistType.caption)
                     .fontWeight(.bold)
                     .fontDesign(.serif)
+                    .tracking(sealTracking)
                 Rectangle()
                     .fill(MistTheme.cinnabar.opacity(0.65))
                     .frame(width: size * 0.46, height: 0.8)
-                Text(titleBottom)
+                Text(localizedBottom)
                     .font(MistType.caption)
                     .fontWeight(.semibold)
                     .fontDesign(.serif)
+                    .tracking(sealTracking)
             }
             .foregroundStyle(MistTheme.cinnabar)
-            .minimumScaleFactor(0.48)
+            .minimumScaleFactor(0.42)
             .lineLimit(1)
             .padding(.horizontal, size * 0.14)
         }
@@ -230,20 +245,22 @@ public struct CinnabarSealView: View {
             .allowsHitTesting(false)
 
             VStack(spacing: Space.xs * 0.5) {
-                Text(titleTop)
+                Text(localizedTop)
                     .font(MistType.caption)
                     .fontWeight(.bold)
                     .fontDesign(.serif)
+                    .tracking(sealTracking)
                 Rectangle()
                     .fill(MistTheme.cinnabar.opacity(0.6))
                     .frame(width: size * 0.52, height: 0.8)
-                Text(titleBottom)
+                Text(localizedBottom)
                     .font(MistType.caption)
                     .fontWeight(.semibold)
                     .fontDesign(.serif)
+                    .tracking(sealTracking)
             }
             .foregroundStyle(MistTheme.cinnabar)
-            .minimumScaleFactor(0.55)
+            .minimumScaleFactor(0.42)
             .lineLimit(1)
             .padding(.horizontal, Space.xs)
         }
@@ -264,16 +281,18 @@ public struct CinnabarSealView: View {
             VStack(spacing: 1.5) {
                 Image(systemName: "building.columns.fill")
                     .font(.caption2)
-                Text(titleTop)
+                Text(localizedTop)
                     .font(MistType.caption)
                     .fontWeight(.bold)
                     .fontDesign(.serif)
-                Text(titleBottom)
+                    .tracking(sealTracking)
+                Text(localizedBottom)
                     .font(MistType.caption)
                     .fontDesign(.serif)
+                    .tracking(sealTracking)
             }
             .foregroundStyle(MistTheme.cinnabar)
-            .minimumScaleFactor(0.48)
+            .minimumScaleFactor(0.42)
             .lineLimit(1)
             .padding(.horizontal, size * 0.12)
         }
@@ -294,20 +313,22 @@ public struct CinnabarSealView: View {
                 .frame(width: size * 0.68, height: size * 0.86)
 
             VStack(spacing: 2) {
-                Text(titleTop)
+                Text(localizedTop)
                     .font(MistType.caption)
                     .fontWeight(.bold)
                     .fontDesign(.serif)
+                    .tracking(sealTracking)
                 Rectangle()
                     .fill(MistTheme.cinnabar.opacity(0.55))
                     .frame(width: size * 0.40, height: 0.8)
-                Text(titleBottom)
+                Text(localizedBottom)
                     .font(MistType.caption)
                     .fontWeight(.medium)
                     .fontDesign(.serif)
+                    .tracking(sealTracking)
             }
             .foregroundStyle(MistTheme.cinnabar)
-            .minimumScaleFactor(0.48)
+            .minimumScaleFactor(0.42)
             .lineLimit(1)
             .padding(.horizontal, size * 0.16)
         }
@@ -336,15 +357,16 @@ public struct CinnabarSealView: View {
             }
 
             VStack(spacing: 1.5) {
-                Text(titleTop)
+                Text(localizedTop)
                     .font(MistType.caption)
                     .fontWeight(.bold)
                     .fontDesign(.serif)
-                Text(titleBottom)
+                    .tracking(sealTracking)
+                Text(localizedBottom)
                     .font(.caption2.monospaced().weight(.semibold))
             }
             .foregroundStyle(MistTheme.cinnabar)
-            .minimumScaleFactor(0.5)
+            .minimumScaleFactor(0.42)
             .lineLimit(1)
             .padding(.horizontal, size * 0.14)
         }

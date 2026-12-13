@@ -14,11 +14,14 @@ public struct MainTabView: View {
 
     public var body: some View {
         ZStack(alignment: .bottom) {
-            Group {
-                switch viewModel.selectedTab {
-                case .explore:
-                    ExploreView(viewModel: viewModel)
-                case .atlas:
+            ZStack {
+                // Keep ExploreView permanently alive so switching tabs never destroys MKMapView or resets zoom.
+                ExploreView(viewModel: viewModel)
+                    .opacity(viewModel.selectedTab == .explore ? 1 : 0)
+                    .allowsHitTesting(viewModel.selectedTab == .explore)
+                    .accessibilityHidden(viewModel.selectedTab != .explore)
+
+                if viewModel.selectedTab == .atlas {
                     HeritageAtlasView(
                         progress: viewModel.progress,
                         landmarks: viewModel.landmarks,
@@ -49,7 +52,7 @@ public struct MainTabView: View {
                             viewModel.deleteStoredJourney(id: id)
                         }
                     )
-                case .achievements:
+                } else if viewModel.selectedTab == .achievements {
                     AchievementsView(
                         progress: viewModel.progress,
                         landmarks: viewModel.landmarks,
@@ -72,7 +75,7 @@ public struct MainTabView: View {
                             viewModel.isFlightLogPresented = true
                         }
                     )
-                case .settings:
+                } else if viewModel.selectedTab == .settings {
                     DataManagementSheet(viewModel: viewModel, isEmbeddedInTab: true)
                 }
             }

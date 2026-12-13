@@ -84,10 +84,10 @@ struct Milestone2Tests {
 
         let t0 = Date(timeIntervalSince1970: 1_765_500_000)
         engine.processLocation(northGate.coordinate, timestamp: t0)
-        engine.processLocation(away, timestamp: t0.addingTimeInterval(30))
-        engine.processLocation(northGate.coordinate, timestamp: t0.addingTimeInterval(60))
-        engine.processLocation(away, timestamp: t0.addingTimeInterval(90))
-        engine.processLocation(northGate.coordinate, timestamp: t0.addingTimeInterval(120))
+        engine.processLocation(away, timestamp: t0.addingTimeInterval(600))
+        engine.processLocation(northGate.coordinate, timestamp: t0.addingTimeInterval(5 * 3600))
+        engine.processLocation(away, timestamp: t0.addingTimeInterval(5 * 3600 + 600))
+        engine.processLocation(northGate.coordinate, timestamp: t0.addingTimeInterval(10 * 3600))
 
         let hotspots = engine.topRevisitedHotspots(limit: 5)
         #expect(!hotspots.isEmpty)
@@ -140,22 +140,29 @@ struct Milestone2Tests {
         #expect(LandmarkUnlockStage.summaryOnly.unlocksFullContent == true)
         #expect(engine.visitCount(forLandmark: northGate.id) == 1)
 
-        // Stationary ticks inside radius within 60s must NOT increment
-        engine.processLocation(northGate.coordinate, timestamp: t0.addingTimeInterval(5))
-        engine.processLocation(northGate.coordinate, timestamp: t0.addingTimeInterval(10))
+        // Stationary ticks inside radius within 10 min must NOT increment
+        engine.processLocation(northGate.coordinate, timestamp: t0.addingTimeInterval(300))
+        engine.processLocation(northGate.coordinate, timestamp: t0.addingTimeInterval(600))
         #expect(engine.visitCount(forLandmark: northGate.id) == 1)
 
-        // Leave & return -> 2nd visit (.storyUnlocked / "熟客印記")
-        engine.processLocation(outside, timestamp: t0.addingTimeInterval(20))
-        engine.processLocation(northGate.coordinate, timestamp: t0.addingTimeInterval(30))
+        // Leave & return within 4h cooldown must NOT increment; leaving & returning after >= 4h -> 2nd visit (.storyUnlocked)
+        engine.processLocation(outside, timestamp: t0.addingTimeInterval(700))
+        engine.processLocation(northGate.coordinate, timestamp: t0.addingTimeInterval(800))
+        #expect(engine.visitCount(forLandmark: northGate.id) == 1)
+
+        let t2 = t0.addingTimeInterval(5 * 3600)
+        engine.processLocation(outside, timestamp: t2.addingTimeInterval(-300))
+        engine.processLocation(northGate.coordinate, timestamp: t2)
         #expect(engine.visitCount(forLandmark: northGate.id) == 2)
         #expect(engine.unlockStage(forLandmark: northGate.id) == .storyUnlocked)
         #expect(LandmarkUnlockStage.storyUnlocked.displayName == "熟客印記")
         #expect(LandmarkUnlockStage.storyUnlocked.sealTitle == "熟客")
         #expect(LandmarkUnlockStage.storyUnlocked.unlocksFullContent == true)
 
-        // Wait >= 60s cooldown -> 3rd visit (.mastered / "古蹟守護者")
-        engine.processLocation(northGate.coordinate, timestamp: t0.addingTimeInterval(100))
+        // Leave & wait >= 4h cooldown -> 3rd visit (.mastered / "古蹟守護者")
+        let t3 = t2.addingTimeInterval(5 * 3600)
+        engine.processLocation(outside, timestamp: t3.addingTimeInterval(-300))
+        engine.processLocation(northGate.coordinate, timestamp: t3)
         #expect(engine.visitCount(forLandmark: northGate.id) == 3)
         #expect(engine.unlockStage(forLandmark: northGate.id) == .mastered)
         #expect(LandmarkUnlockStage.mastered.displayName == "古蹟守護者")

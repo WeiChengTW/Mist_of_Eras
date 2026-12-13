@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+import MapKit
 import MistCore
 import os
 import SwiftUI
@@ -160,6 +161,8 @@ public final class AppViewModel: ObservableObject {
     private static let historicalMapOpacityDefaultsKey = "mist_of_eras.historical_map_opacity"
     private static let simulationModeEnabledDefaultsKey = "mist_of_eras.simulation_mode_enabled"
     private static let autoExplorationEnabledDefaultsKey = "mist_of_eras.auto_exploration_enabled"
+    private static let landmarkNotificationEnabledDefaultsKey = "mist_of_eras.notifications.landmark_enabled"
+    private static let recapNotificationEnabledDefaultsKey = "mist_of_eras.notifications.recap_enabled"
     private static let virtualTargetSpeedDefaultsKey = "mist_of_eras.virtual_target_speed_kmh"
     private static let landmarkDensityDefaultsKey = "mist_of_eras.landmark_display_density"
     private static let dailyHistoryScopeDefaultsKey = "mist_of_eras.daily_history_scope"
@@ -176,6 +179,10 @@ public final class AppViewModel: ObservableObject {
     @Published public var historicalMapOpacity: Double
     @Published public var isSimulationModeEnabled: Bool
     @Published public var isAutoExplorationEnabled: Bool
+    @Published public var isLandmarkNotificationEnabled: Bool
+    @Published public var isRecapNotificationEnabled: Bool
+    @Published public private(set) var notificationAuthorizationStatus: UNAuthorizationStatus = .notDetermined
+    @Published public var lastMapRegion: MKCoordinateRegion?
     @Published public var isVirtualCruiseLocked: Bool = false
     @Published public var landmarkDisplayDensity: LandmarkDisplayDensity
     @Published public var dailyHistoryScope: DailyHistoryScope
@@ -268,6 +275,18 @@ public final class AppViewModel: ObservableObject {
             }
             return true
         }()
+        let savedLandmarkNotificationEnabled: Bool = {
+            if UserDefaults.standard.object(forKey: Self.landmarkNotificationEnabledDefaultsKey) != nil {
+                return UserDefaults.standard.bool(forKey: Self.landmarkNotificationEnabledDefaultsKey)
+            }
+            return true
+        }()
+        let savedRecapNotificationEnabled: Bool = {
+            if UserDefaults.standard.object(forKey: Self.recapNotificationEnabledDefaultsKey) != nil {
+                return UserDefaults.standard.bool(forKey: Self.recapNotificationEnabledDefaultsKey)
+            }
+            return true
+        }()
         let savedVirtualSpeedKmh: Double = {
             guard UserDefaults.standard.object(forKey: Self.virtualTargetSpeedDefaultsKey) != nil else {
                 return VirtualSpeedPreset.jog.kilometersPerHour
@@ -287,6 +306,8 @@ public final class AppViewModel: ObservableObject {
         self.historicalMapOpacity = savedHistoricalOpacity
         self.isSimulationModeEnabled = savedSimulationEnabled
         self.isAutoExplorationEnabled = savedAutoExplorationEnabled
+        self.isLandmarkNotificationEnabled = savedLandmarkNotificationEnabled
+        self.isRecapNotificationEnabled = savedRecapNotificationEnabled
         self.landmarkDisplayDensity = savedLandmarkDensity
         self.dailyHistoryScope = savedDailyHistoryScope
         self.mapStyle = (savedAppearance == .light) ? .lightMuted : .darkMuted
@@ -328,6 +349,7 @@ public final class AppViewModel: ObservableObject {
         }
 
         let geofence = HeritageGeofenceManager()
+        geofence.isArrivalNotificationEnabled = savedLandmarkNotificationEnabled
         self.geofenceManager = geofence
 
         let virtualPlayer = VirtualPlayerEngine(
@@ -389,6 +411,7 @@ public final class AppViewModel: ObservableObject {
         }
 
         refreshRecapsInBackground()
+        refreshNotificationAuthorizationStatus()
         scheduleNextRecapNotificationIfNeeded()
 
         if shouldSaveAfterStartup {
@@ -816,6 +839,85 @@ public final class AppViewModel: ObservableObject {
         MistTheme.Haptics.lightTap()
         dailyHistoryScope = scope
         UserDefaults.standard.set(scope.rawValue, forKey: Self.dailyHistoryScopeDefaultsKey)
+    }
+
+    // MARK: - Notification Preferences (Both Default Enabled)
+
+    public func refreshNotificationAuthorizationStatus() {
+        Task { @MainActor [weak self] in
+            let settings = await UNUserNotificationCenter.current().notificationSettings()
+            self?.notificationAuthorizationStatus = settings.authorizationStatus
+        }
+    }
+
+    public func setLandmarkNotificationEnabled(_ enabled: Bool) {
+        MistTheme.Haptics.lightTap()
+        isLandmarkNotificationEnabled = enabled
+        UserDefaults.standard.set(enabled, forKey: Self.landmarkNotificationEnabledDefaultsKey)
+        geofenceManager.isArrivalNotificationEnabled = enabled
+        if enabled {
+            requestNotificationPermissionIfNeeded()
+        } else {
+            refreshNotificationAuthorizationStatus()
+        }
+    }
+
+    public func setRecapNotificationEnabled(_ enabled: Bool) {
+        MistTheme.Haptics.lightTap()
+        isRecapNotificationEnabled = enabled
+        UserDefaults.standard.set(enabled, forKey: Self.recapNotificationEnabledDefaultsKey)
+        if enabled {
+            requestNotificationPermissionIfNeeded()
+            scheduleNextRecapNotificationIfNeeded()
+        } else {
+            Task { @MainActor [weak self] in
+                let center = UNUserNotificationCenter.current()
+                let pending = await center.pendingNotificationRequests()
+                let recapIDs = pending
+                    .map(\.identifier)
+                    .filter { $0.hasPrefix("mist_of_eras.recap_opening.") }
+                if !recapIDs.isEmpty {
+                    center.removePendingNotificationRequests(withIdentifiers: recapIDs)
+                }
+                self?.refreshNotificationAuthorizationStatus()
+            }
+        }
+    }
+
+    private func requestNotificationPermissionIfNeeded() {
+        Task { @MainActor [weak self] in
+            let center = UNUserNotificationCenter.current()
+            let settings = await center.notificationSettings()
+            if settings.authorizationStatus == .notDetermined {
+                _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
+            }
+            let updated = await center.notificationSettings()
+            self?.notificationAuthorizationStatus = updated.authorizationStatus
+        }
+    }
+
+    private func postBackgroundLandmarkUnlockNotificationIfNeeded(for landmark: HistoricalLandmark) {
+        guard isLandmarkNotificationEnabled else { return }
+        #if canImport(UIKit)
+        guard UIApplication.shared.applicationState == .background else { return }
+        #endif
+        let lang = resolvedLanguage
+        let title = L10n.tr("解鎖歷史遺跡", lang: lang)
+        let body = L10n.fmt("已親臨「%@」，故事與認證獎狀已收錄至圖鑑。", lang: lang, landmark.localizedName(for: lang))
+        let requestID = "mist_of_eras.landmark_unlock.\(landmark.id)"
+        Task { @MainActor in
+            let center = UNUserNotificationCenter.current()
+            let settings = await center.notificationSettings()
+            guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else {
+                return
+            }
+            let content = UNMutableNotificationContent()
+            content.title = title
+            content.body = body
+            content.sound = .default
+            let request = UNNotificationRequest(identifier: requestID, content: content, trigger: nil)
+            try? await center.add(request)
+        }
     }
 
     // MARK: - Great-Circle Flight Arc Records (Never Clears Fog or Inflates Walking Stats)
@@ -1517,6 +1619,7 @@ public final class AppViewModel: ObservableObject {
 
     /// Safely schedules a 09:00 local reminder on the morning after the current quarter ends (no duplicate requests).
     public func scheduleNextRecapNotificationIfNeeded() {
+        guard isRecapNotificationEnabled else { return }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .current
         let now = Date()
@@ -1779,12 +1882,17 @@ public final class AppViewModel: ObservableObject {
             }
             if arguments.contains("-openStory"),
                let northGate = landmarks.first(where: { $0.id == "taipei-north-gate" }) {
-                // Support demonstrating progressive revisit stages (e.g. -revisitNorthGate)
+                // Support demonstrating progressive revisit stages (e.g. -revisitNorthGate: leave + 5h/10h return)
                 if arguments.contains("-revisitNorthGate") {
+                    let awayCoord = GeoCoordinate(latitude: northGate.coordinate.latitude + 0.0018, longitude: northGate.coordinate.longitude)
                     fogEngine.markTrackBreak()
-                    fogEngine.processLocation(northGate.coordinate, timestamp: Date().addingTimeInterval(120))
+                    fogEngine.processLocation(awayCoord, timestamp: Date().addingTimeInterval(3_600))
                     fogEngine.markTrackBreak()
-                    fogEngine.processLocation(northGate.coordinate, timestamp: Date().addingTimeInterval(240))
+                    fogEngine.processLocation(northGate.coordinate, timestamp: Date().addingTimeInterval(18_000))
+                    fogEngine.markTrackBreak()
+                    fogEngine.processLocation(awayCoord, timestamp: Date().addingTimeInterval(21_600))
+                    fogEngine.markTrackBreak()
+                    fogEngine.processLocation(northGate.coordinate, timestamp: Date().addingTimeInterval(36_000))
                     fogEngine.saveNote(for: northGate.id, content: "夕陽下的紅磚承恩門格外莊嚴，沿著延平南路漫步至撫臺街洋樓彷彿穿越百年臺北城！", mood: "🌅 夕陽時刻")
                     syncSnapshotFromEngine(requiresFullFogRefresh: true)
                 }
@@ -1968,13 +2076,20 @@ public final class AppViewModel: ObservableObject {
     private func handleRevealResult(_ result: FogRevealResult) {
         syncSnapshotFromEngine(incrementalCells: result.updatedCells)
 
+        if let archivedJourney = result.autoArchivedJourney, !fogEngine.isInVirtualSandbox {
+            persistJourneyRecord(archivedJourney)
+        }
+
         if !result.newlyUnlockedLandmarks.isEmpty {
             enqueueUnlockCelebrations(
                 landmarks: result.newlyUnlockedLandmarks,
                 certificates: result.newlyIssuedCertificates
             )
-            if speechService.autoSpeakOnUnlock, let firstUnlocked = result.newlyUnlockedLandmarks.first {
-                speechService.speak(landmark: firstUnlocked, includeFullStory: false)
+            if let firstUnlocked = result.newlyUnlockedLandmarks.first {
+                postBackgroundLandmarkUnlockNotificationIfNeeded(for: firstUnlocked)
+                if speechService.autoSpeakOnUnlock {
+                    speechService.speak(landmark: firstUnlocked, includeFullStory: false)
+                }
             }
         }
 

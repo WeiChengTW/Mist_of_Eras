@@ -20,11 +20,11 @@
 ## 2. 完整功能規格藍圖
 
 ### 2.1 探索地圖與預設自動記錄
-- **預設自動開啟真實記錄（`AppViewModel.isAutoExplorationEnabled`，預設 `true`）**：
-  - 正常啟動且未開啟模擬模式時，App 取得定位權限後即自動啟動真實 GPS 迷霧記錄（**絕不自動啟動虛擬玩家亂走路**）。
+- **預設自動開啟真實記錄與智慧自動分段歸檔（`AppViewModel.isAutoExplorationEnabled`，預設 `true`）**：
+  - 正常啟動且未開啟模擬模式時，App 取得定位權限後即自動啟動真實 GPS 迷霧記錄（**絕不自動啟動虛擬玩家亂走路**）；停留 **≥ 30 分鐘**、跨當地午夜且間隔 **≥ 10 分鐘**，或跨城位移 **> 5 km** 時，引擎會自動將前段軌跡封存為獨立 SwiftData 旅程（`autoArchivedJourney`），無需手動開關即可整理每一趟出門足跡。
   - 探索地圖移除了底部佔空間的大型「開始探索」按鈕，維持 **≥ 70%** 地圖露出面積，僅於右下保留極簡「詳細」膠囊（展開省電檔位、最近 3 處未解鎖古蹟 8 方位導引、主題路線與地圖顯示密度）。
   - 需要暫停記錄時，使用者前往「設定」分頁最上方關閉 **「自動探索記錄」**，系統立即暫停 GPS 並自動將本趟軌跡封存為 SwiftData 旅程；此時探索地圖頂部膠囊與底部會顯示「已暫停記錄」提示並提供一鍵跳轉設定。
-- **定位箭頭街區尺度（對標 Google Maps Zoom ~17）**：點擊右側工具列定位箭頭呼叫 `recenterOnPlayer()` 時，地圖鏡頭預設縮放至 **`spanMeters = 380m`**（`MapCameraCommand.focusPlayer` 預設 `380m`、`flyToLandmark` 預設 `350m`、啟動模擬搖桿聚焦 `420m`），開圖即見清晰街廓與身邊古蹟。
+- **街區初始視野、定位箭頭縮放與切分頁記憶（對標 Google Maps Zoom ~17）**：地圖初始開啟與點擊定位箭頭 `recenterOnPlayer()` 皆採用 **`spanMeters = 380m`**（`MapCameraCommand.focusPlayer` 預設 `380m`、`flyToLandmark` 預設 `350m`、啟動模擬搖桿聚焦 `420m`）；`MainTabView` 常駐保留 `ExploreView` 並記憶 `lastMapRegion`，切換其他分頁再返回探索地圖時鏡頭縮放完全不重置。
 - **迷霧筆觸與重訪熱度**：支援點陣（`.stippledDotMatrix`，預設）與柔邊（`.softFeathered`）兩種筆觸；重訪 4 階熱度（初探 1x／熟悉 2–3x／熟門熟路 4–7x／傳奇常客 8+x）具防停留灌水保護。
 - **緊密古蹟解鎖**：古蹟解鎖上限嚴格收緊至 **`≤ 35m`**（`FogConfiguration.maxLandmarkUnlockRadiusMeters = 35.0`），且須同時確認該古蹟中心格點迷霧已撥開才解鎖，杜絕隔街誤解鎖。
 - **GPS 漂移橡皮擦**：右側工具列可切入橡皮擦模式（單指塗抹擦除漂移迷霧與軌跡，雙指正常平移縮放），支援最多 **20 步復原**，並同步更新已封存的 SwiftData 旅程里程與統計。
@@ -47,7 +47,7 @@
 ### 2.4 3,550 座雙層文資圖鑑、預設「已解鎖」典藏視角、初訪全解鎖與時代地層（C3）
 - 內建 **3,550 座**歷史遺跡（臺灣 2,304 處 ＋ 全球 UNESCO 世界遺產與名勝 1,246 處；14 處 `.featured` 深度典藏 ＋ 3,536 處 `.standard` 史蹟登錄）。
 - **遺跡圖鑑預設優先顯示「已解鎖（已擁有）」**：快速篩選膠囊順序為 **`已解鎖`（預設） / `精選故事` / `全部` / `想去`**，讓使用者一進圖鑑即欣賞自身收藏而不會直接撞見大量鎖頭；當尚未解鎖任何古蹟時，顯示克制博物館空狀態卡片並提供一鍵跳轉至 **「精選故事（14 座）」** 與 **「瀏覽全部古蹟」** 按鈕。
-- **初訪即全解鎖 ＋ 熟客三階印記**：第 1 次親臨現場即完整解鎖全部歷史故事、建築亮點與冷知識（絕不將內容鎖在多次重訪之後），並可記錄個人旅行手札與心情標籤；重訪則累積「初訪 1 次 → 熟客 2 次 → 守護者 3+ 次」印記與朱砂印章角飾。
+- **初訪即全解鎖 ＋ 熟客三階印記（4 小時嚴格重訪防灌水）**：第 1 次親臨現場即完整解鎖全部歷史故事、建築亮點與冷知識（絕不將內容鎖在多次重訪之後），並可記錄個人旅行手札與心情標籤；重訪須實際離開古蹟半徑**且**間隔滿 **4 小時**（`landmarkRevisitCooldownSeconds = 14,400s`）才累積「初訪 1 次 → 熟客 2 次 → 守護者 3+ 次」印記與朱砂印章角飾。
 - **時代地層剖面（`LandmarkEraLayer`）**：於精選古蹟故事頁呈現同一地點跨時代的垂直演變時間軸（如大員／荷西 → 明清 → 日治 → 戰後當代）。
 - **CMS 貢獻者署名**：由後台同步的故事於故事頁底部呈現撰稿／校對貢獻者名單（`contributors`）。
 
@@ -89,7 +89,10 @@
 - **HealthKit 匯入（`HealthKitWorkoutImporter`）**：唯讀最近 90 天步行／跑步／健行／單車路線，依 `workout.uuid` 去重避免重複匯入，自動撥開迷霧並封存旅程。
 - **iCloud Drive 同步（`CloudSyncManager`）**：以 `.mergeSafely` 雙向合併本機與雲端紀錄，並透過 `NSUbiquitousKeyValueStore` 同步探索者姓名與主題偏好。
 - **GPX／CSV 軌跡匯入匯出**：支援單段／多段 GPX 匯入與完整 GPX 匯出、`CSVTrackImporter` 與本機校驗備份（`BackupManager`）。
-- **即時三語切換 ＋ 語音導覽**：支援「跟隨系統／繁體中文／English／日本語」免重啟全介面切換（1,015 組 UI 詞條 ＋ 1,251 處地標譯文）；[`StorySpeechService`](../App/UI/Services/StorySpeechService.swift) 自動依現行語言切換 `zh-TW` / `en-US` / `ja-JP` 語音朗讀故事，設定 `.playback` + `.duckOthers` 溫柔壓低背景音樂，並支援「抵達自動播報」開關。
+- **獨立「通知設定」區塊（預設雙開關皆開啟）**：於「設定」分頁集中管理本機推播偏好與系統通知權限狀態（系統層關閉時提供一鍵「前往系統設定開啟」）：
+  - **路過古蹟提醒**（`isLandmarkNotificationEnabled`，預設 `true`）：雙向同步 `HeritageGeofenceManager.isArrivalNotificationEnabled` 並涵蓋背景解鎖新古蹟提醒；關閉後仍照常在背景記錄足跡與解鎖古蹟，但不再彈出通知。
+  - **季度與年度回顧開幕通知**（`isRecapNotificationEnabled`，預設 `true`）：管理每季首日 09:00 特展開幕提醒；關閉時立即清除所有待發之 `mist_of_eras.recap_opening.*` 排程通知。
+- **即時三語切換 ＋ 語音導覽**：支援「跟隨系統／繁體中文／English／日本語」免重啟全介面切換（1,138 組 UI 詞條全站 0 漏翻 ＋ 五階朱砂印章三語刻字 ＋ 1,251 處地標譯文）；[`StorySpeechService`](../App/UI/Services/StorySpeechService.swift) 自動依現行語言切換 `zh-TW` / `en-US` / `ja-JP` 語音朗讀故事，設定 `.playback` + `.duckOthers` 溫柔壓低背景音樂，並支援「抵達自動播報」開關。
 - **桌面小工具快照（`WidgetSnapshotStore`）**：每次存檔同步輸出輕量 `widget_snapshot.json`（預設容器 `group.com.mistoferas.app`，尚未建立 Widget Extension Target 前自動降級寫入 `Application Support/MistOfEras/`）。
 
 ---
@@ -104,7 +107,7 @@
 ### 3.2 常用建置與驗證指令
 
 ```bash
-# 1. 執行純 Swift 核心引擎單元測試（目前 77 項測試 / 17 套件，秒級完成）
+# 1. 執行純 Swift 核心引擎單元測試（目前 79 項測試 / 17 套件，秒級完成）
 swift test
 
 # 2. 靜態檢查 Xcode 專案檔與 Info.plist 語法

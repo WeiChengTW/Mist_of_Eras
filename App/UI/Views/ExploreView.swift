@@ -103,6 +103,10 @@ public struct ExploreView: View {
                     viewModel.endEraseStroke()
                 },
                 flights: viewModel.progress.flights,
+                initialRegion: viewModel.lastMapRegion,
+                onRegionDidChange: { region in
+                    viewModel.lastMapRegion = region
+                },
                 onSelectLandmark: { landmark in
                     MistTheme.Haptics.lightTap()
                     viewModel.openLandmarkStory(landmark)

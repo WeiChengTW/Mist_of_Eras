@@ -131,6 +131,8 @@ public struct ExplorationMapView: UIViewRepresentable {
     public let onEraseCoordinate: ((GeoCoordinate) -> Void)?
     public let onEndEraseStroke: (() -> Void)?
     public let flights: [FlightRecord]
+    public let initialRegion: MKCoordinateRegion?
+    public let onRegionDidChange: ((MKCoordinateRegion) -> Void)?
     public let onSelectLandmark: (HistoricalLandmark) -> Void
 
     public init(
@@ -165,6 +167,8 @@ public struct ExplorationMapView: UIViewRepresentable {
         onEraseCoordinate: ((GeoCoordinate) -> Void)? = nil,
         onEndEraseStroke: (() -> Void)? = nil,
         flights: [FlightRecord] = [],
+        initialRegion: MKCoordinateRegion? = nil,
+        onRegionDidChange: ((MKCoordinateRegion) -> Void)? = nil,
         onSelectLandmark: @escaping (HistoricalLandmark) -> Void
     ) {
         self.exploredTiles = exploredTiles
@@ -208,6 +212,8 @@ public struct ExplorationMapView: UIViewRepresentable {
         self.onEraseCoordinate = onEraseCoordinate
         self.onEndEraseStroke = onEndEraseStroke
         self.flights = flights
+        self.initialRegion = initialRegion
+        self.onRegionDidChange = onRegionDidChange
         self.onSelectLandmark = onSelectLandmark
     }
 
@@ -244,6 +250,8 @@ public struct ExplorationMapView: UIViewRepresentable {
         onEraseCoordinate: ((GeoCoordinate) -> Void)? = nil,
         onEndEraseStroke: (() -> Void)? = nil,
         flights: [FlightRecord] = [],
+        initialRegion: MKCoordinateRegion? = nil,
+        onRegionDidChange: ((MKCoordinateRegion) -> Void)? = nil,
         onSelectLandmark: @escaping (HistoricalLandmark) -> Void
     ) {
         self.init(
@@ -280,6 +288,8 @@ public struct ExplorationMapView: UIViewRepresentable {
             onEraseCoordinate: onEraseCoordinate,
             onEndEraseStroke: onEndEraseStroke,
             flights: flights,
+            initialRegion: initialRegion,
+            onRegionDidChange: onRegionDidChange,
             onSelectLandmark: onSelectLandmark
         )
     }
@@ -300,13 +310,18 @@ public struct ExplorationMapView: UIViewRepresentable {
 
         applyMapStyle(mapStyle, to: mapView)
 
-        let initialCenter = playerCoordinate ?? GeoCoordinate(latitude: 25.04450, longitude: 121.51100)
-        let initialRegion = MKCoordinateRegion(
-            center: initialCenter.clLocationCoordinate,
-            latitudinalMeters: 1_800,
-            longitudinalMeters: 1_800
-        )
-        mapView.setRegion(initialRegion, animated: false)
+        let resolvedInitialRegion: MKCoordinateRegion
+        if let initialRegion {
+            resolvedInitialRegion = initialRegion
+        } else {
+            let initialCenter = playerCoordinate ?? GeoCoordinate(latitude: 25.04450, longitude: 121.51100)
+            resolvedInitialRegion = MKCoordinateRegion(
+                center: initialCenter.clLocationCoordinate,
+                latitudinalMeters: 380,
+                longitudinalMeters: 380
+            )
+        }
+        mapView.setRegion(resolvedInitialRegion, animated: false)
 
         let effectiveFogColor = Self.eraFilteredFogColor(
             base: themePalette.fogColor,
@@ -1482,6 +1497,13 @@ public struct ExplorationMapView: UIViewRepresentable {
                     try? await Task.sleep(for: .milliseconds(120))
                     guard !Task.isCancelled, let self, let mapView else { return }
                     self.refreshSmartViewportAnnotations(on: mapView)
+                }
+            }
+
+            if let onRegionDidChange = parent.onRegionDidChange {
+                let region = mapView.region
+                Task { @MainActor in
+                    onRegionDidChange(region)
                 }
             }
         }

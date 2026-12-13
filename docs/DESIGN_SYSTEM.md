@@ -162,10 +162,11 @@
 | `.historicBuilding` | 歷史建築 | **書卷橢圓藏書印** | 直立長橢圓膠囊（寬 `0.82×size`、高 `1.0×size`）雙框 ＋ 中央細線，呈現典雅藏書引首章比例 | `-5°` | 其餘歷史建築、紀念建築、聚落建築群等登錄文資 |
 | `.passportStamp` | 旅人戳記 | **雙環旅人郵戳印** | 實線雙同心圓 ＋ 雙平行橫向郵戳日期帶線 ＋ 等寬體副標（`.caption2.monospaced()`） | `-7°` | 國家足跡護照印章、臺灣古地名由來印記、成就／獎章認證獎狀 |
 
-### 熟客進階角飾（`patronFlourishDots`）與落印動效
+### 熟客進階角飾（`patronFlourishDots`）、三語刻字與落印動效
 - **初訪（1 次）**：完整呈現印章本體，無額外角點。
 - **熟客（2 次，`.storyUnlocked`）**：於印章右上角點綴 **1 枚** 朱砂小圓點（直徑 `max(3.0, size * 0.055)`）。
 - **守護者（3+ 次，`.mastered`）**：於印章右上與左上角各點綴 **1 枚（共 2 枚）** 朱砂小圓點，克制辨識重訪榮譽。
+- **三語（繁中／English／日本語）刻字適配**：`CinnabarSealView` 讀取 `@Environment(\.mistLanguage)`，所有印章上下刻字與 VoiceOver 標籤均經 `L10n.tr(..., lang: lang)` 即時轉換；英文模式自動套用緊湊字距（`tracking = -0.35`）搭配 `.minimumScaleFactor(0.42)`，確保五種印章框線內皆工整置中、不溢框不斷行。
 - **落印動畫**：支援 `animateDrop`（預設延遲 `0.28s`，自 `scale 2.1` 彈性落至 `1.0`，觸發 `Haptics.sealStamp()` 與淡出擴散環）；當開啟 `accessibilityReduceMotion` 時自動降級為 `0.15s` 純淡入且不縮放。
 
 ---

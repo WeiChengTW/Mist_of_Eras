@@ -245,6 +245,8 @@ public struct FogRevealResult: Sendable, Hashable {
     public let newlyEarnedMedals: [Medal]
     public let newlyIssuedCertificates: [Certificate]
     public let newlyDiscoveredPlaceOrigins: [PlaceNameOrigin]
+    /// Non-nil when continuous exploration automatically closes and archives the prior journey segment.
+    public let autoArchivedJourney: JourneyRecord?
 
     public var totalClearedInStep: Int {
         newlyClearedCells.count
@@ -265,7 +267,8 @@ public struct FogRevealResult: Sendable, Hashable {
         newlyUnlockedLandmarks: [HistoricalLandmark] = [],
         newlyEarnedMedals: [Medal] = [],
         newlyIssuedCertificates: [Certificate] = [],
-        newlyDiscoveredPlaceOrigins: [PlaceNameOrigin] = []
+        newlyDiscoveredPlaceOrigins: [PlaceNameOrigin] = [],
+        autoArchivedJourney: JourneyRecord? = nil
     ) {
         self.newlyClearedCells = newlyClearedCells
         self.updatedCells = updatedCells
@@ -275,6 +278,7 @@ public struct FogRevealResult: Sendable, Hashable {
         self.newlyEarnedMedals = newlyEarnedMedals
         self.newlyIssuedCertificates = newlyIssuedCertificates
         self.newlyDiscoveredPlaceOrigins = newlyDiscoveredPlaceOrigins
+        self.autoArchivedJourney = autoArchivedJourney
     }
 }
 
