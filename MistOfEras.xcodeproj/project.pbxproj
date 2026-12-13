@@ -61,6 +61,7 @@
 		E9F2FCFB4BC5EC296D640537 /* JourneySwiftDataStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD7DAD1F8A864F023F06839F /* JourneySwiftDataStore.swift */; };
 		8A1B2C3D4E5F6A7B8C9D0E0A /* CloudSyncManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0E1A /* CloudSyncManager.swift */; };
 		8A1B2C3D4E5F6A7B8C9D0E0B /* StorySpeechService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0E1B /* StorySpeechService.swift */; };
+		8A1B2C3D4E5F6A7B8C9D0F0B /* SocialShareService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1B2C3D4E5F6A7B8C9D0F1B /* SocialShareService.swift */; };
 		3FFB59ED2985FFD00967648A /* MistTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44E5A56E1518013FA66417AB /* MistTheme.swift */; };
 		B73E2A054159D0B554850EFE /* AppViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2890B3B782AE9424C4257204 /* AppViewModel.swift */; };
 		F422446C3A854CA2ACF936A7 /* AchievementsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0F4E0D7FCFFD1CF609A9388 /* AchievementsView.swift */; };
@@ -165,6 +166,7 @@
 		BD7DAD1F8A864F023F06839F /* JourneySwiftDataStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "JourneySwiftDataStore.swift"; path = "App/UI/Persistence/JourneySwiftDataStore.swift"; sourceTree = SOURCE_ROOT; };
 		8A1B2C3D4E5F6A7B8C9D0E1A /* CloudSyncManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "CloudSyncManager.swift"; path = "App/UI/Persistence/CloudSyncManager.swift"; sourceTree = SOURCE_ROOT; };
 		8A1B2C3D4E5F6A7B8C9D0E1B /* StorySpeechService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "StorySpeechService.swift"; path = "App/UI/Services/StorySpeechService.swift"; sourceTree = SOURCE_ROOT; };
+		8A1B2C3D4E5F6A7B8C9D0F1B /* SocialShareService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SocialShareService.swift"; path = "App/UI/Services/SocialShareService.swift"; sourceTree = SOURCE_ROOT; };
 		44E5A56E1518013FA66417AB /* MistTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MistTheme.swift"; path = "App/UI/Theme/MistTheme.swift"; sourceTree = SOURCE_ROOT; };
 		2890B3B782AE9424C4257204 /* AppViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AppViewModel.swift"; path = "App/UI/ViewModel/AppViewModel.swift"; sourceTree = SOURCE_ROOT; };
 		A0F4E0D7FCFFD1CF609A9388 /* AchievementsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AchievementsView.swift"; path = "App/UI/Views/AchievementsView.swift"; sourceTree = SOURCE_ROOT; };
@@ -410,6 +412,7 @@
 			isa = PBXGroup;
 			children = (
 				8A1B2C3D4E5F6A7B8C9D0E1B /* StorySpeechService.swift */,
+				8A1B2C3D4E5F6A7B8C9D0F1B /* SocialShareService.swift */,
 			);
 			name = "Services";
 			sourceTree = "<group>";
@@ -613,6 +616,7 @@
 				E9F2FCFB4BC5EC296D640537 /* JourneySwiftDataStore.swift in Sources */,
 				8A1B2C3D4E5F6A7B8C9D0E0A /* CloudSyncManager.swift in Sources */,
 				8A1B2C3D4E5F6A7B8C9D0E0B /* StorySpeechService.swift in Sources */,
+				8A1B2C3D4E5F6A7B8C9D0F0B /* SocialShareService.swift in Sources */,
 				3FFB59ED2985FFD00967648A /* MistTheme.swift in Sources */,
 				B73E2A054159D0B554850EFE /* AppViewModel.swift in Sources */,
 				F422446C3A854CA2ACF936A7 /* AchievementsView.swift in Sources */,

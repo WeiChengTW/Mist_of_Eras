@@ -44,12 +44,13 @@
   - **遺跡圖鑑「已解鎖」優先與街區縮放對標 Zoom 17**：圖鑑快速篩選改預設顯示「已解鎖（已擁有）」（順序：`已解鎖 / 精選故事 / 全部 / 想去`）並附克制空狀態一鍵引導；定位箭頭與古蹟聚焦縮放收緊至 `380m` / `350m`（模擬搖桿 `420m`），對標 Google Maps Zoom ~17 街區尺度。
 - **`a5a8a8c`（完整專案交接文件庫）**：新增 `docs/DESIGN_SYSTEM.md`、`docs/ARCHITECTURE.md`、`docs/PRODUCT_SPEC.md`、`docs/CHANGELOG.md` 並更新 `README.md` 導覽。
 - **`7a1f0b1` / `11725a5`（Google Maps 時間軸匯入器 ＋ CMS Vercel 忽略規則）**：新增純 `Foundation` `GoogleTimelineImporter.swift` 與 `GoogleTimelineImporterTests.swift`，自動偵測 2024+ `semanticSegments` JSON、Takeout `Records.json`、`Semantic Location History` 與 `.kml`；智慧分離 `FLYING`／跨海高速段為大圓飛行航弧（不清海洋迷霧、不灌水步行面積），地面段落補撥迷霧與解鎖古蹟並以 `JourneySource.googleTimeline` 寫入 SwiftData；同步設定 `cms/vercel.json` `ignoreCommand` 避免非 CMS 變動觸發建置。
-- **實機體驗硬化五連修（現行變更集，79/79 測試）**：
+- **`5afbb70`（實機體驗硬化五連修，79/79 測試）**：
   - **全站多語 0 漏翻 ＋ 三語朱砂印章**：`l10n.json` 補齊至 1,138 組詞條（EN/JA 0 漏翻），`CinnabarSealView` 全面接入 `mistLanguage` 並套用英文緊湊字距防溢框。
   - **自動探索智慧分段歸檔**：`FogConfiguration` 新增 30 分鐘靜止／跨日 10 分鐘／跨城 5 km 自動切段封存至 `FogRevealResult.autoArchivedJourney`，由 `AppViewModel` 即時歸檔至 SwiftData。
   - **獨立「通知設定」雙開關**：設定頁新增「路過古蹟提醒」與「季度與年度回顧開幕通知」（預設皆開啟，附系統權限導引與即時取消排程）。
   - **380m 初始視野 ＋ 切分頁保留鏡頭**：`ExplorationMapView` 初始視野對齊 `380m × 380m`（Zoom ~17），`MainTabView` 常駐保留 `ExploreView` 並記憶 `lastMapRegion`。
   - **古蹟重複參觀 4 小時嚴格防灌水**：獨立 `landmarkRevisitCooldownSeconds = 4 小時` 且強制「離開半徑 **且** 滿 4 小時」才累計重訪次數。
+- **社群多格式分享與一鍵 IG 限動直連（現行變更集）**：新增 `App/UI/Services/SocialShareService.swift` 與 `Info.plist` `LSApplicationQueriesSchemes`（`instagram-stories`, `facebook-stories`, `line`, `barcelona`）／`MistMetaAppID`，為足跡海報、典藏獎狀與 11 展廳回顧特展全面導入 `9:16 限動`（`1080×1920`）／`4:5 貼文`（`1080×1350`）／`1:1 方卡`（`1080×1080`）／`透明貼紙`（Alpha PNG）4 格式輸出，支援 5 分鐘過期剪貼簿直開 IG 限動與自動降級原生系統分享表；`l10n.json` 擴充至 **1,152 組詞條**（EN/JA 0 漏翻）。
 
 ---
 

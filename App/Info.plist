@@ -20,8 +20,17 @@
 	<string>1.0.0</string>
 	<key>CFBundleVersion</key>
 	<string>1</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>instagram-stories</string>
+		<string>facebook-stories</string>
+		<string>line</string>
+		<string>barcelona</string>
+	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>MistMetaAppID</key>
+	<string></string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>時代迷霧需要您的位置資訊，以便在您步行或跑步探索時即時撥開地圖迷霧，並於抵達歷史遺跡時自動解鎖故事與頒發認證獎狀。</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>

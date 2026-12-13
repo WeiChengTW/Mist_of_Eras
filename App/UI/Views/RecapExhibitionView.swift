@@ -54,7 +54,9 @@ public struct RecapExhibitionView: View {
 
     @State private var currentIndex: Int = 0
     @State private var isHoldingPause: Bool = false
-    @State private var shareImage: UIImage?
+    @State private var selectedShareFormat: SocialShareFormat = .story9x16
+    @State private var shareItems: [Any] = []
+    @State private var shareStatusMessage: String?
     @State private var isShowingShareSheet: Bool = false
 
     private func formattedDate(_ date: Date) -> String {
@@ -173,9 +175,11 @@ public struct RecapExhibitionView: View {
             }
         }
         .sheet(isPresented: $isShowingShareSheet) {
-            if let shareImage {
-                RecapShareSheet(items: [shareImage, L10n.fmt("《時代迷霧》%@ — %@", lang: lang, summary.localizedPeriodLabel(for: lang), explorerName)])
+            #if canImport(UIKit)
+            if !shareItems.isEmpty {
+                SocialActivityShareSheet(items: shareItems)
             }
+            #endif
         }
         .accessibilityIdentifier("recap_exhibition_view")
     }
@@ -903,36 +907,95 @@ public struct RecapExhibitionView: View {
         }
     }
 
-    // 11. 9:16 Shareable Museum Poster Card
+    // 11. Multi-Format Shareable Museum Poster & Transparent Sticker Card
     private var shareCardGallery: some View {
-        VStack(spacing: Space.l) {
-            posterCardContent
-                .aspectRatio(9.0 / 16.0, contentMode: .fit)
-                .frame(maxWidth: 320)
+        VStack(spacing: Space.m) {
+            SocialShareFormatPicker(selectedFormat: $selectedShareFormat)
 
-            Button {
-                MistTheme.Haptics.mediumImpact()
-                exportPosterAndShare()
-            } label: {
-                HStack(spacing: Space.s) {
-                    Image(systemName: "square.and.arrow.up.fill")
-                    Text(L10n.tr("匯出 9:16 高清特展紀念海報", lang: lang))
-                        .font(MistType.headline)
+            ZStack {
+                if selectedShareFormat.isTransparent {
+                    TransparencyCheckerboardBackground()
+                    recapTransparentStickerContent
+                        .padding(Space.m)
+                } else {
+                    palette.backgroundMid
+                    posterCardContent(isCompact: selectedShareFormat == .square1x1 || selectedShareFormat == .post4x5)
+                        .padding(Space.xs)
                 }
-                .foregroundStyle(palette.accentForeground)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 14)
-                .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(palette.accent))
             }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("recap_export_share_button")
+            .aspectRatio(selectedShareFormat.aspectRatio, contentMode: .fit)
+            .frame(maxWidth: selectedShareFormat == .story9x16 ? 270 : 320)
+            .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                    .strokeBorder(palette.subtleBorder, lineWidth: 0.5)
+            )
+
+            if let shareStatusMessage {
+                HStack(spacing: Space.s) {
+                    Circle()
+                        .fill(palette.secondaryAccent)
+                        .frame(width: 6, height: 6)
+                    Text(shareStatusMessage)
+                        .font(MistType.caption.weight(.semibold))
+                        .foregroundStyle(palette.primaryText)
+                }
+                .padding(.horizontal, Space.m)
+                .padding(.vertical, Space.xs + 2)
+                .background(Capsule().fill(palette.surface))
+                .overlay(Capsule().strokeBorder(palette.subtleBorder, lineWidth: 0.5))
+            }
+
+            SocialShareActionButtons(
+                onShareInstagram: { shareRecapToInstagram() },
+                onShareOther: { shareRecapViaSystemSheet() }
+            )
         }
         .frame(maxWidth: .infinity)
+        .onChange(of: selectedShareFormat) { _, _ in
+            shareStatusMessage = nil
+        }
     }
 
-    private var posterCardContent: some View {
+    private var recapTransparentStickerContent: some View {
         let km = summary.totalDistanceMeters / 1_000.0
         return VStack(alignment: .leading, spacing: Space.m) {
+            HStack(alignment: .center) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("MIST OF ERAS")
+                        .font(MistType.mono)
+                        .foregroundStyle(palette.accent)
+                    Text(summary.localizedPeriodLabel(for: lang))
+                        .font(MistType.title)
+                        .foregroundStyle(palette.primaryText)
+                }
+                Spacer()
+                CinnabarSealView(
+                    titleTop: L10n.tr("時代迷霧", lang: lang),
+                    titleBottom: L10n.tr("特展認證", lang: lang),
+                    grade: .passportStamp,
+                    size: 48,
+                    animateDrop: false
+                )
+            }
+
+            HStack(spacing: Space.m) {
+                posterStat(label: L10n.tr("總距離", lang: lang), value: String(format: "%.1f km", km))
+                posterStat(label: L10n.tr("解鎖古蹟", lang: lang), value: L10n.fmt("%d 座", lang: lang, summary.unlockedLandmarks.count))
+                posterStat(label: L10n.tr("新國家／城市", lang: lang), value: L10n.fmt("%d 國", lang: lang, summary.newCountries.count))
+            }
+
+            Text(L10n.fmt("探索者：%@", lang: lang, explorerName))
+                .font(MistType.caption.weight(.semibold))
+                .foregroundStyle(palette.secondaryText)
+        }
+        .padding(Space.m)
+        .shadow(color: Color.black.opacity(palette.isDark ? 0.45 : 0.16), radius: 3, y: 1)
+    }
+
+    private func posterCardContent(isCompact: Bool) -> some View {
+        let km = summary.totalDistanceMeters / 1_000.0
+        return VStack(alignment: .leading, spacing: isCompact ? Space.s : Space.m) {
             HStack {
                 Text("MIST OF ERAS")
                     .font(MistType.mono)
@@ -953,14 +1016,14 @@ public struct RecapExhibitionView: View {
 
             Divider().overlay(palette.subtleBorder)
 
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: Space.m) {
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: isCompact ? Space.s : Space.m) {
                 posterStat(label: L10n.tr("總距離", lang: lang), value: String(format: "%.1f km", km))
                 posterStat(label: L10n.tr("總爬升", lang: lang), value: "+\(Int(summary.totalElevationGainMeters.rounded())) m")
                 posterStat(label: L10n.tr("新國家／城市", lang: lang), value: L10n.fmt("%d 國 %d 城", lang: lang, summary.newCountries.count, summary.newCities.count))
                 posterStat(label: L10n.tr("解鎖古蹟", lang: lang), value: L10n.fmt("%d 座", lang: lang, summary.unlockedLandmarks.count))
             }
 
-            Spacer(minLength: Space.s)
+            Spacer(minLength: Space.xs)
 
             Divider().overlay(palette.subtleBorder)
 
@@ -979,14 +1042,84 @@ public struct RecapExhibitionView: View {
                     titleTop: L10n.tr("時代迷霧", lang: lang),
                     titleBottom: L10n.tr("特展認證", lang: lang),
                     grade: .passportStamp,
-                    size: 48,
+                    size: isCompact ? 42 : 48,
                     animateDrop: false
                 )
             }
         }
-        .padding(Space.xl)
+        .padding(isCompact ? Space.l : Space.xl)
         .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(palette.surface))
         .overlay(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(palette.accent.opacity(0.45), lineWidth: 1))
+    }
+
+    @ViewBuilder
+    private func exportableRecapContent(for format: SocialShareFormat) -> some View {
+        if format.isTransparent {
+            recapTransparentStickerContent
+        } else {
+            posterCardContent(isCompact: format == .square1x1 || format == .post4x5)
+        }
+    }
+
+    private var recapShareCaption: String {
+        let kmText = String(format: "%.1f", summary.totalDistanceMeters / 1_000.0)
+        return L10n.fmt(
+            "我的「時代迷霧」%@探索回顧：%@ 公里・%lld 座古蹟！",
+            lang: lang,
+            summary.localizedPeriodLabel(for: lang),
+            kmText,
+            Int64(summary.unlockedLandmarks.count)
+        )
+    }
+
+    @MainActor
+    private func shareRecapToInstagram() {
+        guard let pngData = SocialShareService.renderPNGData(
+            content: exportableRecapContent(for: selectedShareFormat),
+            format: selectedShareFormat,
+            palette: palette,
+            language: lang
+        ) else { return }
+
+        let hex = SocialShareService.backdropHexColors(for: palette)
+        let result = SocialShareService.shareToInstagramStories(
+            pngData: pngData,
+            format: selectedShareFormat,
+            topHex: hex.top,
+            bottomHex: hex.bottom
+        )
+        switch result {
+        case .opened:
+            shareStatusMessage = L10n.tr("正在開啟 Instagram 限時動態…", lang: lang)
+        case .notInstalled, .failed:
+            shareStatusMessage = L10n.tr("未偵測到 Instagram，已切換為系統分享", lang: lang)
+            presentRecapActivitySheet(with: pngData)
+        }
+    }
+
+    @MainActor
+    private func shareRecapViaSystemSheet() {
+        guard let pngData = SocialShareService.renderPNGData(
+            content: exportableRecapContent(for: selectedShareFormat),
+            format: selectedShareFormat,
+            palette: palette,
+            language: lang
+        ) else { return }
+        presentRecapActivitySheet(with: pngData)
+    }
+
+    @MainActor
+    private func presentRecapActivitySheet(with pngData: Data) {
+        if let fileURL = SocialShareService.writeTemporaryPNG(pngData, prefix: "MistOfEras_Recap", format: selectedShareFormat) {
+            shareItems = [fileURL, recapShareCaption]
+        } else {
+            #if canImport(UIKit)
+            if let image = UIImage(data: pngData) {
+                shareItems = [image, recapShareCaption]
+            }
+            #endif
+        }
+        isShowingShareSheet = !shareItems.isEmpty
     }
 
     private func posterStat(label: String, value: String) -> some View {
@@ -1010,26 +1143,6 @@ public struct RecapExhibitionView: View {
                 RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
                     .strokeBorder(palette.subtleBorder, lineWidth: 0.5)
             )
-    }
-
-    @MainActor
-    private func exportPosterAndShare() {
-        #if canImport(UIKit)
-        let exportView = posterCardContent
-            .environment(\.mistPalette, palette)
-            .environment(\.mistLanguage, lang)
-            .environment(\.locale, lang.locale)
-            .frame(width: 360, height: 640)
-            .padding(20)
-            .background(palette.backgroundMid)
-
-        let renderer = ImageRenderer(content: exportView)
-        renderer.scale = 3.0
-        if let image = renderer.uiImage {
-            shareImage = image
-            isShowingShareSheet = true
-        }
-        #endif
     }
 }
 
@@ -1081,15 +1194,3 @@ private struct PeriodLitConstellationCanvas: View {
         }
     }
 }
-
-#if canImport(UIKit)
-private struct RecapShareSheet: UIViewControllerRepresentable {
-    let items: [Any]
-
-    func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: items, applicationActivities: nil)
-    }
-
-    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
-}
-#endif

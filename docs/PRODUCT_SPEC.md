@@ -77,12 +77,18 @@
     8. 第八展廳 · 榮譽印記（期間獲頒獎章與認證獎狀）
     9. 第九展廳 · 手札摘句（期間撰寫之旅行筆記精選）
     10. 第十展廳 · 下檔預告（依最近足跡推薦下一座未解鎖古蹟）
-    11. 第十一展廳 · 典藏紀念海報（3x 9:16 分享海報匯出）
+    11. 第十一展廳 · 典藏紀念海報（4 格式社群海報／透明貼紙匯出與 IG 限動直連）
 - **榮譽獎章與全國古蹟日限定章（[`Medal.swift`](../Sources/MistCore/Models/Medal.swift)）**：共 **24 枚** 獎章，涵蓋迷霧面積、累計／單次里程、時代／文資等級門檻收集、重訪深耕、國家／城市／臺灣 22 縣市全制霸，以及每年 **9/15–9/25「全國古蹟日限定章」**（`heritageDayVisit(month: 9, startDay: 15, endDay: 25)`）。
-- **五階朱砂落印認證獎狀**：每解鎖古蹟或獲得獎章皆頒發對應五階形制（八角御璽／重框方印／點陣圓印／書卷橢圓／雙環郵戳）之羊皮紙獎狀，支援自訂署名並以 3x 解析度輸出分享。
+- **五階朱砂落印認證獎狀**：每解鎖古蹟或獲得獎章皆頒發對應五階形制（八角御璽／重框方印／點陣圓印／書卷橢圓／雙環郵戳）之羊皮紙獎狀，支援自訂署名、4 種社群比例（含透明朱砂認證貼紙）與 IG 限動直連／系統分享。
 - **飛行大圓航線日誌（[`FlightLogSheet.swift`](../App/UI/Views/FlightLogSheet.swift)）**：手動挑選 41 座內建機場或透過 CSV（IATA 代碼／經緯度）批次匯入飛行紀錄；地圖上繪製跨換日線不劈圖的球面大圓航弧，點亮護照起訖國與機場城市，**零清除迷霧、零灌水步行距離與面積**。
 - **5 條真實主題步行路線（[`ThemedRoutesSheet.swift`](../App/UI/Views/ThemedRoutesSheet.swift)）**：臺北府城古蹟巡禮、北門大稻埕老街漫步、淡水河岸洋樓夕照、萬華艋舺百年寺街、府城雙堡古道縱走，支援於真實地圖上預覽引導並追蹤沿線解鎖進度。
-- **9:16 博物館足跡海報（[`FootprintPosterSheet.swift`](../App/UI/Views/FootprintPosterSheet.swift)）**：隨時一鍵渲染 3x 高解析直式海報（世界足跡畫布、核心指標與探索者署名）存入相簿或分享。
+- **社群多格式分享與一鍵 IG 限動直連（[`SocialShareService.swift`](../App/UI/Services/SocialShareService.swift)）**：全面套用於 **足跡海報（[`FootprintPosterSheet.swift`](../App/UI/Views/FootprintPosterSheet.swift)）**、**典藏獎狀（[`CertificateDetailView.swift`](../App/UI/Views/CertificateDetailView.swift)）** 與 **回顧特展第 11 展廳（[`RecapExhibitionView.swift`](../App/UI/Views/RecapExhibitionView.swift)）**：
+  - **4 種輸出格式（`SocialShareFormat`，3x 精準渲染）**：
+    1. `9:16 限動`（`.story9x16`，`1080 × 1920 px`，預留上下安全區 `56pt / 64pt` 避開限動介面遮擋）
+    2. `4:5 貼文`（`.post4x5`，`1080 × 1350 px`）
+    3. `1:1 方卡`（`.square1x1`，`1080 × 1080 px`）
+    4. `透明貼紙`（`.transparentSticker`，`1080 × 1080 px` 保留 Alpha 透明通道 PNG，可直接疊加於現場實景照上使用）
+  - **一鍵 IG 限動直連與優雅降級**：於 [`App/Info.plist`](../App/Info.plist) 宣告 `LSApplicationQueriesSchemes`（`instagram-stories`、`facebook-stories`、`line`、`barcelona`）與 `MistMetaAppID`；已安裝 Instagram 時以 5 分鐘自動過期 `UIPasteboard`（`.transparentSticker` 傳 `stickerImage`、其餘傳 `backgroundImage` ＋ 上下底色）直開 `instagram-stories://share`；未安裝 IG 或於模擬器時自動提示並降級為原生 `UIActivityViewController` 系統分享表（保留透明底 `.png` 暫存檔與三語文案，支援 Threads／LINE／X／儲存相簿）。
 
 ### 2.7 跨服務整合：Google 時間軸、HealthKit、iCloud、多語系與語音導覽
 - **Google Maps 時間軸匯入（`GoogleTimelineImporter`）**：於「設定 → 時間軸、GPX 與軌跡匯入」一鍵匯入 4 種真實匯出格式——2024+ 手機本機 `semanticSegments` JSON（匯出路徑：`Google Maps › 你的時間軸 › 位置與隱私設定 › 匯出時間軸資料`）、舊版 Takeout `Records.json`、`Semantic Location History` JSON 與 `.kml`。自動分離 `FLYING` 或跨海高速（`> 150 km` 且 `> 300 km/h`）航段為大圓飛行航弧（60 km 內吸附機場代碼），地面段落則補撥迷霧、依 ≤ 35m 規則補解鎖古蹟並寫入 SwiftData（`JourneySource.googleTimeline`）；另提供「匯入範例 Google 時間軸（臺北步行＋飛往東京）」一鍵體驗。
@@ -92,7 +98,7 @@
 - **獨立「通知設定」區塊（預設雙開關皆開啟）**：於「設定」分頁集中管理本機推播偏好與系統通知權限狀態（系統層關閉時提供一鍵「前往系統設定開啟」）：
   - **路過古蹟提醒**（`isLandmarkNotificationEnabled`，預設 `true`）：雙向同步 `HeritageGeofenceManager.isArrivalNotificationEnabled` 並涵蓋背景解鎖新古蹟提醒；關閉後仍照常在背景記錄足跡與解鎖古蹟，但不再彈出通知。
   - **季度與年度回顧開幕通知**（`isRecapNotificationEnabled`，預設 `true`）：管理每季首日 09:00 特展開幕提醒；關閉時立即清除所有待發之 `mist_of_eras.recap_opening.*` 排程通知。
-- **即時三語切換 ＋ 語音導覽**：支援「跟隨系統／繁體中文／English／日本語」免重啟全介面切換（1,138 組 UI 詞條全站 0 漏翻 ＋ 五階朱砂印章三語刻字 ＋ 1,251 處地標譯文）；[`StorySpeechService`](../App/UI/Services/StorySpeechService.swift) 自動依現行語言切換 `zh-TW` / `en-US` / `ja-JP` 語音朗讀故事，設定 `.playback` + `.duckOthers` 溫柔壓低背景音樂，並支援「抵達自動播報」開關。
+- **即時三語切換 ＋ 語音導覽**：支援「跟隨系統／繁體中文／English／日本語」免重啟全介面切換（1,152 組 UI 詞條全站 0 漏翻 ＋ 五階朱砂印章三語刻字 ＋ 1,251 處地標譯文）；[`StorySpeechService`](../App/UI/Services/StorySpeechService.swift) 自動依現行語言切換 `zh-TW` / `en-US` / `ja-JP` 語音朗讀故事，設定 `.playback` + `.duckOthers` 溫柔壓低背景音樂，並支援「抵達自動播報」開關。
 - **桌面小工具快照（`WidgetSnapshotStore`）**：每次存檔同步輸出輕量 `widget_snapshot.json`（預設容器 `group.com.mistoferas.app`，尚未建立 Widget Extension Target 前自動降級寫入 `Application Support/MistOfEras/`）。
 
 ---
@@ -180,6 +186,7 @@ xcodebuild -project MistOfEras.xcodeproj \
 - [ ] **確認 HealthKit Capability**：核對 `App/MistOfEras.entitlements` 已於 Signing & Capabilities 生效，並於實機授權匯入一筆 Apple 健康步行／跑步紀錄。
 - [ ] **建立並啟用 iCloud Capability**：於 Apple Developer Portal 建立容器 `iCloud.com.mistoferas.app`，勾選 **iCloud Documents** 與 **Key-value storage**；若需於 Debug 測 iCloud，將 Debug Build Configuration 的 `CODE_SIGN_ENTITLEMENTS` 切回 `App/MistOfEras.entitlements`，並在兩台實機驗證雙向合併還原。
 - [ ] **App Group 與 Widget Extension（如需正式推出小工具）**：新增 Widget Extension Target，於主 App 與小工具同時開啟 App Group `group.com.mistoferas.app`，對接 `WidgetSnapshotStore`。
+- [ ] **填入 Meta App ID（`MistMetaAppID`）**：於 Meta for Developers 建立 App 後，將正式 App ID 填入 [`App/Info.plist`](../App/Info.plist) 的 `MistMetaAppID` 鍵（目前為空字串佔位），讓 `instagram-stories://share?source_application=...` 攜帶正確來源歸因，並於實機驗證已安裝 Instagram 與未安裝降級系統分享兩種路徑。
 
 ### 5.2 中研院百年古地圖授權確認
 - [ ] 正式去信**中央研究院人社中心 GIS 專題中心**確認「臺灣百年歷史地圖（1904 臺灣堡圖、1921 日治地形圖、1945 美軍城市圖）」WMTS 圖磚之 App 商用／上架授權。

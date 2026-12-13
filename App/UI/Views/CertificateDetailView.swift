@@ -16,7 +16,8 @@ public struct CertificateDetailView: View {
 
     @State private var isEditingName: Bool = false
     @State private var draftName: String = ""
-    @State private var exportedImage: UIImage?
+    @State private var selectedFormat: SocialShareFormat = .post4x5
+    @State private var shareItems: [Any] = []
     @State private var isShowingShareSheet: Bool = false
     @State private var exportStatusMessage: String?
 
@@ -86,7 +87,10 @@ public struct CertificateDetailView: View {
                         }
                         .padding(.top, Space.s)
 
-                        certificateCanvas(animateSeal: true)
+                        SocialShareFormatPicker(selectedFormat: $selectedFormat)
+                            .padding(.horizontal, Space.l)
+
+                        certificatePreviewStage
                             .padding(.horizontal, Space.l)
 
                         if let exportStatusMessage {
@@ -106,25 +110,10 @@ public struct CertificateDetailView: View {
                         }
 
                         VStack(spacing: Space.m) {
-                            Button {
-                                MistTheme.Haptics.mediumImpact()
-                                renderAndShareCertificate()
-                            } label: {
-                                HStack(spacing: Space.s) {
-                                    Image(systemName: "square.and.arrow.up.fill")
-                                    Text(L10n.tr("匯出並分享高清獎狀圖片", lang: lang))
-                                        .font(MistType.headline)
-                                }
-                                .foregroundStyle(palette.accentForeground)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 14)
-                                .background(
-                                    RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
-                                        .fill(palette.accent)
-                                )
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("certificate_share_button")
+                            SocialShareActionButtons(
+                                onShareInstagram: { shareToInstagram() },
+                                onShareOther: { shareViaSystemSheet() }
+                            )
 
                             if onUpdateExplorerName != nil {
                                 Button {
@@ -183,13 +172,79 @@ public struct CertificateDetailView: View {
             } message: {
                 Text(L10n.tr("新署名將套用於此獎狀與未來頒發的所有歷史認證證書。", lang: lang))
             }
+            .onChange(of: selectedFormat) { _, _ in
+                exportStatusMessage = nil
+            }
             .sheet(isPresented: $isShowingShareSheet) {
-                if let exportedImage {
-                    let locSubject = certificate.localizedSubjectName(for: lang)
-                    ShareActivitySheet(items: [exportedImage, L10n.fmt("我在《時代迷霧》解鎖了「%@」，獲得編號 %@ 認證獎狀！", lang: lang, locSubject, certificate.certificateNumber)])
+                #if canImport(UIKit)
+                if !shareItems.isEmpty {
+                    SocialActivityShareSheet(items: shareItems)
                 }
+                #endif
             }
         }
+    }
+
+    private var certificatePreviewStage: some View {
+        ZStack {
+            if selectedFormat.isTransparent {
+                TransparencyCheckerboardBackground()
+                certificateTransparentSticker(animateSeal: true)
+                    .padding(Space.l)
+            } else {
+                palette.backgroundMid
+                certificateCanvas(animateSeal: true)
+                    .padding(selectedFormat == .story9x16 ? Space.m : Space.xs)
+            }
+        }
+        .aspectRatio(selectedFormat.aspectRatio, contentMode: .fit)
+        .frame(maxWidth: selectedFormat == .story9x16 ? 290 : 350)
+        .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                .strokeBorder(palette.subtleBorder, lineWidth: 0.5)
+        )
+    }
+
+    private func certificateTransparentSticker(animateSeal: Bool) -> some View {
+        let seal = sealTopAndBottom
+        return VStack(spacing: Space.m) {
+            CinnabarSealView(
+                titleTop: seal.0,
+                titleBottom: seal.1,
+                grade: seal.2,
+                size: 86,
+                animateDrop: animateSeal
+            )
+
+            Text(L10n.fmt("「%@」", lang: lang, certificate.localizedSubjectName(for: lang)))
+                .font(MistType.title)
+                .foregroundStyle(palette.primaryText)
+                .multilineTextAlignment(.center)
+
+            Text("\(effectiveExplorerName) · \(formattedDate(certificate.issuedAt))")
+                .font(MistType.caption.weight(.semibold))
+                .foregroundStyle(palette.accent)
+
+            Text(certificate.coordinate.formattedDecimal)
+                .font(MistType.mono)
+                .foregroundStyle(palette.secondaryText)
+        }
+        .padding(Space.l)
+        .shadow(color: Color.black.opacity(palette.isDark ? 0.45 : 0.16), radius: 3, y: 1)
+    }
+
+    @ViewBuilder
+    private func exportableCertificateContent(for format: SocialShareFormat) -> some View {
+        if format.isTransparent {
+            certificateTransparentSticker(animateSeal: false)
+        } else {
+            certificateCanvas(animateSeal: false)
+        }
+    }
+
+    private var certificateShareCaption: String {
+        L10n.fmt("我在「時代迷霧」解鎖了「%@」典藏認證獎狀！", lang: lang, certificate.localizedSubjectName(for: lang))
     }
 
     private func certificateCanvas(animateSeal: Bool) -> some View {
@@ -210,37 +265,52 @@ public struct CertificateDetailView: View {
     }
 
     @MainActor
-    private func renderAndShareCertificate() {
-        #if canImport(UIKit)
-        let exportView = certificateCanvas(animateSeal: false)
-            .environment(\.mistPalette, palette)
-            .environment(\.mistLanguage, lang)
-            .environment(\.locale, lang.locale)
-            .frame(width: 420)
-            .padding(20)
-            .background(palette.backgroundMid)
+    private func shareToInstagram() {
+        guard let pngData = SocialShareService.renderPNGData(
+            content: exportableCertificateContent(for: selectedFormat),
+            format: selectedFormat,
+            palette: palette,
+            language: lang
+        ) else { return }
 
-        let renderer = ImageRenderer(content: exportView)
-        renderer.scale = 3.0
-        if let image = renderer.uiImage {
-            exportedImage = image
-            isShowingShareSheet = true
-            withAnimation {
-                exportStatusMessage = L10n.tr("已產生 3x 高清典藏獎狀圖檔", lang: lang)
-            }
+        let hex = SocialShareService.backdropHexColors(for: palette)
+        let result = SocialShareService.shareToInstagramStories(
+            pngData: pngData,
+            format: selectedFormat,
+            topHex: hex.top,
+            bottomHex: hex.bottom
+        )
+        switch result {
+        case .opened:
+            exportStatusMessage = L10n.tr("正在開啟 Instagram 限時動態…", lang: lang)
+        case .notInstalled, .failed:
+            exportStatusMessage = L10n.tr("未偵測到 Instagram，已切換為系統分享", lang: lang)
+            presentActivitySheet(with: pngData)
         }
-        #endif
-    }
-}
-
-#if canImport(UIKit)
-private struct ShareActivitySheet: UIViewControllerRepresentable {
-    let items: [Any]
-
-    func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: items, applicationActivities: nil)
     }
 
-    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
+    @MainActor
+    private func shareViaSystemSheet() {
+        guard let pngData = SocialShareService.renderPNGData(
+            content: exportableCertificateContent(for: selectedFormat),
+            format: selectedFormat,
+            palette: palette,
+            language: lang
+        ) else { return }
+        presentActivitySheet(with: pngData)
+    }
+
+    @MainActor
+    private func presentActivitySheet(with pngData: Data) {
+        if let fileURL = SocialShareService.writeTemporaryPNG(pngData, prefix: "MistOfEras_Certificate", format: selectedFormat) {
+            shareItems = [fileURL, certificateShareCaption]
+        } else {
+            #if canImport(UIKit)
+            if let image = UIImage(data: pngData) {
+                shareItems = [image, certificateShareCaption]
+            }
+            #endif
+        }
+        isShowingShareSheet = !shareItems.isEmpty
+    }
 }
-#endif

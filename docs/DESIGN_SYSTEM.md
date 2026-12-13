@@ -182,14 +182,29 @@
 
 ---
 
-## 6. 無障礙（Accessibility）與設計品質底線
+## 6. 社群多格式分享與透明貼紙視覺規範
 
-### 6.1 無障礙實作標準
+實作於 [`App/UI/Services/SocialShareService.swift`](../App/UI/Services/SocialShareService.swift)，統一供足跡海報、典藏認證獎狀與回顧特展第 11 展廳使用，延續「克制博物館」原則：
+
+| 格式 (`SocialShareFormat`) | 邏輯畫布 (`pt`) | 3x 輸出解析度 (`px`) | 背景與安全區規範 |
+|---|---:|---:|---|
+| `9:16 限動` (`.story9x16`) | `360 × 640` | `1080 × 1920` | 實心 `palette.backgroundMid`，上下預留 `56pt / 64pt` 安全區避開 IG 限動頂部帳號列與底部回覆框 |
+| `4:5 貼文` (`.post4x5`) | `360 × 450` | `1080 × 1350` | 實心 `palette.backgroundMid`，四周 `Space.l`（`16pt`）留白 |
+| `1:1 方卡` (`.square1x1`) | `360 × 360` | `1080 × 1080` | 實心 `palette.backgroundMid`，四周 `Space.l`（`16pt`）留白 |
+| `透明貼紙` (`.transparentSticker`) | `360 × 360` | `1080 × 1080` | 透明底（`isOpaque = false`，保留 Alpha PNG），四周 `Space.m`（`12pt`）；預覽區襯以低調棋盤格 `TransparencyCheckerboardBackground` 辨識透明區域 |
+
+- **共用克制控制列**：`SocialShareFormatPicker` 採 4 段單層膠囊（僅以單一 `palette.accent` 標示選中項）；`SocialShareActionButtons` 採「單一 `accent` 實心主按鈕（分享至 IG 限動）＋ `surface` 細框次按鈕（分享至其他社群）」，全數遵循 Dynamic Type 與 `0` 寫死字級規範。
+
+---
+
+## 7. 無障礙（Accessibility）與設計品質底線
+
+### 7.1 無障礙實作標準
 - **Dynamic Type**：所有文字皆採 `MistType.*` 或系統語意字級（`.caption2` 等），嚴禁寫死固定點數字體；數據容器搭配 `.lineLimit(1).minimumScaleFactor(0.6)` 防止 XL/AX 字級擠爆版面。
 - **Reduce Motion（減少動態效果）**：讀取 `@Environment(\.accessibilityReduceMotion)`，於 `CinnabarSealView`、`LandmarkUnlockOverlay`、`RecapExhibitionView` 等處停用縮放／粒子／位移彈跳動畫，改為靜態或微淡入呈現。
 - **VoiceOver**：所有自訂圖形元件（如 `CinnabarSealView`、`RecapExhibitionView` 左右翻頁區、地圖工具列與設定切換）皆提供語意化 `.accessibilityLabel` 與穩定 `.accessibilityIdentifier`（供自動化驗證腳本使用）。
 
-### 6.2 不可退讓的靜態檢查門檻
+### 7.2 不可退讓的靜態檢查門檻
 
 任何新增或修改 `App/UI/` 的 PR 合併前，均須通過以下自動化驗證：
 
