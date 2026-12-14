@@ -19,7 +19,7 @@ import json, os, re, sys, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 
 LANDMARKS = Path(__file__).resolve().parent.parent / "Sources/MistCore/Resources/landmarks.json"
-CMS_URL = os.environ.get("CMS_URL", "http://localhost:3000").rstrip("/")
+CMS_URL = (os.environ.get("CMS_URL") or "http://localhost:3000").rstrip("/")
 API_KEY = os.environ.get("CMS_API_KEY", "")
 
 REQUIRED = ["id", "name", "subtitle", "era", "coordinate", "unlockRadiusMeters", "region", "city", "country",

@@ -5,8 +5,9 @@
 name: Sync CMS stories
 
 on:
-  schedule:
-    - cron: '0 18 * * *' # 每天臺灣時間 02:00
+  # 線上 CMS 部署完成並設好 CMS_URL / CMS_API_KEY Secrets 後，可取消註解恢復每日同步
+  # schedule:
+  #   - cron: '0 18 * * *' # 每天臺灣時間 02:00
   workflow_dispatch:
 
 permissions:
@@ -18,12 +19,25 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Check CMS_URL secret
+        id: check
+        env:
+          CMS_URL: ${{ secrets.CMS_URL }}
+        run: |
+          if [ -z "$CMS_URL" ]; then
+            echo "CMS_URL secret is not configured; skipping CMS sync."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Pull published stories
+        if: steps.check.outputs.ready == 'true'
         env:
           CMS_URL: ${{ secrets.CMS_URL }}
           CMS_API_KEY: ${{ secrets.CMS_API_KEY }}
         run: python3 scripts/sync_cms_stories.py pull
       - uses: peter-evans/create-pull-request@v7
+        if: steps.check.outputs.ready == 'true'
         with:
           branch: cms-sync
           commit-message: 'content: sync published stories from CMS'
